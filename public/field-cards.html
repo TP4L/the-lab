@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THE LAB · Field cards</title>
+<meta name="description" content="Printable one-page coach cards and athlete sheets for each coaching situation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<link rel="stylesheet" href="lab.css">
+<style>
+.picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 24px}
+@media (max-width:640px){.picker{grid-template-columns:minmax(0,1fr)}}
+.picker label{font-family:var(--body);font-size:16px;letter-spacing:0;text-transform:none;color:var(--ink);display:flex;gap:10px;align-items:baseline;margin:0;padding:5px 0;cursor:pointer}
+.picker h3{grid-column:1/-1;margin-top:14px;font-size:14px;font-family:var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);font-weight:500}
+
+/* A sheet is one US Letter page: coach card on top, athlete sheet below the cut line. */
+.sheet{background:#fff;color:#111;border:1px solid var(--rule);margin:26px auto 0;max-width:8.5in;padding:.4in .5in;font-size:9.9pt;line-height:1.34;box-shadow:var(--shadow)}
+.sheet h2{font-size:17pt;letter-spacing:-.02em;margin:3pt 0 4pt;color:#111}
+.sheet h4{font-family:var(--mono);font-size:7.6pt;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:#9a2320;margin:8pt 0 2pt}
+.sheet .kick{font-family:var(--mono);font-size:7.6pt;letter-spacing:.14em;text-transform:uppercase;color:#555;display:flex;justify-content:space-between;gap:12pt}
+.sheet .q{font-style:italic;font-size:11pt;color:#333}
+.sheet p{margin:0 0 3pt}
+.sheet .flights{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10pt;margin-top:4pt}
+.sheet .flights>div{border-top:2pt solid #111;padding-top:4pt}
+.sheet .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4pt 16pt}
+.sheet .blank{font-family:var(--mono);font-size:8.2pt;line-height:1.95;white-space:pre-wrap;overflow-wrap:anywhere;color:#333;border:1px solid #bbb;padding:5pt 8pt;margin-top:6pt}
+.sheet .src{font-family:var(--mono);font-size:6.8pt;color:#666;margin-top:5pt;overflow-wrap:anywhere}
+.sheet .cut{border-top:1px dashed #888;margin:11pt -0.5in 10pt;position:relative}
+.sheet .cut span{position:absolute;top:-6pt;left:.5in;background:#fff;padding:0 6pt;font-family:var(--mono);font-size:6.8pt;letter-spacing:.12em;text-transform:uppercase;color:#777}
+.sheet .line{border-bottom:1px solid #999;height:15pt}
+@media (max-width:640px){.sheet .flights,.sheet .two{grid-template-columns:minmax(0,1fr)}}
+@page{size:letter;margin:0}
+@media print{
+  .page{max-width:none;padding:0}
+  header,section.noprint,footer{display:none!important}
+  section{padding:0;border:0}
+  .sheet{border:0;box-shadow:none;margin:0;max-width:none;width:8.5in;height:11in;overflow:hidden;break-inside:avoid;break-after:page;page-break-after:always}
+  .sheet .flights{grid-template-columns:repeat(3,minmax(0,1fr))}.sheet .two{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sheet:last-child{break-after:auto;page-break-after:auto}
+}
+</style>
+<div class="page">
+  <div id="nav"></div>
+  <header class="masthead">
+    <p class="eyebrow">THE LAB / Coach tools / Field cards</p>
+    <h1>One page for the court.</h1>
+    <p class="lede">Each sheet prints on one letter page. The top half is the coach card with three flights and a blank record. The bottom half tears off for the athlete: one task, one read and a way to check it.</p>
+  </header>
+  <section class="noprint">
+    <div class="row" style="margin-bottom:6px">
+      <button type="button" id="print">Print selected</button>
+      <button type="button" class="ghost" id="common">Select the common six</button>
+      <button type="button" class="ghost" id="all">Select all</button>
+      <button type="button" class="ghost" id="none">Clear</button>
+      <a class="btn ghost" href="field-cards.pdf">Download the common six (PDF)</a>
+    </div>
+    <p class="count" id="count" aria-live="polite"></p>
+    <div class="picker" id="picker"></div>
+  </section>
+  <section style="padding-top:0"><div id="sheets"></div></section>
+  <footer><p>Coach cards carry proposed decisions from the decision index. The athlete half is a working draft in plain language for the coach to edit.</p></footer>
+</div>
+<script src="data/catalogue.js"></script>
+<script src="data/situations.js"></script>
+<script src="lab.js"></script>
+<script>
+const { el } = LAB;
+const S = LAB_SITUATIONS;
+const COMMON = ['target-moves', 'arrives-cannot-leave', 'only-when-reminded', 'caught-halfway', 'both-rushed', 'tomorrow-matters'];
+const famName = Object.fromEntries(S.families.map(f => [f.id, f.name]));
+const selected = new Set();
+
+function sheet(s) {
+  const acts = s.acts.map(id => { const a = LAB.activity(id); return a ? `${a.name} (${a.id})` : id; });
+  const srcs = [...new Set(s.cites.map(c => `${c.label}, ${c.locator.split(' · ').pop()}`))].join(' · ');
+  const h = t => el('h4', { text: t });
+  const p = t => el('p', { text: t });
+  return el('article', { class: 'sheet', id: 'card-' + s.id },
+    el('div', { class: 'kick' }, el('span', { text: 'THE LAB · Coach field card · 26 minutes' }), el('span', { text: famName[s.fam] })),
+    el('h2', { text: s.title }),
+    s.words ? el('p', { class: 'q', text: '“' + s.words + '”' }) : null,
+    el('div', { class: 'two' },
+      el('div', {}, h('You can observe'), p(s.observe)),
+      el('div', {}, h('Working explanation · proposed'), p(s.explain))),
+    el('div', { class: 'flights' },
+      el('div', {}, h('5 min · Familiar version'), p(s.known), p('Watch one attempt before giving a cue.')),
+      el('div', {}, h('8 min · One comparison'), p(s.compare), acts.length ? p('Use: ' + acts.join(', ') + '.') : null),
+      el('div', {}, h('13 min · Coach goes quiet'), p(s.live), p('Count genuine choices and help given.'))),
+    el('div', { class: 'two' },
+      el('div', {}, h('Continue if'), p(s.cont)),
+      el('div', {}, h('Switch if'), p(s.sw))),
+    h('Later check'), p(s.later),
+    el('div', { class: 'blank' },
+      'Date ________  Athlete __________________  Enough for today when ____________________',
+      el('br'), 'Attempts ___  Genuine choices ___  Usable results ___  Times helped ___',
+      el('br'), 'Result:  support  /  independent  /  after change  /  later  /  unobserved',
+      el('br'), 'Athlete’s words ____________________________________________________________',
+      el('br'), 'One failed example _________________________________________________________',
+      el('br'), 'Explanation:  held  /  elsewhere  /  open     Next encounter ________________'),
+    el('p', { class: 'src', text: 'Sources · ' + srcs }),
+    el('div', { class: 'cut' }, el('span', { text: 'Athlete sheet · tear here' })),
+    el('div', { class: 'kick' }, el('span', { text: 'THE LAB · Athlete field sheet' }), el('span', { text: 'Working draft' })),
+    el('h2', { text: 'What did you see first?' }),
+    el('div', { class: 'two' },
+      el('div', {}, h('Try it'), p('Start with a version you already know. Same start, same pace, and a finish you can name before you go.'), h('Then one thing changes'), p('Your coach or partner will change one thing. Use the same start. Notice what is different.')),
+      el('div', {}, h('Check yourself'),
+        p('What did I see before I committed?'), el('div', { class: 'line' }),
+        p('What could I do on the very next step or ball?'), el('div', { class: 'line' }),
+        p('Where did I still have two ways out?'), el('div', { class: 'line' }))),
+    h('Take it back into play'),
+    p('Find one moment in your game where this shows up. Next time, see whether you recognize it on your own, without a reminder.'));
+}
+
+function render() {
+  const box = document.getElementById('sheets');
+  const list = S.situations.filter(s => selected.has(s.id));
+  box.replaceChildren(...list.map(sheet));
+  document.getElementById('count').textContent = `${list.length} sheet${list.length === 1 ? '' : 's'} selected · ${list.length} printed page${list.length === 1 ? '' : 's'}`;
+  document.getElementById('print').disabled = !list.length;
+}
+function setAll(ids) {
+  selected.clear(); ids.forEach(id => selected.add(id));
+  document.querySelectorAll('#picker input').forEach(i => { i.checked = selected.has(i.value); });
+  render();
+}
+const picker = document.getElementById('picker');
+S.families.forEach(f => {
+  picker.append(el('h3', { text: f.name }));
+  S.situations.filter(s => s.fam === f.id).forEach(s => picker.append(
+    el('label', {}, el('input', { type: 'checkbox', value: s.id, onchange: e => { e.target.checked ? selected.add(s.id) : selected.delete(s.id); render(); } }), s.title)));
+});
+document.getElementById('print').onclick = () => window.print();
+document.getElementById('common').onclick = () => setAll(COMMON);
+document.getElementById('all').onclick = () => setAll(S.situations.map(s => s.id));
+document.getElementById('none').onclick = () => setAll([]);
+const one = new URLSearchParams(location.search).get('s');
+setAll(one && LAB.situation(one) ? [one] : COMMON);
+</script>
+</html>

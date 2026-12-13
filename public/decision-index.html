@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THE LAB · Decision index</title>
+<meta name="description" content="Start from what you saw. Each coaching situation gives a first comparison, an activity, a sign to switch and a later check, cited to its source.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<link rel="stylesheet" href="lab.css">
+<style>
+.sit{scroll-margin-top:16px}
+.sit header{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.sit .tags{display:flex;flex-wrap:wrap;gap:6px}
+.sit .quote{color:var(--ink-soft)}
+.fam-head{margin:34px 0 14px;display:flex;flex-direction:column;gap:4px}
+.fam-head:first-child{margin-top:0}
+@media (min-width:721px){.span2{grid-column:span 2}}
+</style>
+<div class="page">
+  <div id="nav"></div>
+  <header class="masthead">
+    <p class="eyebrow">THE LAB / Coach tools / Decision index</p>
+    <h1>Start from what you saw.</h1>
+    <p class="lede">Finding an activity is easy once you know its name. Choosing one starts earlier, with an observation. Pick the situation, run the smallest useful comparison, and let the result tell you what to do next.</p>
+  </header>
+
+  <section>
+    <div class="controls noprint">
+      <div><label for="q">Search by situation, athlete's words or activity</label>
+        <input id="q" type="search" placeholder="Try late, fourth ball, reminded or N005"></div>
+      <div class="span2"><label>Family</label><div class="chips" id="fams"></div></div>
+    </div>
+    <p class="count" id="count" aria-live="polite"></p>
+    <p class="notice">Every entry is a <strong>proposed</strong> decision drawn from the cited passages. No athlete outcomes are stored in the index. Outcomes you log on the Record page are counted here, on this device only.</p>
+    <div id="list" class="stack" style="margin-top:22px"></div>
+  </section>
+
+  <footer><p>Sources are cited by path and locator in the Transcending Performance compact edition. Athlete wording is a prompt for the coach, not a quotation.</p></footer>
+</div>
+<script src="data/catalogue.js"></script>
+<script src="data/situations.js"></script>
+<script src="lab.js"></script>
+<script>
+const { el, activityLine, cites, matches, store } = LAB;
+const data = LAB_SITUATIONS;
+let fam = '';
+const famName = Object.fromEntries(data.families.map(f => [f.id, f.name]));
+
+function haystack(s) {
+  const acts = s.acts.map(id => { const a = LAB.activity(id); return a ? a.id + ' ' + a.name : id; }).join(' ');
+  return [s.title, s.words, s.observe, s.explain, s.compare, s.fit, s.cont, s.sw, s.later, acts, famName[s.fam]].join(' ');
+}
+
+function outcomeTag(s, records) {
+  const mine = records.filter(r => r.situation === s.id);
+  if (!mine.length) return el('span', { class: 'tag open', text: 'Outcome unobserved' });
+  const seen = mine.filter(r => r.outcome && r.outcome !== 'open').length;
+  return el('a', { class: 'tag observed', href: 'record.html?filter=' + s.id,
+    text: `${mine.length} logged here · ${seen} with an outcome` });
+}
+
+function card(s, records) {
+  const steps = el('dl', { class: 'steps' },
+    el('dt', { text: 'You can observe' }), el('dd', { text: s.observe }),
+    el('dt', { text: 'Plausible explanation' }), el('dd', { text: s.explain }),
+    el('dt', { text: 'First comparison' }), el('dd', { text: s.compare }),
+    el('dt', { text: 'Activity' }), el('dd', {},
+      s.acts.length ? s.acts.map(activityLine) : null,
+      el('p', { class: 'small muted', style: s.acts.length ? 'margin-top:10px' : '', text: s.fit })),
+    el('dt', { text: 'Sign to continue' }), el('dd', { text: s.cont }),
+    el('dt', { text: 'Sign to switch' }), el('dd', {}, s.sw,
+      s.swTo ? [' ', el('a', { href: '#' + s.swTo, text: 'Open that situation' })] : null),
+    el('dt', { text: 'Later check' }), el('dd', { text: s.later }));
+  return el('article', { class: 'card sit', id: s.id },
+    el('header', {},
+      el('div', { class: 'tags' },
+        el('span', { class: 'tag', text: famName[s.fam] }),
+        el('span', { class: 'tag proposed', text: 'Proposed' }),
+        outcomeTag(s, records)),
+      el('h3', { text: s.title }),
+      s.words ? el('p', { class: 'quote', text: '“' + s.words + '”' }) : null),
+    steps,
+    el('div', { class: 'row noprint', style: 'margin-top:18px' },
+      el('a', { class: 'btn', href: 'session-builder.html?s=' + s.id, text: 'Build the session' }),
+      el('a', { class: 'btn ghost', href: 'record.html?s=' + s.id, text: 'Log what happened' }),
+      el('a', { class: 'btn ghost', href: 'field-cards.html?s=' + s.id, text: 'Field card' })),
+    el('details', { style: 'margin-top:16px' },
+      el('summary', { text: `Sources (${s.cites.length})` }), cites(s.cites)));
+}
+
+function render() {
+  const q = document.getElementById('q').value.trim();
+  const records = store.all();
+  const list = document.getElementById('list');
+  list.replaceChildren();
+  let n = 0;
+  for (const f of data.families) {
+    if (fam && fam !== f.id) continue;
+    const hits = data.situations.filter(s => s.fam === f.id && (!q || matches(haystack(s), q)));
+    if (!hits.length) continue;
+    n += hits.length;
+    list.append(el('div', { class: 'fam-head' }, el('h2', { text: f.name }), el('p', { class: 'muted', text: f.blurb })));
+    hits.forEach(s => list.append(card(s, records)));
+  }
+  document.getElementById('count').textContent =
+    n ? `${n} of ${data.situations.length} situations` : 'No situation matches. Try the athlete’s own words, or search the catalogue by activity name.';
+}
+
+const fams = document.getElementById('fams');
+[['', 'All'], ...data.families.map(f => [f.id, f.name])].forEach(([id, name]) => {
+  fams.append(el('button', { class: 'chip', type: 'button', 'aria-pressed': String(id === fam), text: name,
+    onclick: e => { fam = id; [...fams.children].forEach(c => c.setAttribute('aria-pressed', String(c === e.currentTarget))); render(); } }));
+});
+document.getElementById('q').addEventListener('input', render);
+const params = new URLSearchParams(location.search);
+if (params.get('q')) document.getElementById('q').value = params.get('q');
+render();
+if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+addEventListener('hashchange', () => {
+  // A linked situation may be filtered out: clear filters so the jump always lands.
+  if (!document.getElementById(location.hash.slice(1))) {
+    document.getElementById('q').value = ''; fam = '';
+    [...fams.children].forEach((c, i) => c.setAttribute('aria-pressed', String(i === 0)));
+    render();
+  }
+  document.getElementById(location.hash.slice(1))?.scrollIntoView();
+});
+</script>
+</html>

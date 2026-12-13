@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THE LAB · School for coaches</title>
+<meta name="description" content="Learn to reason the way THE LAB does: scenario practice, three pathways through the master, and source search with citations.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<link rel="stylesheet" href="lab.css">
+<style>
+.opt{display:block;width:100%;text-align:left;font-family:var(--body);font-size:16.5px;letter-spacing:0;text-transform:none;font-weight:400;background:var(--surface);color:var(--ink);border:1px solid var(--rule);padding:12px 14px;line-height:1.45}
+.opt:hover:not(:disabled){background:var(--surface-2)}
+.opt:disabled{opacity:1;cursor:default}
+.opt.right{border-color:var(--ok);background:var(--ok-soft)}
+.opt.wrong{border-color:var(--accent);background:var(--accent-soft)}
+.feedback{border-left:3px solid var(--rule);padding:4px 0 4px 14px;font-size:15.5px}
+.feedback.right{border-color:var(--ok)}.feedback.wrong{border-color:var(--accent)}
+.score{font-family:var(--mono);font-size:12.5px;color:var(--ink-faint)}
+.module{border-top:1px solid var(--rule);padding:12px 0}
+.module summary{display:flex;gap:12px;align-items:baseline;font-family:var(--body);font-size:17px;letter-spacing:0;text-transform:none;color:var(--ink)}
+.module summary .n{font-family:var(--mono);font-size:12.5px;color:var(--ink-faint);min-width:2.2em}
+.module summary .t{font-family:var(--display);font-weight:700;flex:1}
+.module .body{padding:10px 0 4px 2.9em;display:flex;flex-direction:column;gap:10px}
+@media (max-width:560px){.module .body{padding-left:0}}
+.passage{font-size:15.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.passage+.cites{margin-top:2px}
+.hit{border-top:1px solid var(--rule-soft);padding:12px 0}
+mark{background:var(--warn-soft);color:inherit;padding:0 2px}
+.levels td:first-child{font-family:var(--display);font-weight:700;white-space:nowrap}
+</style>
+<div class="page">
+  <div id="nav"></div>
+  <header class="masthead">
+    <p class="eyebrow">THE LAB / School for coaches</p>
+    <h1>Learn to choose, not just to find.</h1>
+    <p class="lede">A drill library teaches a coach what exists. This teaches the step before it: what to hold still, what to change, and what result would send you somewhere else.</p>
+  </header>
+
+  <section style="padding-bottom:0;border-bottom:0"><div class="chips noprint" id="tabs"></div></section>
+
+  <section id="v-sim">
+    <div class="sec-head"><h2>Scenario practice</h2><p>You get an observation. Choose the first comparison. A wrong turn shows you what that comparison would actually have tested, which is the lesson.</p></div>
+    <div class="row noprint" style="margin-bottom:16px">
+      <div class="chips" id="simFams"></div>
+      <span class="score" id="score" aria-live="polite"></span>
+    </div>
+    <div class="card stack" id="sim"></div>
+  </section>
+
+  <section id="v-path" hidden>
+    <div class="sec-head"><h2>Pathways</h2><p>The same reasoning, taught once and applied by sport. Each module is a section of the master with its passages and the situations that use it. Tick a module when you could teach it to another coach.</p></div>
+    <div class="chips noprint" id="paths" style="margin-bottom:8px"></div>
+    <p class="count" id="pathCount" aria-live="polite"></p>
+    <div id="modules"></div>
+  </section>
+
+  <section id="v-ask" hidden>
+    <div class="sec-head"><h2>Ask the sources</h2><p>Search the edited master, the two working guides and the field drafts. Every result is a passage with its path and locator. This is retrieval, not an AI answer: if nothing comes back, the sources are silent on it.</p></div>
+    <label for="ask">Search the passages</label>
+    <input id="ask" type="search" placeholder="Try exit, fresh, prompt, fourth ball or shock">
+    <p class="count" id="askCount" aria-live="polite"></p>
+    <div id="hits"></div>
+    <p class="notice" style="margin-top:20px">For a conversational mentor, the <code>lab-coach</code> skill in this repository runs in Claude Code. It reads a rep through the decision engine and, for a training observation, answers from this index with citations.</p>
+  </section>
+
+  <section id="v-cert" hidden>
+    <div class="sec-head"><h2>What a coach would show</h2><p>A proposed outline for Brett to set, not a program on offer. The levels borrow the master's learning questions from section 9 and apply them to the coach. Evidence comes from the coaching record, so a level is something another person can check.</p></div>
+    <div class="tablewrap"><table class="levels"><thead><tr><th>Level</th><th>Question</th><th>Evidence another coach can check</th></tr></thead><tbody>
+      <tr><td>0 · Understand</td><td>Can you say what a comparison is for?</td><td>Complete the foundations pathway. Explain form, feel and function with one example of each.</td></tr>
+      <tr><td>1 · Reproduce</td><td>Can you run a known comparison as written?</td><td>Five records from one situation, each with the athlete's words and one thing changed.</td></tr>
+      <tr><td>2 · Handle demand</td><td>Can you read a result without forcing a conclusion?</td><td>Records that include at least one Open and one Pointed elsewhere, with the switch you made.</td></tr>
+      <tr><td>3 · Apply</td><td>Can you choose the comparison from a live observation?</td><td>Records across three families, with later checks completed and a handoff another coach used.</td></tr>
+      <tr><td>4 · Adapt</td><td>Can you design a comparison the index does not have?</td><td>One new situation written in the index format, cited, and marked proposed until observed.</td></tr>
+    </tbody></table></div>
+    <p class="small muted" style="margin-top:14px;max-width:64ch">Open decisions for Brett: who assesses, whether levels are per sport, what a club licenses, and price. The internal pricing guide says to verify terms before quoting, so nothing is quoted here.</p>
+  </section>
+
+  <footer><p>Scenario options are built from the decision index. Module progress and scores are saved in this browser only.</p></footer>
+</div>
+<script src="data/catalogue.js"></script>
+<script src="data/situations.js"></script>
+<script src="data/sources.js"></script>
+<script src="lab.js"></script>
+<script>
+const { el, cites, matches } = LAB;
+const S = LAB_SITUATIONS, SRC = LAB_SOURCES;
+const $ = id => document.getElementById(id);
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+/* ---------- tabs ---------- */
+const VIEWS = [['sim', 'Scenario practice'], ['path', 'Pathways'], ['ask', 'Ask the sources'], ['cert', 'Levels']];
+function show(id) {
+  VIEWS.forEach(([v]) => { $('v-' + v).hidden = v !== id; });
+  [...$('tabs').children].forEach(c => c.setAttribute('aria-pressed', String(c.dataset.v === id)));
+}
+VIEWS.forEach(([v, label]) => $('tabs').append(el('button', { class: 'chip', type: 'button', 'data-v': v, text: label, onclick: () => show(v) })));
+
+/* ---------- scenario practice ---------- */
+let simFam = '', queue = [], score = load('lab.school.score', { right: 0, tried: 0 });
+const usable = () => S.situations.filter(s => s.compare && !/^None|^No comparison/.test(s.compare) && (!simFam || s.fam === simFam));
+function showScore() { $('score').textContent = score.tried ? `${score.right} of ${score.tried} first choices matched the index` : ''; }
+
+function nextScenario() {
+  if (!queue.length) queue = shuffle(usable());
+  const s = queue.pop();
+  // Distractors: comparisons that belong to other situations, same family first.
+  const others = shuffle(usable().filter(x => x.id !== s.id));
+  const pool = [...others.filter(x => x.fam === s.fam), ...others.filter(x => x.fam !== s.fam)].slice(0, 3);
+  const options = shuffle([s, ...pool]);
+  const box = $('sim'); box.replaceChildren();
+  let answered = false;
+  const fb = el('div', { class: 'stack', 'aria-live': 'polite' });
+  const buttons = options.map(o => el('button', { class: 'opt', type: 'button', text: o.compare, onclick: () => {
+    const right = o.id === s.id;
+    if (!answered) { answered = true; score.tried++; if (right) score.right++; save('lab.school.score', score); showScore(); }
+    buttons.forEach(b => { b.disabled = true; });
+    buttons[options.indexOf(o)].classList.add(right ? 'right' : 'wrong');
+    buttons[options.indexOf(s)].classList.add('right');
+    fb.replaceChildren(...[
+      right ? el('p', { class: 'feedback right' }, el('b', { text: 'That matches the index. ' }), 'It tests this explanation: ' + s.explain)
+        : el('p', { class: 'feedback wrong' }, el('b', { text: 'A different question. ' }),
+            `That comparison belongs to “${o.title}” and tests this: ${o.explain} It may be worth running later, but it changes something this observation has not asked about yet.`),
+      !right ? el('p', { class: 'feedback right' }, el('b', { text: 'The index proposes: ' }), s.compare + ' It tests: ' + s.explain) : null,
+      stepTwo(s)].filter(Boolean));
+  } }));
+  box.append(
+    el('div', { class: 'row' }, el('span', { class: 'tag', text: S.families.find(f => f.id === s.fam).name }), el('span', { class: 'tag proposed', text: 'Proposed answer' })),
+    el('h3', { text: s.title }),
+    s.words ? el('p', { class: 'quote muted', text: '“' + s.words + '”' }) : null,
+    el('p', { text: s.observe }),
+    el('p', { class: 'eyebrow', text: 'What do you hold still, and what do you change first?' }),
+    el('div', { class: 'stack', style: 'gap:8px' }, buttons), fb);
+}
+
+function stepTwo(s) {
+  const wrap = el('div', { class: 'stack', style: 'margin-top:6px' });
+  const next = el('div', { class: 'row' },
+    el('button', { type: 'button', text: 'Next scenario', onclick: nextScenario }),
+    el('a', { class: 'btn ghost', href: 'decision-index.html#' + s.id, text: 'Open in the index' }));
+  const to = s.swTo && LAB.situation(s.swTo);
+  if (!to) { wrap.append(el('p', { class: 'small muted' }, 'Sign to continue: ' + s.cont + ' Sign to switch: ' + s.sw), next); return wrap; }
+  const res = el('div', { 'aria-live': 'polite' });
+  const choices = shuffle([
+    ['Repeat the same comparison with more repetitions.', false, 'More repetitions of a comparison that has already answered will not change the answer. The result told you to look elsewhere.'],
+    [`Switch to “${to.title}”.`, true, 'That is the switch the index proposes. The first explanation did not hold, so the next comparison tests a different one.'],
+    ['Add a harder drill to raise the challenge.', false, 'Adding demand before you know which part failed changes two things at once. Change one thing.'],
+  ]);
+  const btns = choices.map(([text, ok, why]) => el('button', { class: 'opt', type: 'button', text, onclick: e => {
+    btns.forEach(b => { b.disabled = true; });
+    e.currentTarget.classList.add(ok ? 'right' : 'wrong');
+    res.replaceChildren(el('p', { class: 'feedback ' + (ok ? 'right' : 'wrong'), text: why }), next);
+  } }));
+  wrap.append(el('p', { class: 'eyebrow', text: 'The result comes back' }), el('p', { text: (parts => parts.length > 1 ? parts.slice(0, -1).join('. ') + '.' : s.sw)(s.sw.split('. ')) }),
+    el('p', { class: 'eyebrow', text: 'What now?' }), el('div', { class: 'stack', style: 'gap:8px' }, btns), res);
+  return wrap;
+}
+[['', 'All families'], ...S.families.map(f => [f.id, f.name])].forEach(([id, name], i) => $('simFams').append(
+  el('button', { class: 'chip', type: 'button', 'aria-pressed': String(i === 0), text: name, onclick: e => {
+    simFam = id; queue = [];
+    [...$('simFams').children].forEach(c => c.setAttribute('aria-pressed', String(c === e.currentTarget)));
+    nextScenario();
+  } })));
+
+/* ---------- pathways ---------- */
+const PATHS = {
+  foundations: { label: 'Any sport · foundations', sections: [1, 2, 3, 7, 10, 13, 14, 16], fams: ['design'] },
+  court: { label: 'Court · pickleball doubles', sections: [11, 12, 5, 13], fams: ['court'] },
+  speed: { label: 'Speed and movement', sections: [3, 8, 9, 14, 6], fams: ['move'] },
+  regulation: { label: 'Readiness and regulation', sections: [4, 5, 2], fams: ['ready'] },
+};
+let path = 'foundations', done = load('lab.school.done', {});
+function sectionOfCite(c) { const m = /^Master §(\d+)/.exec(c.label); return m ? Number(m[1]) : 0; }
+function renderPath() {
+  const def = PATHS[path];
+  const box = $('modules'); box.replaceChildren();
+  def.sections.forEach(n => {
+    const sec = SRC.sections.find(s => s.n === n);
+    const passages = SRC.passages.filter(p => p.s === n && p.p.includes('Master'));
+    const lead = passages.find(p => p.t !== sec.title && p.t.length > 40);
+    const uses = S.situations.filter(s => s.cites.some(c => sectionOfCite(c) === n));
+    const key = path + ':' + n;
+    box.append(el('details', { class: 'module' },
+      el('summary', {},
+        el('span', { class: 'n', text: String(n).padStart(2, '0') }),
+        el('span', { class: 't', text: sec.title }),
+        el('span', { class: 'tag', text: sec.group }),
+        done[key] ? el('span', { class: 'tag observed', text: 'Can teach' }) : null),
+      el('div', { class: 'body' },
+        lead ? el('p', { class: 'quote', style: 'font-size:18px', text: lead.t }) : null,
+        passages.filter(p => p !== lead && p.t !== sec.title).map(p => [el('p', { class: 'passage', text: p.t }), el('p', { class: 'cites', text: p.p + ' · ' + p.l })]),
+        uses.length ? el('p', { class: 'small' }, 'Used by: ', uses.map((s, i) => [i ? ', ' : '', el('a', { href: 'decision-index.html#' + s.id, text: s.title })])) : null,
+        el('label', { style: 'display:flex;gap:10px;align-items:center;margin-top:6px;cursor:pointer' },
+          el('input', { type: 'checkbox', checked: !!done[key], onchange: e => { done[key] = e.target.checked; save('lab.school.done', done); countPath(); } }),
+          'I could teach this to another coach'))));
+  });
+  countPath();
+}
+function countPath() {
+  const def = PATHS[path];
+  const n = def.sections.filter(s => done[path + ':' + s]).length;
+  const sits = S.situations.filter(s => def.fams.includes(s.fam)).length;
+  $('pathCount').textContent = `${n} of ${def.sections.length} modules ticked · ${sits} situations in this pathway's family`;
+}
+Object.entries(PATHS).forEach(([id, def]) => $('paths').append(
+  el('button', { class: 'chip', type: 'button', 'aria-pressed': String(id === path), text: def.label, onclick: e => {
+    path = id; [...$('paths').children].forEach(c => c.setAttribute('aria-pressed', String(c === e.currentTarget))); renderPath();
+  } })));
+
+/* ---------- ask the sources ---------- */
+function highlight(text, terms) {
+  const out = []; let rest = text;
+  const re = new RegExp('(' + terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'ig');
+  let last = 0, m;
+  while ((m = re.exec(text))) { out.push(text.slice(last, m.index), el('mark', { text: m[0] })); last = m.index + m[0].length; if (!m[0]) break; }
+  out.push(text.slice(last));
+  return out;
+}
+function ask() {
+  const q = $('ask').value.trim();
+  const box = $('hits'); box.replaceChildren();
+  if (q.length < 2) { $('askCount').textContent = `${SRC.passages.length} passages indexed.`; return; }
+  const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = SRC.passages.filter(p => matches(p.t, q));
+  $('askCount').textContent = hits.length ? `${hits.length} passage${hits.length === 1 ? '' : 's'}` : 'The indexed sources are silent on that wording. Try one key word.';
+  hits.slice(0, 40).forEach(p => box.append(el('div', { class: 'hit' },
+    el('p', { class: 'passage' }, highlight(p.t, terms)),
+    el('p', { class: 'cites', text: (p.s ? `Master §${p.s} · ` : '') + p.p + ' · ' + p.l }))));
+}
+$('ask').addEventListener('input', ask);
+
+/* ---------- start ---------- */
+const start = new URLSearchParams(location.search);
+showScore(); nextScenario(); renderPath(); ask();
+if (start.get('q')) { $('ask').value = start.get('q'); ask(); }
+show(start.get('q') ? 'ask' : VIEWS.some(([v]) => v === location.hash.slice(1)) ? location.hash.slice(1) : 'sim');
+</script>
+</html>

@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THE LAB · Coaching record</title>
+<meta name="description" content="Log what happened courtside, keep athlete timelines and turn proposed decisions into observed ones.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<link rel="stylesheet" href="lab.css">
+<style>
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.form .wide{grid-column:1/-1}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:640px){.form{grid-template-columns:minmax(0,1fr)}.nums{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.entry{border-top:1px solid var(--rule);padding:16px 0}
+.entry .head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;margin-bottom:8px}
+.entry .when{font-family:var(--mono);font-size:12.5px;color:var(--ink-faint)}
+.bar{display:flex;height:8px;border-radius:2px;overflow:hidden;background:var(--surface-2);min-width:120px}
+.bar i{display:block}
+.bar .held{background:var(--ok)}.bar .else{background:var(--accent)}.bar .open{background:var(--ink-faint)}
+#status{min-height:24px;font-size:14.5px;color:var(--ink-soft);margin-top:10px}
+code.link{display:block;font-family:var(--mono);font-size:12.5px;background:var(--surface-2);padding:10px 12px;border-radius:3px;overflow-wrap:anywhere;margin-top:8px}
+</style>
+<div class="page">
+  <div id="nav"></div>
+  <header class="masthead">
+    <p class="eyebrow">THE LAB / Coach tools / Coaching record</p>
+    <h1>Write down what actually happened.</h1>
+    <p class="lede">The index proposes. The record observes. Log the athlete's words, the one thing you changed and what you saw, and each proposed decision starts to collect real outcomes.</p>
+  </header>
+
+  <section style="padding-bottom:0;border-bottom:0">
+    <div class="chips noprint" id="tabs" role="tablist"></div>
+    <p class="notice" style="margin-top:18px">Records are saved in this browser only. Nothing is sent anywhere. Use Data to export a file for another coach or another device, and think before putting an athlete's name on a shared computer.</p>
+  </section>
+
+  <section id="v-capture">
+    <div class="sec-head"><h2>Courtside capture</h2><p>Six fields is enough. If you did not see it, leave it unobserved.</p></div>
+    <form class="form" id="f" autocomplete="off">
+      <div><label for="athlete">Athlete or pair</label><input id="athlete" type="text" maxlength="80" list="athletes" required><datalist id="athletes"></datalist></div>
+      <div><label for="date">Date</label><input id="date" type="date" required></div>
+      <div class="wide"><label for="situation">Situation</label><select id="situation" required></select>
+        <p class="small muted" id="sitHint" style="margin-top:6px"></p></div>
+      <div class="wide"><label for="words">The athlete's words</label><input id="words" type="text" maxlength="240" placeholder="Exactly as said, if you can"></div>
+      <div class="wide"><label for="saw">What you saw</label><textarea id="saw" maxlength="1200" placeholder="Form: what happened. Function: was the next action possible?"></textarea></div>
+      <div class="wide"><label for="changed">The one thing you changed</label><textarea id="changed" maxlength="1200"></textarea></div>
+      <div class="wide"><label for="activity">Activity used</label><select id="activity"></select></div>
+      <div class="wide nums">
+        <div><label for="attempts">Attempts</label><input id="attempts" type="number" min="0" inputmode="numeric"></div>
+        <div><label for="choices">Genuine choices</label><input id="choices" type="number" min="0" inputmode="numeric"></div>
+        <div><label for="exits">Usable results</label><input id="exits" type="number" min="0" inputmode="numeric"></div>
+        <div><label for="help">Times helped</label><input id="help" type="number" min="0" inputmode="numeric"></div>
+      </div>
+      <div><label for="label">Result label</label>
+        <select id="label">
+          <option value="unobserved">Unobserved</option>
+          <option value="support">With support</option>
+          <option value="independent">Independent here</option>
+          <option value="after-change">Available after change</option>
+          <option value="later">Available later</option>
+        </select></div>
+      <div><label for="outcome">Did the explanation hold?</label>
+        <select id="outcome">
+          <option value="open">Open: could not tell</option>
+          <option value="held">Held: the comparison supported it</option>
+          <option value="elsewhere">Pointed elsewhere: switch</option>
+        </select></div>
+      <div class="wide"><label for="next">What would send the next coach elsewhere?</label><input id="next" type="text" maxlength="300"></div>
+      <div><label for="nextDate">Later check due</label><input id="nextDate" type="date"></div>
+      <div style="align-self:end"><button type="submit">Save record</button></div>
+    </form>
+    <p id="status" role="status"></p>
+  </section>
+
+  <section id="v-timeline" hidden>
+    <div class="sec-head"><h2>Athlete timelines</h2><p>What they noticed, what changed, and what is still due. Copy a handoff for the next coach.</p></div>
+    <div class="controls noprint"><div><label for="who">Athlete</label><select id="who"></select></div></div>
+    <div id="timeline"></div>
+  </section>
+
+  <section id="v-due" hidden>
+    <div class="sec-head"><h2>Later checks</h2><p>An immediate improvement and a later unprompted response answer different questions. These are the second question.</p></div>
+    <div id="due"></div>
+  </section>
+
+  <section id="v-evidence" hidden>
+    <div class="sec-head"><h2>Proposed, then observed</h2><p>How each situation in the index has actually gone, on this device. Small numbers are observations, not proof: a logged result still leaves open what caused the change.</p></div>
+    <div class="tablewrap"><table><thead><tr><th>Situation</th><th>Logged</th><th>Held</th><th>Elsewhere</th><th>Open</th><th>Seen later</th><th></th></tr></thead><tbody id="evidence"></tbody></table></div>
+    <p class="small muted" style="margin-top:12px">Green held, red pointed elsewhere, grey open. Seen later counts records labelled Available later.</p>
+  </section>
+
+  <section id="v-data" hidden>
+    <div class="sec-head"><h2>Data</h2><p>Move records between devices, or hand a file to another coach.</p></div>
+    <div class="row">
+      <button type="button" id="export">Export records (JSON)</button>
+      <label class="btn ghost" style="margin:0">Import records<input type="file" id="import" accept="application/json,.json" hidden></label>
+      <button type="button" class="ghost" id="clear">Delete all records on this device</button>
+    </div>
+    <p class="small muted" style="margin-top:12px" id="dataStatus" role="status"></p>
+    <h3 style="margin-top:30px">One tap from an NFC tag</h3>
+    <p class="muted" style="margin-top:6px;max-width:62ch">Write this link to a tag on the court fence or a coach's clipboard. Tapping it opens capture with the situation already chosen. Add an athlete with <code>&amp;a=Name</code>.</p>
+    <div class="controls" style="margin-top:12px"><div><label for="nfcSit">Situation for the tag</label><select id="nfcSit"></select></div></div>
+    <code class="link" id="nfcLink"></code>
+  </section>
+
+  <footer><p>Result labels and the handoff format follow the master, section 13. The record on this page is a single-device version. A shared record for several coaches needs a database and sign-in.</p></footer>
+</div>
+<script src="data/catalogue.js"></script>
+<script src="data/situations.js"></script>
+<script src="lab.js"></script>
+<script>
+const { el, store } = LAB;
+const S = LAB_SITUATIONS;
+const $ = id => document.getElementById(id);
+const LABELS = { unobserved: 'Unobserved', support: 'With support', independent: 'Independent here', 'after-change': 'Available after change', later: 'Available later' };
+const OUTCOMES = { open: 'Open', held: 'Held', elsewhere: 'Pointed elsewhere' };
+const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const params = new URLSearchParams(location.search);
+
+/* ---------- tabs ---------- */
+const VIEWS = [['capture', 'Capture'], ['timeline', 'Timelines'], ['due', 'Later checks'], ['evidence', 'Evidence'], ['data', 'Data']];
+function show(id) {
+  VIEWS.forEach(([v]) => { $('v-' + v).hidden = v !== id; });
+  [...$('tabs').children].forEach(c => c.setAttribute('aria-pressed', String(c.dataset.v === id)));
+  ({ timeline: renderTimeline, due: renderDue, evidence: renderEvidence, data: renderData }[id] || (() => {}))();
+}
+VIEWS.forEach(([v, label]) => $('tabs').append(el('button', { class: 'chip', type: 'button', 'data-v': v, text: label, onclick: () => show(v) })));
+
+/* ---------- capture ---------- */
+function fillSituations(sel) {
+  S.families.forEach(f => sel.append(el('optgroup', { label: f.name },
+    S.situations.filter(s => s.fam === f.id).map(s => el('option', { value: s.id, text: s.title })))));
+}
+fillSituations($('situation')); fillSituations($('nfcSit'));
+function onSituation() {
+  const s = LAB.situation($('situation').value);
+  $('sitHint').textContent = s.observe;
+  $('changed').placeholder = s.compare;
+  $('next').placeholder = s.sw;
+  const act = $('activity');
+  act.replaceChildren(el('option', { value: '', text: 'None, or my own' }),
+    s.acts.map(id => { const a = LAB.activity(id); return el('option', { value: id, text: a ? `${a.name} (${id})` : id }); }));
+}
+$('situation').addEventListener('change', onSituation);
+function refreshAthletes() {
+  const names = [...new Set(store.all().map(r => r.athlete))].sort();
+  $('athletes').replaceChildren(...names.map(n => el('option', { value: n })));
+  return names;
+}
+const num = id => $(id).value === '' ? null : Math.max(0, Number($(id).value));
+$('f').addEventListener('submit', e => {
+  e.preventDefault();
+  const rec = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(),
+    date: $('date').value, athlete: $('athlete').value.trim(), situation: $('situation').value,
+    words: $('words').value.trim(), saw: $('saw').value.trim(), changed: $('changed').value.trim(),
+    activity: $('activity').value, attempts: num('attempts'), choices: num('choices'), exits: num('exits'), help: num('help'),
+    label: $('label').value, outcome: $('outcome').value, next: $('next').value.trim(), nextDate: $('nextDate').value, checked: false,
+  };
+  store.add(rec);
+  ['words', 'saw', 'changed', 'next', 'attempts', 'choices', 'exits', 'help', 'nextDate'].forEach(id => { $(id).value = ''; });
+  $('label').value = 'unobserved'; $('outcome').value = 'open';
+  refreshAthletes();
+  $('status').textContent = `Saved for ${rec.athlete}. ${store.all().length} record${store.all().length === 1 ? '' : 's'} on this device.`;
+});
+
+/* ---------- shared entry rendering ---------- */
+function handoff(r) {
+  const s = LAB.situation(r.situation);
+  const a = r.activity ? LAB.activity(r.activity) : null;
+  const counts = [['attempts', r.attempts], ['genuine choices', r.choices], ['usable results', r.exits], ['times helped', r.help]]
+    .filter(([, v]) => v != null).map(([k, v]) => `${v} ${k}`).join(', ');
+  return [
+    `${r.athlete} · ${r.date} · ${s ? s.title : r.situation}`,
+    r.saw && `What happened: ${r.saw}`,
+    r.words && `What the athlete noticed: "${r.words}"`,
+    (r.changed || a) && `What changed: ${[r.changed, a && `Activity: ${a.name} (${a.id})`].filter(Boolean).join(' ')}`,
+    counts && `Counts: ${counts}`,
+    `Result: ${LABELS[r.label]}. Explanation: ${OUTCOMES[r.outcome]}.`,
+    r.next && `Go elsewhere if: ${r.next}`,
+    r.nextDate && `Later check due ${r.nextDate}${r.checked ? ' (done)' : ''}`,
+  ].filter(Boolean).join('\n');
+}
+function entry(r, rerender) {
+  const s = LAB.situation(r.situation);
+  const lines = handoff(r).split('\n').slice(1);
+  const copyBtn = el('button', { class: 'ghost', type: 'button', text: 'Copy handoff', onclick: async () => {
+    try { await navigator.clipboard.writeText(handoff(r)); copyBtn.textContent = 'Copied'; } catch (e) { copyBtn.textContent = 'Select and copy manually'; }
+  } });
+  return el('article', { class: 'entry' },
+    el('div', { class: 'head' },
+      el('span', { class: 'when', text: r.date }),
+      el('b', { text: r.athlete }),
+      el('a', { href: 'decision-index.html#' + r.situation, text: s ? s.title : r.situation }),
+      el('span', { class: 'tag ' + (r.label === 'unobserved' ? 'open' : 'observed'), text: LABELS[r.label] }),
+      el('span', { class: 'tag ' + (r.outcome === 'held' ? 'observed' : r.outcome === 'elsewhere' ? 'open' : ''), text: OUTCOMES[r.outcome] })),
+    lines.map(t => el('p', { class: 'small', text: t })),
+    el('div', { class: 'row noprint', style: 'margin-top:10px' },
+      copyBtn,
+      r.nextDate && !r.checked ? el('button', { class: 'ghost', type: 'button', text: 'Mark later check done',
+        onclick: () => { store.update(r.id, { checked: true }); rerender(); } }) : null,
+      r.nextDate && !r.checked ? el('a', { class: 'btn ghost', href: `record.html?s=${r.situation}&a=${encodeURIComponent(r.athlete)}`, text: 'Log the later check' }) : null,
+      el('button', { class: 'ghost', type: 'button', text: 'Delete',
+        onclick: () => { if (confirm('Delete this record? This cannot be undone.')) { store.remove(r.id); rerender(); } } })));
+}
+const empty = text => el('p', { class: 'muted', text });
+
+/* ---------- timeline ---------- */
+function renderTimeline() {
+  const names = refreshAthletes();
+  const who = $('who');
+  const keep = who.value || params.get('a') || '';
+  who.replaceChildren(...names.map(n => el('option', { value: n, text: n })));
+  if (names.includes(keep)) who.value = keep;
+  const box = $('timeline'); box.replaceChildren();
+  if (!names.length) return box.append(empty('No records yet. Save one from Capture and the timeline begins.'));
+  const list = store.all().filter(r => r.athlete === who.value).sort((a, b) => (b.date + b.at).localeCompare(a.date + a.at));
+  const only = params.get('filter');
+  list.filter(r => !only || r.situation === only).forEach(r => box.append(entry(r, renderTimeline)));
+}
+$('who').addEventListener('change', renderTimeline);
+
+/* ---------- due ---------- */
+function renderDue() {
+  const box = $('due'); box.replaceChildren();
+  const list = store.all().filter(r => r.nextDate && !r.checked).sort((a, b) => a.nextDate.localeCompare(b.nextDate));
+  if (!list.length) return box.append(empty('Nothing is due. Set a later check date when you save a record.'));
+  const t = today();
+  list.forEach(r => {
+    const node = entry(r, renderDue);
+    node.querySelector('.head').prepend(el('span', { class: 'tag ' + (r.nextDate <= t ? 'open' : 'proposed'), text: r.nextDate <= t ? 'Due' : 'Upcoming ' + r.nextDate }));
+    box.append(node);
+  });
+}
+
+/* ---------- evidence ---------- */
+function renderEvidence() {
+  const all = store.all();
+  const body = $('evidence'); body.replaceChildren();
+  S.situations.forEach(s => {
+    const mine = all.filter(r => r.situation === s.id);
+    const c = k => mine.filter(r => r.outcome === k).length;
+    const held = c('held'), elsewhere = c('elsewhere'), open = c('open');
+    const later = mine.filter(r => r.label === 'later').length;
+    const pct = n => mine.length ? (100 * n / mine.length) + '%' : '0';
+    body.append(el('tr', {},
+      el('td', {}, el('a', { href: 'decision-index.html#' + s.id, text: s.title })),
+      el('td', { text: mine.length || '' }), el('td', { text: held || '' }), el('td', { text: elsewhere || '' }),
+      el('td', { text: open || '' }), el('td', { text: later || '' }),
+      el('td', {}, mine.length
+        ? el('div', { class: 'bar', role: 'img', 'aria-label': `${held} held, ${elsewhere} elsewhere, ${open} open` },
+            el('i', { class: 'held', style: 'width:' + pct(held) }), el('i', { class: 'else', style: 'width:' + pct(elsewhere) }), el('i', { class: 'open', style: 'width:' + pct(open) }))
+        : el('span', { class: 'tag proposed', text: 'Proposed only' }))));
+  });
+}
+
+/* ---------- data ---------- */
+function renderData() {
+  const base = location.origin + location.pathname;
+  $('nfcLink').textContent = `${base}?s=${$('nfcSit').value}`;
+  $('dataStatus').textContent = `${store.all().length} record(s) on this device.`;
+}
+$('nfcSit').addEventListener('change', renderData);
+$('export').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify({ format: 'lab.records.v1', exported: new Date().toISOString(), records: store.all() }, null, 2)], { type: 'application/json' });
+  const a = el('a', { href: URL.createObjectURL(blob), download: `lab-records-${today()}.json` });
+  document.body.append(a); a.click(); a.remove();
+});
+$('import').addEventListener('change', async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    const incoming = Array.isArray(data) ? data : data.records;
+    if (!Array.isArray(incoming)) throw new Error('no records');
+    const have = new Map(store.all().map(r => [r.id, r]));
+    let added = 0;
+    incoming.forEach(r => { if (r && r.id && r.athlete && r.situation && !have.has(r.id)) { have.set(r.id, r); added++; } });
+    store.save([...have.values()]);
+    $('dataStatus').textContent = `Imported ${added} new record(s). ${incoming.length - added} skipped as duplicates or incomplete.`;
+  } catch (err) { $('dataStatus').textContent = 'That file is not a LAB records export. Nothing was changed.'; }
+  e.target.value = '';
+});
+$('clear').addEventListener('click', () => {
+  if (confirm('Delete every record on this device? Export first if you want a copy.')) { store.save([]); renderData(); }
+});
+
+/* ---------- start ---------- */
+$('date').value = today();
+if (params.get('s') && LAB.situation(params.get('s'))) $('situation').value = params.get('s');
+if (params.get('a')) $('athlete').value = params.get('a');
+onSituation(); refreshAthletes();
+show(params.get('filter') ? 'evidence' : 'capture');
+</script>
+</html>

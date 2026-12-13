@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THE LAB · Activity catalogue</title>
+<meta name="description" content="Browse THE LAB activities, library names and projects by sport, type and ID.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<link rel="stylesheet" href="lab.css">
+<style>
+.item{border-top:1px solid var(--rule);padding:14px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px}
+.item h3{font-size:17.5px}
+.item .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.item .side{text-align:right;font-family:var(--mono);font-size:12.5px;color:var(--ink-faint)}
+.item .used{grid-column:1/-1;font-size:14.5px}
+@media (max-width:560px){.item{grid-template-columns:minmax(0,1fr)}.item .side{text-align:left}}
+.filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+@media (max-width:720px){.filters{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="page">
+  <div id="nav"></div>
+  <header class="masthead">
+    <p class="eyebrow">THE LAB / Coach tools / Catalogue</p>
+    <h1>Find it by name.</h1>
+    <p class="lede">The title search, for the coach who already knows the task. Activities, library names and projects, each with its record type and how well it is documented. If you only have an observation, use the <a href="decision-index.html">decision index</a>.</p>
+  </header>
+  <section>
+    <div class="noprint">
+      <label for="q">Search by name, ID, setup or parent project</label>
+      <input id="q" type="search" placeholder="Try deceleration, N005, reset or Zone deck">
+      <div class="chips" id="sets" style="margin-top:14px"></div>
+      <div class="filters" id="filters"></div>
+    </div>
+    <p class="count" id="count" aria-live="polite"></p>
+    <div id="list"></div>
+    <div class="row noprint" style="margin-top:18px"><button class="ghost" id="more" type="button">Show more</button></div>
+  </section>
+  <footer><p>Basis tells you how far to trust an entry. Documented entries have a described purpose. A working draft, a course proposal or a title-based entry is a retrieval lead until someone checks the demonstration. Links to original files are kept in the private compact edition.</p></footer>
+</div>
+<script src="data/catalogue.js"></script>
+<script src="data/situations.js"></script>
+<script src="lab.js"></script>
+<script>
+const { el, matches } = LAB;
+const C = LAB_CATALOGUE;
+const SETS = {
+  drills: { label: 'Games and drills', rows: C.drills, path: C.paths.drills,
+    filters: [['sport', 'Sport'], ['type', 'Type'], ['parent', 'Parent project']],
+    text: x => [x.id, x.name, x.type, x.sport, x.setup, x.how, x.parent, x.where].join(' ') },
+  names: { label: 'Library names', rows: C.names, path: C.paths.names,
+    filters: [['cat', 'Category'], ['type', 'Record type'], ['basis', 'Basis']],
+    text: x => [x.id, x.name, x.use, x.cat, x.group, x.type, x.basis].join(' ') },
+  projects: { label: 'Projects', rows: C.projects, path: C.paths.projects,
+    filters: [['sport', 'Sport'], ['cat', 'Category']],
+    text: x => [x.name, x.sport, x.cat, x.what].join(' ') },
+};
+// Which situations point at each activity.
+const usedIn = new Map();
+LAB_SITUATIONS.situations.forEach(s => s.acts.forEach(id => {
+  if (!usedIn.has(id)) usedIn.set(id, []);
+  usedIn.get(id).push(s);
+}));
+
+let set = 'drills', limit = 40;
+const state = {};
+
+function item(x, def) {
+  const used = usedIn.get(x.id) || [];
+  const tags = set === 'drills' ? [x.type, x.sport, x.parent]
+    : set === 'names' ? [x.cat, x.type, x.group] : [x.sport, x.cat];
+  const detail = set === 'drills' ? [x.setup, x.how].filter(Boolean).join('. ') : set === 'names' ? x.use : x.what;
+  return el('article', { class: 'item' },
+    el('div', {},
+      el('h3', { text: x.name }),
+      el('p', { class: 'muted', text: detail }),
+      el('div', { class: 'meta' }, tags.filter(Boolean).map(t => el('span', { class: 'tag', text: t })),
+        x.basis ? el('span', { class: 'tag ' + (x.basis === 'Documented' ? 'observed' : 'proposed'), text: x.basis }) : null)),
+    el('div', { class: 'side' }, x.id ? el('div', { text: x.id }) : null,
+      el('div', { text: x.where || '' })),
+    used.length ? el('p', { class: 'used' }, 'Fits: ',
+      used.map((s, i) => [i ? ', ' : '', el('a', { href: 'decision-index.html#' + s.id, text: s.title })])) : null,
+    el('p', { class: 'cites', style: 'grid-column:1/-1', text: def.path + ' · ' + x.loc }));
+}
+
+function render() {
+  const def = SETS[set];
+  const q = document.getElementById('q').value.trim();
+  const hits = def.rows.filter(x =>
+    (!q || matches(def.text(x), q)) && def.filters.every(([k]) => !state[k] || x[k] === state[k]));
+  const list = document.getElementById('list');
+  list.replaceChildren(...hits.slice(0, limit).map(x => item(x, def)));
+  document.getElementById('count').textContent =
+    hits.length ? `${Math.min(limit, hits.length)} of ${hits.length} shown · ${def.rows.length} in ${def.label.toLowerCase()}`
+      : 'Nothing matches. Clear a filter, or try another collection above.';
+  document.getElementById('more').hidden = hits.length <= limit;
+}
+
+function buildFilters() {
+  const def = SETS[set];
+  const box = document.getElementById('filters');
+  box.replaceChildren();
+  for (const k of Object.keys(state)) delete state[k];
+  def.filters.forEach(([k, label]) => {
+    const counts = new Map();
+    def.rows.forEach(x => counts.set(x[k], (counts.get(x[k]) || 0) + 1));
+    const sel = el('select', { id: 'f-' + k, onchange: e => { state[k] = e.target.value; limit = 40; render(); } },
+      el('option', { value: '', text: 'All' }),
+      [...counts].sort((a, b) => b[1] - a[1]).map(([v, n]) => el('option', { value: v, text: `${v} (${n})` })));
+    box.append(el('div', {}, el('label', { for: 'f-' + k, text: label }), sel));
+  });
+}
+
+const sets = document.getElementById('sets');
+function pick(id) {
+  set = id; limit = 40;
+  [...sets.children].forEach(c => c.setAttribute('aria-pressed', String(c.dataset.set === id)));
+  buildFilters(); render();
+}
+Object.entries(SETS).forEach(([id, def]) => sets.append(
+  el('button', { class: 'chip', type: 'button', 'data-set': id, text: `${def.label} · ${def.rows.length}`, onclick: () => pick(id) })));
+document.getElementById('q').addEventListener('input', () => { limit = 40; render(); });
+document.getElementById('more').addEventListener('click', () => { limit += 60; render(); });
+
+const q0 = new URLSearchParams(location.search).get('q');
+if (q0) {
+  document.getElementById('q').value = q0;
+  // An ID tells us which collection to open.
+  pick(/^N\d+$/i.test(q0) ? 'names' : 'drills');
+  if (/^G\d+$/i.test(q0)) {
+    // G ids are exact row references: show just that row.
+    const hit = C.drills.find(x => x.id.toLowerCase() === q0.toLowerCase());
+    if (hit) document.getElementById('q').value = hit.name;
+    render();
+  }
+} else pick('drills');
+</script>
+</html>

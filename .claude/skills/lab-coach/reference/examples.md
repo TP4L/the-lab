@@ -132,3 +132,33 @@ your unit is still not reset.
 3. **Action** — **Cover Cover Sit**.
 4. **Why** — I've already got one unpaid debt this possession; the Sit refuses
    to borrow a second and buys the unit its reset.
+
+---
+
+## Practice observation: "I'm late"
+
+This one uses the **practice contract**, not the four-part game output.
+
+**Observation:** "My player keeps saying she's late getting to the open lane.
+Her footwork looks fine in warm-up. Should I add more change-of-direction work?"
+
+**Output:**
+
+1. **Observe** — Clean turns when the route is known; late once the lane can
+   change. Still unknown: late to what. She may be seeing the opening late
+   rather than moving late.
+2. **Explanation** — Proposed: the read and the decision window, not the
+   movement itself.
+3. **Comparison** — Keep the start, distance and finish. A partner outside the
+   path shows the closed gate after she starts, so only the timing of the cue
+   changes. Activity: **Close one gate (N012)**.
+4. **Switch + later** — If cue timing makes little difference, the read was not
+   the problem: check the finish (`arrives-cannot-leave`). Later, restore game
+   conditions and see whether she waits for useful information without a call.
+
+Source: sources/TP-Master-Infrastructure.docx · Intervene or leave it alone? /
+Intervene or leave it alone? · block 161
+
+Note what the answer does not do: it does not say more footwork is wrong, and it
+does not predict the result. It names the comparison that would tell her coach
+which one it is.

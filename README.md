@@ -51,6 +51,46 @@ parts, nothing more:
 
 Invoke it with `/lab-coach`, or just describe a rep and let it trigger.
 
+Describe something you keep seeing in practice instead, and it answers from the
+decision index: the smallest useful comparison, one activity, the result that
+would send you elsewhere and a later check, with the source cited.
+
+## Coach tools
+
+The engine reads a moment in play. The coach tools start earlier, from what you
+saw in practice. They are static pages in `public/`, with no server and no
+tracking.
+
+| Page | What it does |
+|---|---|
+| `decision-index.html` | 25 coaching situations. Each gives a first comparison, an activity, a sign to switch and a later check, cited to its source path and locator. Every entry is marked proposed. |
+| `catalogue.html` | 156 games and drills, 645 library names and 71 projects, filterable by sport, type, basis and ID. |
+| `session-builder.html` | Builds an editable 5, 8 and 13 minute session from a situation or a training focus. |
+| `record.html` | Courtside capture, athlete timelines, later checks and a proposed-versus-observed table. Records stay in the browser, with JSON export and import. |
+| `field-cards.html` | One printable page per situation: coach card on top, athlete sheet below. `field-cards.pdf` holds the common six. |
+| `school.html` | Scenario practice, four pathways through the master, source search with citations and a proposed outline of coach levels. |
+| `method.html` | Draft ethos, logos and pathos copy. Paste-ready text is in `docs/site-copy.md`. |
+
+### Where the content comes from
+
+The pages are generated from the Transcending Performance compact edition, a
+private export that is not in this repository.
+
+```
+python3 tools/build_data.py /path/to/TP-Compact     # regenerate public/data and the skill reference
+node tools/make_pdf.js                              # regenerate the field cards PDF
+python3 tools/check_links.py /path/to/TP-Compact    # check the Command Center links
+```
+
+`tools/situations.json` is the source of truth for the decision index. The
+build fails if a situation cites a passage that does not exist or names an
+activity that is not in the catalogue.
+
+This repository is public, so the build leaves out every link to an original
+file, the internal pricing playbook, the Command Center inventory and the raw
+drive drafts. `docs/command-center-link-check.md` explains the state of the
+link check.
+
 ## Layout
 
 | Path | What's in it |
@@ -60,6 +100,8 @@ Invoke it with `/lab-coach`, or just describe a rep and let it trigger.
 | `.claude/skills/lab-coach/reference/outer-layers.md` | The nine lenses, incl. Error Classification table |
 | `.claude/skills/lab-coach/reference/vocabulary.md` | When each call is legal — state, Need rung, layer |
 | `.claude/skills/lab-coach/reference/examples.md` | Four worked situations, pipeline trace + output |
+| `.claude/skills/lab-coach/reference/situations.md` | The 25 practice situations, generated from `tools/situations.json` |
+| `.claude/skills/lab-coach/reference/sources.md` | How to cite, how strong a claim is, and the limits the sources set |
 
 ## A note on the vocabulary file
 
