@@ -1,15 +1,70 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>THE LAB · Session Builder</title>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THE LAB · Session Builder</title>
+<meta name="description" content="Build an editable 5, 8 and 13 minute session from a coaching situation or a training focus.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<link rel="stylesheet" href="lab.css">
 <style>
-:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#0d1115;color:#eaf0f4}body{margin:0}main{max-width:1080px;margin:auto;padding:36px 22px}a{color:#75dbcc}small,.muted{color:#9caab4}h1{font-size:clamp(32px,6vw,60px);letter-spacing:-2px;margin:18px 0}h2{font-size:23px}.grid{display:grid;grid-template-columns:1fr 1.2fr;gap:24px}.panel{background:#151c23;border:1px solid #29343e;border-radius:18px;padding:24px}label{display:block;margin:18px 0 8px;font-size:14px}input,select,textarea,button{box-sizing:border-box;font:inherit;border-radius:9px;padding:12px;width:100%;background:#0d1319;color:#eef3f5;border:1px solid #374550}textarea{min-height:140px;resize:vertical}button{cursor:pointer;background:#75dbcc;color:#102522;font-weight:700;margin-top:20px}button.secondary{background:transparent;color:#c9d5dd}.eyebrow{letter-spacing:3px;font-size:12px;color:#75dbcc}.flight{border-top:1px solid #33404a;padding:16px 0}.flight b{color:#75dbcc}#plan{min-height:460px;line-height:1.65}#plan:focus{outline:2px solid #75dbcc}#status{min-height:24px} @media(max-width:750px){.grid{grid-template-columns:1fr}}@media print{body{background:white;color:black}header,.form,.actions,.muted{display:none}.grid{display:block}.panel{background:white;border:0}#plan{color:black}.flight b{color:black}main{padding:0}}
-</style><main><header><a href="/">← Decision engine</a><p class="eyebrow">THE LAB / COACH TOOLS / 02</p><h1>Build the next session.</h1><p class="muted">Find the problem. Train the solution. Test it under pressure.</p></header>
-<div class="grid"><section class="panel form"><h2>Session inputs</h2><p class="muted">This rule-based builder uses your selected focus. Notes are included for your review; they are not analyzed by AI. Inputs stay in this tab.</p>
-<label for="athlete">Athlete or group</label><input id="athlete" maxlength="120" placeholder="e.g. Tuesday training group">
-<label for="size">Players per court</label><select id="size"><option value="4">4 · rotating doubles</option><option value="2">2 · partner reps</option><option value="1">1 · coach-fed reps</option></select>
-<label for="focus">Training focus</label><select id="focus"><option value="movement">Movement & preparation</option><option value="reset">Resets & transition</option><option value="counter">Counters & pressure</option><option value="decision">Shot selection</option></select>
-<label for="rounds">Rounds per flight</label><select id="rounds"><option value="1">1 · 26 minutes of work</option><option value="2">2 · 52 minutes of work</option><option value="3">3 · 78 minutes of work</option></select>
-<label for="notes">Your coaching notes</label><textarea id="notes" maxlength="6000" placeholder="What did you observe? What needs to change?"></textarea><button id="build">Build session draft</button></section>
-<section class="panel"><p class="eyebrow">COACH REVIEW</p><div id="plan" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Editable session draft"><h2>Your next session starts here.</h2><p>Select a focus and build a draft. Then edit any cue, constraint or test to fit the athlete.</p></div><div class="actions"><button class="secondary" id="copy">Copy plan</button><button class="secondary" id="print">Print / save PDF</button><p id="status" role="status"></p></div></section></div></main>
+.builder{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:22px;align-items:start}
+@media (max-width:800px){.builder{grid-template-columns:minmax(0,1fr)}}
+.form>div{margin-bottom:16px}
+#plan{min-height:440px;line-height:1.6}
+#plan:focus{outline:2px solid var(--accent);outline-offset:4px}
+#plan h2{font-size:24px;margin-bottom:8px}
+#plan h3{margin:18px 0 6px}
+#plan p{margin-bottom:8px}
+.flight{border-top:1px solid var(--rule);padding:12px 0 4px}
+.flight b{font-family:var(--mono);font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+#status{min-height:24px;font-size:14.5px;color:var(--ink-soft)}
+@media print{.form,.masthead{display:none}.builder{display:block}.card{border:0;padding:0}.flight b{color:#000}}
+</style>
+<div class="page">
+  <div id="nav"></div>
+  <header class="masthead">
+    <p class="eyebrow">THE LAB / Coach tools / Session builder</p>
+    <h1>Build the next session.</h1>
+    <p class="lede">Find the problem. Train the solution. Test it under pressure. Three flights of 5, 8 and 13 minutes, built from a situation in the decision index or from a training focus.</p>
+  </header>
+  <section>
+    <div class="builder">
+      <div class="card form noprint">
+        <h2 style="margin-bottom:8px">Session inputs</h2>
+        <p class="small muted" style="margin-bottom:18px">This builder is rule-based. Notes are included for your review and are not analyzed. Inputs stay in this tab.</p>
+        <div><label for="athlete">Athlete or group</label><input id="athlete" type="text" maxlength="120" placeholder="e.g. Tuesday training group"></div>
+        <div><label for="start">Start from</label>
+          <select id="start"><option value="situation">A situation I observed</option><option value="focus">A training focus</option></select></div>
+        <div id="sitWrap"><label for="situation">Situation</label><select id="situation"></select>
+          <p class="small muted" id="sitHint" style="margin-top:6px"></p></div>
+        <div id="focusWrap" hidden><label for="focus">Training focus</label>
+          <select id="focus"><option value="movement">Movement &amp; preparation</option><option value="reset">Resets &amp; transition</option><option value="counter">Counters &amp; pressure</option><option value="decision">Shot selection</option></select></div>
+        <div><label for="size">Players per court</label>
+          <select id="size"><option value="4">4 · rotating doubles</option><option value="2">2 · partner reps</option><option value="1">1 · coach-fed reps</option></select></div>
+        <div><label for="rounds">Rounds per flight</label>
+          <select id="rounds"><option value="1">1 · 26 minutes of work</option><option value="2">2 · 52 minutes of work</option><option value="3">3 · 78 minutes of work</option></select></div>
+        <div><label for="enough">We have enough for today when</label><input id="enough" type="text" maxlength="200" placeholder="Agree this before the first attempt"></div>
+        <div><label for="notes">Your coaching notes</label><textarea id="notes" maxlength="6000" placeholder="What did you observe? What did the athlete say?"></textarea></div>
+        <button id="build" type="button">Build session draft</button>
+      </div>
+      <div class="card">
+        <p class="eyebrow" style="margin-bottom:12px">Coach review · click to edit</p>
+        <div id="plan" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Editable session draft"><h2>Your next session starts here.</h2><p>Choose a situation or a focus and build a draft. Then edit any cue, constraint or test to fit the athlete.</p></div>
+        <div class="row noprint" style="margin-top:18px">
+          <button class="ghost" id="copy" type="button">Copy plan</button>
+          <button class="ghost" id="print" type="button">Print / save PDF</button>
+          <a class="btn ghost" id="log" href="record.html" hidden>Log what happened</a>
+        </div>
+        <p id="status" role="status"></p>
+      </div>
+    </div>
+  </section>
+</div>
+<script src="data/catalogue.js"></script>
+<script src="data/situations.js"></script>
+<script src="lab.js"></script>
 <script>
 const drills={
 movement:['Move early enough to choose the shot.','Cooperative crosscourt reps. Recover between balls and name Height, Time and Balance before changing direction.','Live points: track whether preparation allowed a choice. Keep one cue: feet early, hands ready.','Open points. Track late preparation and the longest rally. Compare the opening and closing rounds.'],
@@ -18,17 +73,49 @@ counter:['Prepare for the attack and organize the next ball.','Controlled speed-
 decision:['Read the ball before choosing the action.','Cooperative rallies. Name Neutral, Defensive or Offensive and choose one action from that read.','Live points: pause between rallies to identify the read, action and expected next ball.','Open points. Record one sound choice and one choice to revisit. Separate decision errors from execution errors.']
 };
 const $=id=>document.getElementById(id);
+const S=LAB_SITUATIONS;
 function el(tag,text){const n=document.createElement(tag);n.textContent=text;return n;}
+function flight(i,m,r,label,text,extra){const n=document.createElement('div');n.className='flight';n.append(el('b','Flight '+(i+1)+' · '+m+' minutes × '+r+' round'+(r>1?'s':'')+' · '+label),el('p',text));(extra||[]).forEach(t=>n.append(el('p',t)));return n;}
+
+// Situation picker, grouped by family.
+S.families.forEach(f=>{const g=document.createElement('optgroup');g.label=f.name;S.situations.filter(s=>s.fam===f.id).forEach(s=>{const o=el('option',s.title);o.value=s.id;g.append(o);});$('situation').append(g);});
+function hint(){const s=LAB.situation($('situation').value);$('sitHint').textContent=s?s.observe:'';}
+function mode(){const sit=$('start').value==='situation';$('sitWrap').hidden=!sit;$('focusWrap').hidden=sit;}
+$('start').onchange=mode;$('situation').onchange=hint;
+
+function rotationText(s){return s===4?'For four players, use AB vs CD, AC vs BD, AD vs BC across successive rounds. Continue the sequence between flights.':s===2?'Alternate roles each round; switch ends between flights.':'Use coach-fed reps with recovery breaks; the coach adjusts feed difficulty to the athlete.';}
+
 function build(){
-const d=drills[$('focus').value],r=Number($('rounds').value),s=Number($('size').value),p=$('plan');p.replaceChildren();
-p.append(el('h2',($('athlete').value.trim()||'THE LAB')+' · Session draft'),el('p','Primary goal: '+d[0]),el('p',(26*r)+' minutes of work + warm-up, feedback and rotation time.'));
-[5,8,13].forEach((m,i)=>{const n=document.createElement('div');n.className='flight';n.append(el('b','Flight '+(i+1)+' · '+m+' minutes × '+r+' round'+(r>1?'s':'')),el('p',d[i+1]));p.append(n);});
-const rotation=s===4?'For four players, use AB vs CD, AC vs BD, AD vs BC across successive rounds. Continue the sequence between flights.':s===2?'Alternate feeder and receiver each round; switch ends between flights.':'Use coach-fed reps with recovery breaks; the coach adjusts feed difficulty to the athlete.';
-p.append(el('h3','Rotation & feedback'),el('p',rotation),el('p','Between flights: What changed in Height, Time or Balance? Which cue helped? Record the longest rally. Use the same starting condition to compare rounds.'));
+const r=Number($('rounds').value),size=Number($('size').value),p=$('plan');p.replaceChildren();
+const who=$('athlete').value.trim()||'THE LAB';
+const sit=$('start').value==='situation'?LAB.situation($('situation').value):null;
+if(sit){
+  p.append(el('h2',who+' · Session draft'),el('p','Situation: '+sit.title+'.'),el('p','Working explanation (proposed, to be tested): '+sit.explain));
+  p.append(el('p',(26*r)+' minutes of work + warm-up, feedback and rotation time.'));
+  const acts=sit.acts.map(id=>{const a=LAB.activity(id);return a?a.name+' ('+a.id+')'+(a.kind==='drill'?': '+a.how:': '+a.use):id;});
+  p.append(flight(0,5,r,'Familiar version',sit.known,['Watch one attempt before giving a cue. Ask what a usable result feels like.']));
+  p.append(flight(1,8,r,'One comparison',sit.compare,acts.length?['Activities that fit: '+acts.join(' · ')]:[sit.fit]));
+  p.append(flight(2,13,r,'Coach goes quiet',sit.live,['Count genuine choices, usable results and help given.']));
+  p.append(el('h3','Read the result'),el('p','Continue if: '+sit.cont),el('p','Switch if: '+sit.sw),el('p','Later check: '+sit.later));
+  $('log').hidden=false;$('log').href='record.html?s='+sit.id+(who!=='THE LAB'?'&a='+encodeURIComponent(who):'');
+}else{
+  const d=drills[$('focus').value];
+  p.append(el('h2',who+' · Session draft'),el('p','Primary goal: '+d[0]),el('p',(26*r)+' minutes of work + warm-up, feedback and rotation time.'));
+  [5,8,13].forEach((m,i)=>p.append(flight(i,m,r,['Cooperative','Live points','Open points'][i],d[i+1])));
+  $('log').hidden=true;
+}
+p.append(el('h3','Rotation & feedback'),el('p',rotationText(size)),el('p','Between flights: What changed? Which cue helped? What did the athlete notice first? Use the same starting condition to compare rounds.'));
+p.append(el('h3','Exit'),el('p','We have enough for today when: '+($('enough').value.trim()||'____________________')));
 if($('notes').value.trim())p.append(el('h3','Coach observations to review'),el('p',$('notes').value.trim()));
-p.append(el('h3','Next session'),el('p','Keep one cue that worked. Choose one problem still unresolved. Record the result of the pressure test before setting the next focus.'));
+p.append(el('h3','Next session'),el('p','Keep one cue that worked. Choose one problem still unresolved. Record the result before setting the next focus, and leave it open if you did not see it.'));
 $('status').textContent='Draft ready. Click the plan to edit before sharing.';
 }
 $('build').onclick=build;$('print').onclick=()=>window.print();
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('plan').innerText);$('status').textContent='Plan copied.';}catch(e){$('status').textContent='Select the plan text and copy it manually.';}};
-</script></html>
+
+const params=new URLSearchParams(location.search);
+if(params.get('s')&&LAB.situation(params.get('s'))){$('situation').value=params.get('s');mode();hint();build();}
+else if(params.get('focus')&&drills[params.get('focus')]){$('start').value='focus';$('focus').value=params.get('focus');mode();}
+else{mode();hint();}
+</script>
+</html>
