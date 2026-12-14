@@ -126,6 +126,200 @@ outcomes are recorded. Cite the path and locator when you use one.
 - **Later check:** See whether the adjustment holds after the coach goes quiet.
 - **Sources:** sources/TP-Master-Infrastructure.docx · Speed you can use / Listen for the change · block 119; sources/TP-Master-Infrastructure.docx · Speed you can use / Speed you can use · block 117; sources/TP-Master-Infrastructure.docx · Finding fresh / A repeatable check · block 75
 
+### The split was fast but the exit broke  (`sl-fast-split-broken-exit`)
+
+- **Might hear:** "The burst felt great. Then it got messy."
+- **Observe:** The athlete hits the timed segment and then stutters in the strides just after the burst.
+- **Explanation (proposed):** The change back from the burst toward cruise, not the burst itself.
+- **Familiar version:** One known route: float, accelerate on a marked line, then cruise or ease out. Decide before the first rep where easing out should begin. Note the split and the exit as two separate observations.
+- **First comparison:** Keep the route. At a manageable gear, give one short rhythm cue once as the athlete switches back toward cruise. Change nothing else.
+- **Then live:** Return to the original route with an unannounced go cue and no rhythm cue. Compare the transition and the finish.
+- **Activities:** 5-Yard Float → Accel (N010), Change pace (N003), Whole / piece / whole (N022)
+- **Why it fits:** 5-Yard Float to Accel gives one fixed route with a clear place for the gear change. Change pace is a working draft, so treat it as a lead. Whole / piece / whole lets you rehearse the exit and put it back.
+- **Continue if:** The return to cruise looks more connected on the full route.
+- **Switch if:** It only holds while you say the cue. Go to the reminder situation. If the cue changes nothing, look again at what limited the rep first. → `only-when-reminded`
+- **Later check:** Run the route on a later day with no cue and ask the athlete where the stride got noisy, if anywhere.
+- **Sources:** sources/library/THE-LAB-Speed-System-Fieldbook.pdf · Page 13; sources/library/THE-LAB-Speed-System-Fieldbook.pdf · Page 7; sources/library/THE-LAB-Speed-System-Fieldbook.pdf · Page 12; sources/library/THE-LAB-Speed-System-Fieldbook.pdf · Page 5
+
+### Smooth on the straight, breaks leaving a curve  (`sl-straight-fine-curve-breaks`)
+
+- **Might hear:** "I lose it coming out of the bend."
+- **Observe:** The athlete runs a straight line with a steady rhythm but drifts off the route or brakes untidily when exiting a curve or angle.
+- **Explanation (proposed):** The pattern can be reproduced on a straight line but not yet on a curved one, so the curve needs known-route work of its own.
+- **Familiar version:** A straight open route at a pace the athlete can hold, with room to slow down. Watch one clean rep so you have a picture of the rhythm.
+- **First comparison:** Keep the pace and the finish. Change only the shape of the route: one curve or angle that ends in a straight line. Watch whether the athlete holds the route and exits on purpose.
+- **Then live:** Go back to the game or task where the curve showed up. Say nothing and watch the exit.
+- **Activities:** Curved running (N004), Angles to Straight Lines (N024), Straight lines to Angles (N045)
+- **Why it fits:** Curved running is a working draft, so use it as a lead. Angles to Straight Lines and Straight lines to Angles are documented patterns for moving between an open line and a change of shape.
+- **Continue if:** The athlete holds the curve and leaves it into the next line at the same pace.
+- **Switch if:** The curve is fine at this pace and only breaks when the pace rises. Look at the pace change instead. → `rhythm-breaks`
+- **Later check:** Revisit the curved route on another day. The source leaves open whether an uninterrupted curve counts as a clean line, so record what you saw without that label.
+- **Sources:** sources/library/THE-LAB-Speed-System-Fieldbook.pdf · Page 3; sources/library/THE-LAB-Speed-System-Fieldbook.pdf · Page 6; sources/library/THE-LAB-Training-System-Handoff.docx · Speed needs ladder / Speed needs ladder · block 98; sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 9
+
+### Uses the same start for every task  (`sl-one-start-every-task`)
+
+- **Might hear:** "This is just how I start."
+- **Observe:** The athlete sets up the same way on every rep, and the first move looks slow to reach a useful position on some routes.
+- **Explanation (proposed):** The preferred start suits the open route but may not suit a route that can change.
+- **Familiar version:** One route and one finish. The athlete uses the start they always use, at a comfortable effort. Ask what it felt like.
+- **First comparison:** Keep the route, the finish and the effort. Compare two starts, such as a rolling start and a more upright one. Record what each start permits, what it costs and how the athlete describes it.
+- **Then live:** Change the route once, for example by adding an early choice of destination, and see whether the preference still holds. Do not tell the athlete which start to use.
+- **Activities:** Two starts / one task (N020), Rolling Start (N569), Pop-Up Start (N563)
+- **Why it fits:** Two starts / one task holds the task steady for a fair comparison. Rolling Start and Pop-Up Start are source labels for the two starts. No stance prescription follows from the comparison.
+- **Continue if:** The athlete can say or show which start made the first useful position easier, and for which route.
+- **Switch if:** Both starts miss the finish on a known route. The start is not the first thing to look at. → `known-target-miss`
+- **Later check:** On a later day, let the athlete pick the start for a new route and ask why they chose it.
+- **Sources:** sources/library/THE-LAB-Training-System-Handoff.docx · Starts contacts and transitions / A practical comparison · block 114; sources/library/THE-LAB-Training-System-Handoff.docx · Starts contacts and transitions / Use the language to compare movement · block 109; sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 7; sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 8; sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 35
+
+### Reads the change but runs past the open route  (`sl-calls-it-then-overshoots`)
+
+- **Might hear:** "I saw it. I couldn't get out of the line."
+- **Observe:** The athlete names or looks at the closed gate in time, then overshoots the gate that is open.
+- **Explanation (proposed):** The read is available. The approach pace, braking or redirection may be what limits access.
+- **Familiar version:** Two gates and a partner outside the travel lanes who closes one with an agreed signal. Use an early, visible signal. Note when the cue came and what the athlete changed.
+- **First comparison:** Keep the same cue at the same moment. Change only the approach pace: come in slower and see whether the redirection becomes available.
+- **Then live:** Restore the first approach pace with the same cue and stay quiet. Watch whether the athlete arrives with another move ready.
+- **Activities:** Close one gate (N012), Deceleration (N005), Fast to Slow (N031)
+- **Why it fits:** Close one gate keeps the cue fixed so only the approach changes. Deceleration is a working draft, so treat it as a lead. Fast to Slow practises bringing the pace down as the situation changes.
+- **Continue if:** At the lower pace the athlete redirects and keeps going. Build the pace back gradually and compare contact and approach.
+- **Switch if:** Even at a slow approach the first move is late. Timing of the read matters more than the braking. → `target-moves`
+- **Later check:** Start the next session at the pace that worked with the early cue. Then change either cue timing or pace, and record which one you changed.
+- **Sources:** sources/library/THE-LAB-Training-System-Handoff.docx · Worked observation and next coach handoff / Worked observation and next coach handoff · block 171; sources/library/THE-LAB-Training-System-Handoff.docx · Worked observation and next coach handoff / Example record · block 175; sources/library/THE-LAB-Training-System-Handoff.docx · Worked observation and next coach handoff / Example record · block 176; sources/library/THE-LAB-Training-System-Handoff.docx · Speed needs ladder / How a coach chooses the rung · block 101; sources/library/THE-LAB-Speed-System-Fieldbook.pdf · Page 11
+
+### Adjusts once, then stays disrupted  (`sl-stuck-on-the-old-line`)
+
+- **Might hear:** "Once it changed I never got going again."
+- **Observe:** After the route changes, the athlete makes the first adjustment but keeps reacting to it, or races back to the original path even when it is no longer useful.
+- **Explanation (proposed):** Making an adjustment and remaining disrupted by it are different things. The next action after the change is the part to look at.
+- **Familiar version:** An open route to a gate at a controlled pace. Then one predictable change: the gate closes early and another stays open. Let the athlete rehearse it.
+- **First comparison:** Keep the route and pace. Run open, interrupted, then open again. Track only the action after the adjustment: useful path, further useful adjustment, or lingering disruption.
+- **Then live:** Back in the live task, ask one question afterwards: the route changed, what was available next?
+- **Activities:** Clean lines vs Adjustments (N028), Straight lines to Angles (N045), Angles to Straight Lines (N024)
+- **Why it fits:** Clean lines vs Adjustments compares uninterrupted movement with the response to a changed path. The two line and angle patterns move the athlete into an adjustment and back to a clear travel line.
+- **Continue if:** The athlete finds a usable line after the change without going back to the old one by habit.
+- **Switch if:** The athlete is stranded on nearly every rep, or guesses every change without reading. Simplify to one predictable change, or vary which route stays open.
+- **Later check:** Annotate one sequence on a later day as open action, adjustment, next action. Note whether another adjustment was the useful choice.
+- **Sources:** sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 9; sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 10; sources/library/THE-LAB-Training-System-Handoff.docx · Speed and the six gears / Speed and the six gears · block 87; sources/library/THE-LAB-Training-System-Handoff.docx · Speed and the six gears / Clean lines and adjustments · block 93; sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 28
+
+### Goes flat out when the task asked for less  (`sl-goes-flat-out-anyway`)
+
+- **Might hear:** "I thought fast meant as fast as I can."
+- **Observe:** You ask for a sharp but manageable effort and the athlete produces maximum output, then has no next action available on arrival.
+- **Explanation (proposed):** The athlete has one fast gear and has not yet felt the difference between named gears on the same route.
+- **Familiar version:** One known route with a useful finish. Ask the athlete to say what should change between an easy rhythm and a faster one, then show both at a pace they can control.
+- **First comparison:** Keep the route and the finish. Change only the named gear from one rep to the next. Record the gear the athlete intended and what you observed.
+- **Then live:** Give the route a job, such as a second action after arrival, and let the athlete choose the gear without a call.
+- **Activities:** Controlled Quick (N543), Max Effort (N546), Change pace (N003)
+- **Why it fits:** Controlled Quick and Max Effort are source gear names for two different intents. A gear name carries no fixed percentage, distance or dose. Change pace is a working draft, so treat it as a lead.
+- **Continue if:** The two gears look and feel different, and the lower one leaves the next action available.
+- **Switch if:** The athlete can show the gears on a known route but loses the choice once something has to be read. → `target-moves`
+- **Later check:** On another day ask the athlete to name the gear before a rep, then compare their word with what you saw.
+- **Sources:** sources/library/THE-LAB-Training-System-Handoff.docx · Speed and the six gears / Speed and the six gears · block 88; sources/library/THE-LAB-Training-System-Handoff.docx · Speed and the six gears / Describe the rep with separate observations · block 91; sources/library/THE-LAB-Speed-System-Fieldbook.pdf · Page 4; sources/library/THE-LAB-Speed-System-Fieldbook.pdf · Page 5; sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 4
+
+### Short bursts are clean, longer ones get forced  (`sl-longer-burst-gets-forced`)
+
+- **Might hear:** "I start pushing when it gets longer."
+- **Observe:** The burst and the exit look connected over a short distance, and the athlete strains or loses the exit as the burst gets longer.
+- **Explanation (proposed):** Distance is the demand that exposes the breakdown, not the gear change itself.
+- **Familiar version:** The shortest burst the athlete repeats well on a known route, with a clear place to ease out. Note the rhythm and the finish.
+- **First comparison:** Keep the route, the start, the intended gear and the recovery. Change only the length of the burst. Record where the athlete forces the effort or loses the exit.
+- **Then live:** Put the longer burst into a task with a reason to finish under control, and watch the exit with no cue.
+- **Activities:** Short to Long (N041), Long to Short (N033), Acceleration (N001)
+- **Why it fits:** Short to Long and Long to Short change the distance or scale of the movement problem. Acceleration is a working draft, so treat it as a lead.
+- **Continue if:** You can name the distance where the first observable change appears, and it moves when you retest.
+- **Switch if:** The exit breaks at every distance, even the short one. Look at the change of pace itself. → `rhythm-breaks`
+- **Later check:** Repeat the comparison on a later day with distance, surface, start and recovery written down so the two days can be read side by side.
+- **Sources:** sources/library/THE-LAB-Speed-System-Fieldbook.pdf · Page 8; sources/library/THE-LAB-Speed-System-Fieldbook.pdf · Page 9; sources/library/THE-LAB-Speed-System-Fieldbook.pdf · Page 4; sources/library/THE-LAB-Training-System-Handoff.docx · The complete speed vocabulary map / The complete speed vocabulary map · block 117
+
+### Works against one partner, gone against another  (`sl-works-on-one-partner`)
+
+- **Might hear:** "It works on them. It never works on the good ones."
+- **Observe:** An action that appears against a less challenging partner disappears when a stronger partner takes away time or space.
+- **Explanation (proposed):** The moment allows less through. That is a useful comparison, not proof of a single physical limit.
+- **Familiar version:** A comparable task with a willing partner the athlete handles well. Record which partner actions the athlete responds to.
+- **First comparison:** Keep the task and the space. Change only the partner, to a suitable different challenge level. Record what stays available and which partner action changes the response.
+- **Then live:** Return to open play against mixed partners and watch what the athlete still uses. Ask what this partner made them notice sooner.
+- **Activities:** Compare opposition (N013), Rabbits / Cheetahs / Turtles / Bear (N037), One demand changes (N015)
+- **Why it fits:** Compare opposition repeats a comparable task with different suitable partners. The animal labels are source names for partner challenge. Record the actual partner behaviour, since the source gives no full ranking.
+- **Continue if:** You can name what remains useful across partners and what has to change.
+- **Switch if:** The action also fails against the easier partner once the partner stops being predictable. → `partner-gives-answer`
+- **Later check:** Revisit with the same partners on another day. Partner level is contextual, so record the behaviour seen, not a fixed label.
+- **Sources:** sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 5; sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 42; sources/library/THE-LAB-Training-System-Handoff.docx · How the system fits together / The bowl and the funnel · block 32; sources/library/THE-LAB-Training-System-Handoff.docx · The complete speed vocabulary map / Animal labels and source titles · block 120; sources/library/THE-LAB-Training-System-Handoff.docx · Speed needs ladder / Speed needs ladder · block 98
+
+### Reaches by leaning past the base  (`mv-reach-chases-target`)
+
+- **Might hear:** "I can touch it, I just tip over getting there."
+- **Observe:** The hand gets to the target but the body leans past the feet and an unplanned step or grab follows.
+- **Explanation (proposed):** The target sits outside usable reach from this stance, so a bigger arm action is being asked to solve a base problem.
+- **Familiar version:** Stand at an easy arm's reach from a marked target. Touch it lightly with an open hand, release, and return to a comfortable stance. Feet stay planted.
+- **First comparison:** Keep the target and the light touch. Change only the base: on one attempt reach from the planted stance, on the next take one small step, settle, then touch.
+- **Then live:** Return to the original reaching task or game. Watch whether the feet move first without a reminder.
+- **Activities:** Reach without chasing (N140), Reach without chasing (G67)
+- **Why it fits:** Reach without chasing explores the relationship between a stable base and an adjustable reach. The solo version changes the support base and lets the athlete notice what that does to reach.
+- **Continue if:** The touch is clear and the athlete can choose the next move after it.
+- **Switch if:** The reach is fine from a settled base and only breaks when the target location changes late. Go to the moving-target situation. → `target-moves`
+- **Later check:** Move the target a little on a later day and see whether the athlete adjusts the stance before the arm.
+- **Sources:** sources/library/THE_LAB_Movement_Dynamic_Systems.pdf · Page 6; sources/library/THE-LAB-Training-Program-Collection.pdf · Page 8; sources/library/THE_LAB_Movement_Dynamic_Systems.pdf · Page 8; sources/library/Transcending-Performance-General-Movement.pdf · Page 6
+
+### Only one way up from the floor  (`mv-one-way-up`)
+
+- **Might hear:** "That's just how I get up."
+- **Observe:** The athlete uses the same route from the floor to standing every time and stalls when that route is not available.
+- **Explanation (proposed):** One stable solution has been practised and the other workable arrangements have not been explored yet.
+- **Familiar version:** A clear patch of floor and a comfortable start position. Get to standing the usual way, at an easy pace. Repeat it so the usual route is visible.
+- **First comparison:** Keep the start and the standing finish. Change one condition of the route, such as which hand or side may help, and note effort and control for each version.
+- **Then live:** Go back to the game or task that puts the athlete on the floor. Watch which route appears when nobody names one.
+- **Activities:** Floor to standing (N137), Floor to standing (G70), Three ways across (N144)
+- **Why it fits:** Floor to standing asks for practical routes between the floor and standing. Three ways across uses the same idea on a short route: several solutions for one task.
+- **Continue if:** A second route appears and the finish still leaves the next move available.
+- **Switch if:** Every other route needs an unplanned grab or recovery step. Shorten the task or restore support and stay with the familiar version for now.
+- **Later check:** On a later day, ask for the route without demonstrating it and see what remains available.
+- **Sources:** sources/library/THE_LAB_Movement_Dynamic_Systems.pdf · Page 7; sources/library/THE_LAB_Movement_Dynamic_Systems.pdf · Page 12; sources/library/Transcending-Performance-General-Movement.pdf · Page 4; sources/library/THE-LAB-Training-Program-Collection.pdf · Page 13
+
+### Carries well until the path changes  (`mv-carry-open-vs-crowded`)
+
+- **Might hear:** "It's fine until I have to go around something."
+- **Observe:** The carry is steady across an open room and the load shifts, spills or stalls when the route narrows or turns.
+- **Explanation (proposed):** The goal stayed the same but the conditions changed, so grip, pace, posture and route all have to change together.
+- **Familiar version:** A manageable load and an open route to a marked destination. Agree which outcome matters most before starting. Notice grip, pace, gaze and path on the first carry.
+- **First comparison:** Change one condition only: the load, the route width or the destination. Let the athlete pick pace and grip. Compare outcome, effort and consistency.
+- **Then live:** Put the carry back into the task it belongs to. Stay quiet and watch what the athlete adjusts first.
+- **Activities:** Carry and turn (N136), Carries (N421)
+- **Why it fits:** Carry and turn keeps balance and direction while transporting a manageable load. Carries is the documented family for moving while supporting a load. Carry and turn is a working draft, so treat it as a lead.
+- **Continue if:** The outcome holds and the athlete still has room to adjust when the route changes.
+- **Switch if:** The carry is shaky even on the open route. Go back to the known route and establish it before changing anything. → `known-target-miss`
+- **Later check:** Repeat after a delay, then use a different object or route without prescribing the same motion.
+- **Sources:** sources/library/THE_LAB_Movement_Dynamic_Systems.pdf · Page 14; sources/library/THE_LAB_Movement_Dynamic_Systems.pdf · Page 2; sources/library/Transcending-Performance-General-Movement.pdf · Page 2; sources/library/THE_LAB_Movement_Dynamic_Systems.pdf · Page 15
+
+### Picks the right target, the object misses  (`mv-right-target-wrong-touch`)
+
+- **Might hear:** "I knew where it was going. It just didn't go there."
+- **Observe:** The athlete names or selects the correct target and the object lands short, long or wide of it.
+- **Explanation (proposed):** The read is working. The amount or direction of the touch is the part to test.
+- **Familiar version:** One soft object and two marked targets at a comfortable distance. The target is named before the action. Record the choice and the landing as two separate things.
+- **First comparison:** Keep the cue and the object. Change only the distance or the target size, one at a time, and see whether the amount becomes more repeatable.
+- **Then live:** Return to the real object and situation. Watch choice and placement separately while the coach stays quiet.
+- **Why it fits:** No listed activity matches this closely. Use a named-target toss or guide with the sport's own object, and keep two tallies: chose correctly, landed accurately.
+- **Continue if:** Landings become more repeatable while the choices stay correct.
+- **Switch if:** The wrong target is being chosen. Name and show the target earlier, and treat it as a reading question, not a touch question.
+- **Later check:** Revisit the original distance and target on a later day without an extra reminder.
+- **Sources:** sources/library/THE-LAB-Training-Program-Collection.pdf · Page 39; sources/library/THE-LAB-Training-Program-Collection.pdf · Page 45; sources/library/THE-LAB-Training-Program-Collection.pdf · Page 36; sources/library/THE-LAB-Training-Program-Collection.pdf · Page 46
+
+### Every rep at full output and the task falls apart  (`mv-max-vs-operational`)
+
+- **Might hear:** "I was going as hard as I could."
+- **Observe:** The athlete runs each game-situation rep flat out and overshoots, or the finish is uncontrolled.
+- **Explanation (proposed):** Available speed and usable speed are being treated as the same thing. The athlete may not know what operational pace feels like.
+- **Familiar version:** One familiar game-situation run with a known route and clear stopping space. Controlled pace, finish ready for one more step.
+- **First comparison:** Same route and finish. Change only the gear: one rep at the pace the task needs, one near the top. Ask what each felt like and compare the finish.
+- **Then live:** Return to play. Watch whether the athlete picks a pace that leaves the finish available.
+- **Activities:** Sprint (N044), Tempos (N046), Controlled Quick (N543)
+- **Why it fits:** Sprint asks you to distinguish available speed from speed usable in the task. Tempos covers transitions between effort levels. Controlled Quick is the gear name for crisp timing while the task stays manageable.
+- **Continue if:** The athlete can tell the two paces apart and the finish holds at the working pace.
+- **Switch if:** The finish is uncontrolled even at a walk. Go back to the known route. → `known-target-miss`
+- **Later check:** On a later day ask for the working pace without naming it, and see whether the finish is still controlled.
+- **Sources:** sources/library/THE_LAB_Source_Transcripts.txt · Passage 9; sources/library/THE-LAB-Training-Program-Collection.pdf · Page 28; sources/library/THE-LAB-Training-Program-Collection.pdf · Page 33; sources/drive/FOUNDATIONAL STRENGTH EXPRESSION SYSTEM-27.txt · Passage 2
+
 ## Court decisions
 
 ### Partners advance different distances after the drop  (`caught-halfway`)
@@ -263,6 +457,201 @@ outcomes are recorded. Cite the path and locator when you use one.
 - **Later check:** Remove the lens on a later day and watch the same cue.
 - **Sources:** working/Choosing-an-Activity.md · Passage 8; sources/library/THE-LAB-Training-Project-Index.xlsx · Projects · row 9; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 30; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 29
 
+### A lob goes up and both partners hesitate  (`pb-lob-nobody-goes`)
+
+- **Might hear:** "I thought you had it."
+- **Observe:** A lob clears the net player and both partners turn, stop or chase the same ball.
+- **Explanation (proposed):** Nobody was designated to go or to call the switch before the ball went up.
+- **Familiar version:** Feed a manageable lob over one partner. Agree first who goes and who calls stay or switch.
+- **First comparison:** Keep the same lob feed. Change only who makes the call: the player going back, then the partner who can see the court.
+- **Then live:** Start one team up and one team back and let the lob enter the point on its own. Listen for the call before the bounce.
+- **Activities:** Lob Switch (G53), Tether (G51), The Short Hop Answer to the Lob (G123)
+- **Why it fits:** Lob Switch asks the pair to read the depth, designate who goes and who calls. Tether works stay or go calls on the lob. The short hop card gives a balanced answer once someone arrives.
+- **Continue if:** One player goes, one call is heard, and the pair is back in a shape after the next ball.
+- **Switch if:** The call is clear and the pair is still open after the switch. Look at shape rather than the call. → `lose-shape`
+- **Later check:** After a lobbed point, ask each partner who went and who called. See if the answers match.
+- **Sources:** sources/drive/Defensive strategies for pickleball-19.txt · Passage 1; sources/drive/Pickleball Concepts Continued-0.txt · Passage 2; sources/library/THE_LAB_Core_Play_Families.pdf · Page 1; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 53; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 51
+
+### The stack slide leaves one partner out of position  (`pb-stack-jobs-unclear`)
+
+- **Might hear:** "I never know where I am supposed to end up."
+- **Observe:** After the serve or return the partners slide, and one arrives late or both end on the same side.
+- **Explanation (proposed):** The pair knows the starting spots but has not agreed the order of the slide or each job after it.
+- **Familiar version:** Walk the stack with no ball: serve position, server slide, partner slide, return jobs. Use one hand signal for stay and one for switch.
+- **First comparison:** Keep the same stack and the same signal. Change only the serve or return placement and see whether both players still move as one system.
+- **Then live:** Rotate serve and return starts in normal scoring. Watch whether both are ready at opponent contact without a word from the coach.
+- **Activities:** Prepare (G62), Serve Return (G55)
+- **Why it fits:** Prepare rotates serve and return starts and checks readiness at opponent contact. Serve Return uses the same exchange to work on available time and space.
+- **Continue if:** Both partners are set and facing the ball before the opponent hits.
+- **Switch if:** They are in place on time and still lose the next ball. Look at what the fourth ball allowed. → `caught-halfway`
+- **Later check:** Ask each partner to name their job on the next return before the serve is hit.
+- **Sources:** sources/library/THE_LAB_Core_Play_Families.pdf · Page 1; sources/drive/Pickleball Concepts Continued-0.txt · Passage 2; sources/library/lab-doubles-big-picture.pdf · Page 1; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 62
+
+### The poach lands but the next ball finds the gap  (`pb-poach-runs-through`)
+
+- **Might hear:** "I got the ball, then we were wide open."
+- **Observe:** A player crosses to intercept, keeps running forward or across, and the reply goes into the space left behind.
+- **Explanation (proposed):** The intercept is treated as the end of the play, so the player closes space before seeing the next picture.
+- **Familiar version:** Rehearse a called poach from a cooperative feed. The mover takes it out of the air and the partner slides behind.
+- **First comparison:** Keep the same called poach. Change only what the mover does after contact: close forward, or hold a usable base and read.
+- **Then live:** Play doubles with the poach allowed but not required. Watch the first step after the intercept and where the partner is.
+- **Activities:** Berts & Poaches (G89), Local & Global (G127)
+- **Why it fits:** The called poach card rehearses the cross and the recovery together. Local and Global asks the player to check partner coverage before advancing.
+- **Continue if:** After the intercept the pair covers the reply and the mover still has a choice on the next ball.
+- **Switch if:** The mover holds and the reply still splits them. Look at who owns the middle. → `middle-ball`
+- **Later check:** After a poached point, ask the partner where they moved and why.
+- **Sources:** sources/library/THE_LAB_Core_Play_Families.pdf · Page 1; sources/library/lab-doubles-big-picture.pdf · Page 1; sources/drive/Defensive strategies for pickleball-19.txt · Passage 1; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 89
+
+### Pinned deep in a corner and going for too much  (`pb-stuck-deep-corner`)
+
+- **Might hear:** "I had nowhere to hit it."
+- **Observe:** A player is held deep on one side and tries to drive out of trouble. The ball goes into the net or sits up.
+- **Explanation (proposed):** The player has not named the mode as defensive, so there is no first and second escape option ready.
+- **Familiar version:** Start with the player stuck in one back corner against two at the net. Name the first escape window into the kitchen before the feed.
+- **First comparison:** Keep the same stuck position and feed. Compare the first option into the kitchen with the second option deep, and note the body position after each.
+- **Then live:** Play points that start with one team pinned back. Ask after the rally which option was open.
+- **Activities:** The Scramble (G59), Reset the storm (G9), 2 up, 2 baseline or midcourt (G52)
+- **Why it fits:** The Scramble and Reset the storm both start under pressure and look for a ball that buys time. The two up, two back start gives the stuck picture in live play.
+- **Continue if:** The escape ball gives the player time to move forward or recover balance.
+- **Switch if:** The right option is chosen and the ball still floats. Look at the touch on the reset itself. → `both-rushed`
+- **Later check:** Count how often the pinned team gets one player forward in open play.
+- **Sources:** sources/library/THE_LAB_Core_Play_Families.pdf · Page 2; sources/library/THE_LAB_Core_Play_Families.pdf · Page 3; sources/drive/Defensive strategies for pickleball-19.txt · Passage 1; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 59
+
+### The opponent drives every ball and it keeps working  (`pb-feeding-the-hard-hitter`)
+
+- **Might hear:** "They just bang everything."
+- **Observe:** One opponent speeds up or drives most balls, and the balls being attacked are floating or pulling that player into the court.
+- **Explanation (proposed):** The team's own ball is affording the attack. The question is what they are giving, not how hard the other player hits.
+- **Familiar version:** Feed dinks and drops to one attacker. The attacker says out loud which balls can be sped up and why.
+- **First comparison:** Keep the same attacker and target area. Change only the ball given: firm, tight, then soft. Watch which one still gets attacked.
+- **Then live:** Play a scored game where a floated ball that leaves the partner no reply is charged to the player who floated it.
+- **Activities:** The Smart Shallow Ball (G94), Methodical play (G7), Read Contact Height (G132)
+- **Why it fits:** The Smart Shallow Ball compares the reply to firm and dead shallow balls. Methodical play charges the floated ball. Read Contact Height sorts feeds by the height the attacker gets.
+- **Continue if:** The attacker has to hit up more often and the drives come from lower contact.
+- **Switch if:** The ball stays low and the attacks still win. Look at readiness for the fast ball instead. → `both-rushed`
+- **Later check:** After a game, ask which of their balls the opponent attacked most.
+- **Sources:** sources/drive/Pickleball Concepts Continued-0.txt · Passage 2; sources/drive/Pickleball Concepts Continued-0.txt · Passage 1; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 94; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 7
+
+### Dinks land mid kitchen and get redirected  (`pb-dinks-mid-kitchen`)
+
+- **Might hear:** "My dinks are in, but they keep jumping on them."
+- **Observe:** The dink clears the net with pace, bounces in the middle of the kitchen, and the opponent redirects it with little effort.
+- **Explanation (proposed):** The player aims at the kitchen as one area and is not choosing which of the three depths the bounce lands in.
+- **Familiar version:** Cooperative dinking to one depth at a time: closest to the net, middle of the kitchen, then deep at the feet.
+- **First comparison:** Keep the same lane and partner. Change only the depth of the bounce and watch what each depth lets the opponent do.
+- **Then live:** Play out kitchen points. After each rally, name the depth of the ball that was attacked.
+- **Activities:** The Grid (G22), Option Dinking (G100), Cross Court (G24)
+- **Why it fits:** The Grid reads a five lane, three depth court and places a ball to a chosen cell. Option Dinking places between two response options and observes the reply. Cross Court changes depth while keeping the lane.
+- **Continue if:** Fewer dinks are taken early and the opponent starts lifting the ball.
+- **Switch if:** Depth is chosen well and still nothing changes. Look at how the opening is being built. → `nothing-opens`
+- **Later check:** In open play, ask which depth the player chose on the last dink before the attack.
+- **Sources:** sources/drive/Pickleball Concepts Continued-0.txt · Passage 1; sources/drive/Pickleball Concepts Continued-0.txt · Passage 2; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 22; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 100
+
+### The put-away comes back and nobody is ready  (`pb-putaway-comes-back`)
+
+- **Might hear:** "I thought that point was over."
+- **Observe:** A player hits what looks like the finishing ball, stops, and the reply lands in open court or at an unready paddle.
+- **Explanation (proposed):** The finish is treated as one shot. Commit and cover are not linked, so there is no plan for one more ball.
+- **Familiar version:** Feed varied attackable balls. The player chooses a target and hits. The rally stops there.
+- **First comparison:** Keep the same feeds and targets. Change only one thing: the opponent returns every ball they can reach and the rally continues live.
+- **Then live:** Start from a neutral kitchen exchange. Attack only when the read supports it and play through the reply.
+- **Activities:** Convert the Ball (G36), Earn the Finish (G33), Counter, then recover (G11)
+- **Why it fits:** Convert the Ball continues live if the opponent returns it. Earn the Finish plays through the reply. Counter, then recover connects the first fast ball to preparation for the next.
+- **Continue if:** After the attack the paddle is back and the pair covers the likely reply.
+- **Switch if:** They are ready for the reply but the attacks are coming off balls that were not earned. Look at the height of the ball attacked. → `speedup-low`
+- **Later check:** After a finished point, ask where the reply would have gone if it had come back.
+- **Sources:** sources/library/THE_LAB_Core_Play_Families.pdf · Page 1; sources/drive/Pickleball Concepts Continued-0.txt · Passage 2; sources/drive/Pickleball Concepts Continued-0.txt · Passage 1; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 36
+
+### Drives the third ball and is surprised by the block  (`pb-drive-then-surprised`)
+
+- **Might hear:** "I hit a good drive and then got jammed."
+- **Observe:** The third-shot drive is solid, the block comes back short or low, and the driver is still at the baseline or moving through contact.
+- **Explanation (proposed):** The drive is hit as a winner attempt and not as a way to produce a predictable ball in transition.
+- **Familiar version:** Drive to one target from a deep return. Before the feed, the driver says what block to expect and where they will be for it.
+- **First comparison:** Keep the same return and target. Change only the opponent's reply: block short, block deep, or counter. The next shot is chosen from the reply.
+- **Then live:** Play serve and return points where either a drop or a drive is allowed. Watch the move after the drive, with no call from the coach.
+- **Activities:** Drive for Ball Two (G126), Transition Combo: Drive, Drop, Reset (G121), Gunsmoke: Drop, Drive, Heavy (G108)
+- **Why it fits:** Drive for Ball Two drives to a target and chooses the next shot from the reply. The transition combo alternates controlled drives and drops. The drop, drive, heavy card changes the sequence when the reply changes.
+- **Continue if:** The driver is balanced and moving in on the ball after the drive.
+- **Switch if:** The driver expects the block and still arrives at a different depth from the partner. Look at how the pair moves in. → `caught-halfway`
+- **Later check:** Ask after a drive what reply was expected and what actually came.
+- **Sources:** sources/library/THE_LAB_Core_Play_Families.pdf · Page 1; sources/drive/Pickleball Concepts Continued-0.txt · Passage 1; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 126; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 121
+
+### The serve goes in but never changes the next balls  (`pb-serve-no-consequence`)
+
+- **Might hear:** "I just get it in and hope."
+- **Observe:** The serve lands in the same place each time and the serving team is defending by the fourth ball.
+- **Explanation (proposed):** The server has no picture of what each placement does to the return and to the time the team gets afterward.
+- **Familiar version:** Serve to one placement, body, wide or T, called between partners before the serve. Play only the return.
+- **First comparison:** Keep the same server and returner. Change only the placement and follow the consequences through the next few balls. Watch who has time to move.
+- **Then live:** Normal scoring with rotating serve and return starts. The partners use a short call for placement and the coach stays quiet.
+- **Activities:** My Serve Does What? (G57), Serve Return (G55), Prepare (G62)
+- **Why it fits:** My Serve Does What varies serve placement and follows the consequences into the later balls. Serve Return works on available time and space. Prepare retests in normal scoring.
+- **Continue if:** The pair can say which placement gave them more time on the third ball.
+- **Switch if:** Placement varies and the third ball is still rushed. Look at what the team does with the time it has. → `both-rushed`
+- **Later check:** Ask the server before a point which serve they are choosing and what return they expect.
+- **Sources:** sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 57; sources/drive/Pickleball Concepts Continued-0.txt · Passage 2; sources/drive/Defensive strategies for pickleball-19.txt · Passage 1; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 55
+
+### Hands battles go straight back to the same paddle  (`pb-hands-battle-same-paddle`)
+
+- **Might hear:** "We trade until I miss."
+- **Observe:** All four are up. Fast balls go straight back to the player who hit them until someone pops one up.
+- **Explanation (proposed):** The player is matching pace and has not separated absorbing the ball from redirecting it.
+- **Familiar version:** Two at the kitchen. Block twice with a compact contact, then attack only a ball that can be controlled.
+- **First comparison:** Keep the same speed-up feed. Change only where the counter goes: back to the sender, then redirected to the open crosscourt.
+- **Then live:** Kitchen points that move from dinking into a speed-up. Watch readiness for the reply and where the second fast ball goes.
+- **Activities:** Hands Battle Rhythm (G95), Counter, then recover (G11), Dink to speed up (G54)
+- **Why it fits:** Hands Battle Rhythm blocks twice and attacks only a controllable ball. Counter, then recover links the first counter to the following ball. Dink to speed up puts the exchange into a live kitchen point.
+- **Continue if:** The player softens or redirects at least one ball in the exchange and stays balanced after it.
+- **Switch if:** The player can redirect in the drill but freezes when it is live. Look at whether the speed-up is being read early enough. → `same-cue-missed`
+- **Later check:** After a fast exchange, ask which ball in it could have been taken somewhere else.
+- **Sources:** sources/library/THE_LAB_Core_Play_Families.pdf · Page 1; sources/library/lab-doubles-big-picture.pdf · Page 1; sources/drive/Defensive strategies for pickleball-19.txt · Passage 1; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 95; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 11
+
+### Opponents are moving before the ball is hit  (`pb-gives-shot-away`)
+
+- **Might hear:** "They always know where I am going."
+- **Observe:** The opponent shifts toward the target while the player is still preparing. Paddle and body set up differently for each placement.
+- **Explanation (proposed):** The player's own body language is giving the answer early, so the opponent reads the shot before contact.
+- **Familiar version:** Send controlled balls to two targets, one at a time. A partner across the net calls the target as early as they can see it.
+- **First comparison:** Keep the same feed and the same two targets. Change only the preparation: match the setup for both and decide late.
+- **Then live:** Play kitchen points. The partner across the net stops calling and just moves. Watch whether they still leave early.
+- **Activities:** The Disguise Question (G101), Steer the Exit (G88), Watch, Predict, Play (G31)
+- **Why it fits:** The Disguise Question uses matching preparation for two placements. Steer the Exit uses one setup to send balls to two lanes. Watch, Predict, Play has a partner predict the reply from contact and body position.
+- **Continue if:** The partner's call comes later or is wrong more often, and the ball is still controlled.
+- **Switch if:** The setup matches and the ball loses control. Go back to the known target before adding disguise. → `known-target-miss`
+- **Later check:** Ask an opponent after a game which shot they saw coming and what gave it away.
+- **Sources:** sources/drive/Body language and affordance play-21.txt · Passage 1; sources/library/THE_LAB_Core_Play_Families.pdf · Page 1; sources/drive/Anticipation lays a crucial role in sports performance-1.txt · Passage 2; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 101
+
+### The team keeps getting beaten around the outside  (`pb-played-around`)
+
+- **Might hear:** "They keep going around us."
+- **Observe:** Opponents win with sharp crosscourt and sideline balls after the team has sent its own ball wide.
+- **Explanation (proposed):** The width of the team's own ball is opening the angles. The opponents are being allowed to play around instead of at them.
+- **Familiar version:** Four at the kitchen. Call close the box and send balls that contain and reduce angles.
+- **First comparison:** Keep the same exchange. Change only the target width: middle, then gradually wider. Stop widening when recovery fails or the angle opens.
+- **Then live:** Doubles with one pair choosing when to open or close the box. Watch which of their own balls came before each angle they gave up.
+- **Activities:** Open the Box / Close the Box (G161), How Wide Is Too Wide (G116), Middle-Wide Pattern (G122)
+- **Why it fits:** Open the Box, Close the Box names the two intentions. How Wide Is Too Wide widens the target until recovery fails. Middle-Wide Pattern compares both targets against the actual reply.
+- **Continue if:** More replies come back at the team and fewer go past the outside shoulder.
+- **Switch if:** The ball stays contained and the angles still beat them. Look at how the pair shifts together. → `lose-shape`
+- **Later check:** After an angle winner against them, ask where their previous ball landed.
+- **Sources:** sources/drive/Pickleball Concepts Continued-0.txt · Passage 1; sources/library/THE_LAB_Core_Play_Families.pdf · Page 1; sources/drive/Defensive strategies for pickleball-19.txt · Passage 1; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 116
+
+### Calls come after the ball instead of before it  (`pb-calls-come-late`)
+
+- **Might hear:** "I said it, you just did not hear me."
+- **Observe:** Partners speak during or after contact, or use long phrases. The other player has already committed.
+- **Explanation (proposed):** The pair has no short shared language, so the call cannot arrive before the ball does.
+- **Familiar version:** Agree a few one-word calls of their own. In a cooperative rally, call the intention on every release.
+- **First comparison:** Keep the same rally. Change only how often the call is made: every ball, then every third ball, then silent reads.
+- **Then live:** Normal doubles. The coach listens for when the call lands relative to opponent contact and says nothing.
+- **Activities:** Live (G26), Partner Setup Lines (G107), Tether (G51)
+- **Why it fits:** Live calls the intended cell on every release, then every third, then plays on silent reads. Partner Setup Lines calls the intended next hitter before the setup shot. Tether works partner calls on difficult balls.
+- **Continue if:** Calls are short, early and acted on, and the pair stays smooth when the calls drop out.
+- **Switch if:** Calls are early and one ball still causes trouble. Look at that ball on its own. → `middle-ball`
+- **Later check:** Ask each partner to list the calls they use. See if the lists match.
+- **Sources:** sources/library/lab-doubles-big-picture.pdf · Page 1; sources/drive/Pickleball Concepts Continued-0.txt · Passage 2; sources/library/THE_LAB_Core_Play_Families.pdf · Page 3; sources/drive/Tactics and movement-22.txt · Passage 1; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 26
+
 ## Readiness
 
 ### Something is off today and you do not know what  (`bowl-check`)
@@ -319,6 +708,94 @@ outcomes are recorded. Cite the path and locator when you use one.
 - **Switch if:** They cannot describe the task. Restore a simpler rehearsal for this problem today.
 - **Later check:** Note the athlete's own account beside yours.
 - **Sources:** sources/TP-Master-Infrastructure.docx · The Stress Bowl / Arousal and attention · block 66; sources/TP-Master-Infrastructure.docx · The moment a choice opens / Self-regulation travels through every mode · block 99
+
+### Flat and low urgency before you want to teach  (`om-flat-before-teaching`)
+
+- **Might hear:** "I'm just not into it yet."
+- **Observe:** The athlete moves without urgency, looks under-engaged and takes a long time between attempts.
+- **Explanation (proposed):** Arousal is low for the task, so teaching or refining now may not land.
+- **Familiar version:** Start with a movement the athlete knows well and watch the level of urgency.
+- **First comparison:** Keep the planned teaching point for later. Change only the opening: use a short primer, a small competition or a bit of play, then look at the same known movement again.
+- **Then live:** Once the athlete looks alert and responsive, begin the planned work and avoid over-coaching the state you just built.
+- **Activities:** Competition (N029), Bored Reaction drills (N157)
+- **Why it fits:** Competition adds an opponent or outcome that gives movement a purpose. Bored Reaction drills are low-intensity tasks that still require attention and choice.
+- **Continue if:** The athlete becomes alert, responsive and purposeful. Teach or refine now.
+- **Switch if:** The athlete stays flat after the primer. Stop adding activation and ask what else is in the bowl. → `bowl-check`
+- **Later check:** Log the state at arrival beside what was done, and note which way of building activation suited this athlete.
+- **Sources:** sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Intake Decision Tree / Arousal · block 174; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Intake Decision Tree / Four Ways to Create / Shift Arousal · block 180; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Readiness Decision Tree · block 184; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Intake Decision Tree / Four Ways to Create / Shift Arousal · block 176; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Intake Decision Tree / Arousal · block 173
+
+### Tense, rushing decisions and losing rhythm  (`om-tense-and-rushed`)
+
+- **Might hear:** "I can't slow my head down."
+- **Observe:** The athlete looks tight, decides early, loses rhythm and attends to less of the picture.
+- **Explanation (proposed):** Arousal is too high for this task today. High arousal is not automatically good.
+- **Familiar version:** Use a familiar task the athlete already owns. Watch the rhythm before adding anything.
+- **First comparison:** Keep the familiar task. Change only the length of each bout: make the work short and take out extra instructions and extra tasks.
+- **Then live:** Protect the work that looks most like competition and keep it brief. Hold new ideas for another day.
+- **Activities:** Tempo laboratory (N143), Tempo laboratory (G71)
+- **Why it fits:** Tempo laboratory changes the pace of a familiar movement and compares how it feels. Use it only to find the rhythm again, not as a new demand.
+- **Continue if:** Rhythm and decisions settle in the short familiar bouts.
+- **Switch if:** Coordination stays poor even in short familiar work. Simplify further or stop, and ask what is filling the bowl. → `bowl-check`
+- **Later check:** Look for coordination and decision quality to return before the amount of work goes back up. A decline that persists belongs with a licensed professional.
+- **Sources:** sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Intake Decision Tree / Arousal · block 174; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Intake Decision Tree / Four Ways to Create / Shift Arousal · block 180; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Composite Case 3 — The Overloaded Competitor · block 417; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Readiness Decision Tree · block 184
+
+### Good one day, poor the next: state or skill?  (`om-state-or-skill`)
+
+- **Might hear:** "Some days it's just there and some days it isn't."
+- **Observe:** The same action is clean in one session and unreliable in another with no change in the task.
+- **Explanation (proposed):** Inconsistent output can be a state issue or a skill issue, and the two send the coach in different directions.
+- **Familiar version:** Pick the action and run it in low complexity. Ask the athlete what state they brought in today.
+- **First comparison:** Keep the action the same. Change only the condition it is done in, one at a time: slow or fast, fresh or tired, with or without a cue.
+- **Then live:** Return the action to the game and watch it without comment on a day the athlete reports feeling ready.
+- **Activities:** One demand changes (N015), One demand changes (G81)
+- **Why it fits:** One demand changes varies pace, partner freedom or decision time individually, so one condition can be separated from the others.
+- **Continue if:** It is unreliable in the simple version on every kind of day. Treat it as skill: simplify and repeat.
+- **Switch if:** It is clean whenever the athlete is fresh and settled and breaks only on loaded days. Treat it as state and check the bowl. → `bowl-check`
+- **Later check:** Log state and quality side by side over several sessions and see which one the outcome follows.
+- **Sources:** sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Common Decision Trees · block 193; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Appendix B — Diagnostic Question Bank / Skill · block 466; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · The TP Identity Stack / Get Inside Yourself — The Internal Lens · block 115; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Logging Standard · block 393
+
+### Feels switched on, and the skill got worse  (`tps-switched-on-skill-worse`)
+
+- **Might hear:** "I feel great. Really fired up."
+- **Observe:** After the preparation block the athlete reports feeling activated and the familiar skill is less accurate than before it.
+- **Explanation (proposed):** The feeling and the performance are separate observations. The preparation dose may be costing more than it adds.
+- **Familiar version:** A brief, familiar anchor that matters to the sport, checked before the preparation begins.
+- **First comparison:** Keep the same preparation tool and the same anchor. Change only the amount of preparation, to a smaller one, and check the anchor again.
+- **Then live:** Go into the task that was being prepared for. Coach quiet.
+- **Why it fits:** This is a before and after check on a familiar anchor, not a new drill. Record both the feeling and the performance result.
+- **Continue if:** With the smaller dose the anchor is back in the athlete's usual range and they still feel ready.
+- **Switch if:** The anchor is off even with very little preparation. Go to the bowl check. → `bowl-check`
+- **Later check:** Check the next practice or the next day. Call the preparation useful only if the outcome supports it.
+- **Sources:** sources/library/THE_LAB_Training_and_Performance_System.docx · Part Four Coaching the system in real time / 18 Finding fresh · block 232; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Four Coaching the system in real time / 18 Finding fresh · block 234; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Four Coaching the system in real time / 18 Finding fresh · block 235; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Four Coaching the system in real time / 22 Knowing when to exit · block 271; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Four Coaching the system in real time / 19 Testing response without confusing the result · block 245
+
+### Says the opponent got in their head  (`tps-in-my-head`)
+
+- **Might hear:** "They got in my head."
+- **Observe:** After one exchange the athlete's choices narrow and they play tighter against the same opponent.
+- **Explanation (proposed):** The athlete noticed an event and gave it a meaning, and the meaning changed the next action.
+- **Familiar version:** Start with the event. Ask what they saw or heard, and what they took it to mean.
+- **First comparison:** Recreate that situation in a bounded form with the same setup. Change only the reading the athlete acts on: their first interpretation, then another plausible one.
+- **Then live:** Back into competition with the coach quiet. The athlete is free to question your reading too.
+- **Activities:** Compare opposition (N013)
+- **Why it fits:** Compare opposition can show whether the response belongs to this matchup or to every partner. Otherwise a recreated exchange is enough. Pressure labels are lenses for conversation, not a diagnosis.
+- **Continue if:** The athlete can separate what happened from what they inferred, and the next action changes.
+- **Switch if:** The athlete disagrees with your reading and offers another explanation. Treat it as a practical inquiry. → `two-stories`
+- **Later check:** After the next competitive encounter, ask what they noticed and what they made of it.
+- **Sources:** sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 31 The middle the gauntlet and competitive pressure · block 358; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 31 The middle the gauntlet and competitive pressure · block 359; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 31 The middle the gauntlet and competitive pressure · block 360; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 31 The middle the gauntlet and competitive pressure · block 361
+
+### In season: the same work lifts one, flattens another  (`mv-response-to-the-work`)
+
+- **Might hear:** "That one wipes me out. The other one I could do all day."
+- **Observe:** After a familiar block the athlete looks zapped, or looks energized, and the feel of the skill work that follows changes with it.
+- **Explanation (proposed):** How this athlete responds to this kind of work is not known yet, and in season that matters more than the work itself.
+- **Familiar version:** One familiar position the athlete already holds well. Nothing new. If it is not broken and it is in season, the first option is to leave it alone.
+- **First comparison:** Keep the position. Change only the tool or the type of work on a different day. After each, note whether the athlete seems depleted or energized and how soon they are ready to go again.
+- **Then live:** Go to the skill. The athlete is here to play, not to get better at training. Watch whether feel is still there.
+- **Why it fits:** No activity to add. The comparison is between things the athlete already does. The source describes this as a periodic check, tagged with how fresh they were, not as a new session.
+- **Continue if:** You can name which work leaves this athlete ready and which leaves them tapped.
+- **Switch if:** The athlete is executing well and tomorrow matters. Stop testing and protect what is working. → `tomorrow-matters`
+- **Later check:** Ask the day after how they showed up, and keep the note next to the work that preceded it.
+- **Sources:** sources/library/THE_LAB_Source_Transcripts.txt · Passage 5; sources/library/THE_LAB_Source_Transcripts.txt · Passage 9; sources/library/THE_LAB_Source_Transcripts.txt · Passage 7
 
 ## Practice design
 
@@ -380,3 +857,569 @@ outcomes are recorded. Cite the path and locator when you use one.
 - **Switch if:** Players chase the score and drop the behavior. Change the condition, not the players.
 - **Later check:** Check the behavior in an ordinary set on a later day.
 - **Sources:** working/Choosing-an-Activity.md · Passage 8; sources/library/THE-LAB-Training-Project-Index.xlsx · Projects · row 10; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 46
+
+### You added complexity and the target quality vanished  (`om-complexity-masks-target`)
+
+- **Might hear:** "There's too much going on."
+- **Observe:** The quality you were building was visible in the simpler task and disappears once opponents, rules or time pressure are added.
+- **Explanation (proposed):** Complexity is masking the target, or the athlete cannot perceive the information needed to choose well.
+- **Familiar version:** Go back to the last version where the athlete solved the problem and kept the quality.
+- **First comparison:** From that version turn one dial only: space, time, information, opposition or consequence. Leave the others where they were.
+- **Then live:** Step up to the full task and see whether the quality holds when all the dials are restored.
+- **Activities:** One demand changes (N015), One demand changes (G81)
+- **Why it fits:** One demand changes names a single demand to vary on a task already understood: pace, partner freedom or available decision time.
+- **Continue if:** The athlete solves the problem without losing the target quality. Turn the next dial.
+- **Switch if:** The quality goes missing even in the simple version today. Regress and treat it as a state question, not a design failure. → `bowl-check`
+- **Later check:** Record which dial broke the quality. Regression is a design move, so plan the next session from that dial.
+- **Sources:** sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Strict vs Variable · block 342; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Progression Rule · block 344; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Progression Rule · block 345; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Linemen / Big Work · block 295
+
+### Progress has stalled on the same work  (`om-plateau-same-stimulus`)
+
+- **Might hear:** "I'm doing everything and nothing's moving."
+- **Observe:** The athlete completes the planned work well and the outcome you track has stopped changing.
+- **Explanation (proposed):** The stimulus may no longer be novel or useful. If it still is, recovery and dose are the next place to look.
+- **Familiar version:** Run the usual session and ask whether anything in it still asks a new question of the athlete.
+- **First comparison:** Keep the amount of work the same. Change only the exposure: one new position, tool, tempo or opponent on the same problem.
+- **Then live:** Return to the usual game or task and watch for an option that was not there before.
+- **Activities:** Tinker and “Explore” (N049), Tempo laboratory (N143)
+- **Why it fits:** Tinker and Explore changes a condition and investigates the available solutions. Tempo laboratory uses pauses and changes of timing on an ordinary movement.
+- **Continue if:** New solutions or a different feel appear. Keep varying with purpose.
+- **Switch if:** The work is still clearly new to the athlete and nothing moves. Inspect recovery and the amount of work before adding more. → `bowl-check`
+- **Later check:** Decide what must repeat long enough to adapt, what must vary, and what would tell you the block worked.
+- **Sources:** sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Common Decision Trees · block 193; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · The TP Identity Stack / The Journey · block 88; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Adaptive Movement + Expertise · block 311; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Appendix B — Diagnostic Question Bank / Program · block 476; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Common Decision Trees · block 194
+
+### Only ever works against one level of partner  (`om-one-level-only`)
+
+- **Might hear:** "I always play with the same group."
+- **Observe:** Every session puts the athlete with partners of about the same level and the behavior looks the same each time.
+- **Explanation (proposed):** Each level does a different job: detail and freedom below, definition and testing at level, stretch and exposure above.
+- **Familiar version:** Pick one task and run it with the usual partner. Note how much control the athlete has.
+- **First comparison:** Keep the task the same. Change only the level of the partner: one below, one at level, one above, where a suitable partner is available.
+- **Then live:** Play ordinary games across the three levels and watch what the athlete tries in each.
+- **Activities:** Relative Challenge Scale (G91), Compare opposition (N013), Rabbits / Cheetahs / Turtles / Bear (N037)
+- **Why it fits:** Relative Challenge Scale tries the same task at three levels of challenge. Compare opposition observes how a comparable task changes with different suitable partners. The animal labels are a source vocabulary for partner levels.
+- **Continue if:** The athlete explores detail below, sharpens decisions at level and accepts less control above.
+- **Switch if:** The athlete behaves the same way at all three levels. The partner is not the limit, so look at whether the task holds real choices. → `touches-not-choices`
+- **Later check:** Note which level gets used for which purpose across a week of sessions.
+- **Sources:** sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Intake Decision Tree / The Three Main Slots · block 155; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Feedback Ladder · block 377; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Intake Decision Tree / Intake Decision Tree · block 152; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Adaptive Movement + Expertise · block 311
+
+### Every repetition begins from a clean start  (`tps-clean-start-only`)
+
+- **Might hear:** "It works in the drill. In the rally it's already gone."
+- **Observe:** The action is reliable from a reset position and disappears once an exchange is already under way.
+- **Explanation (proposed):** The practice rehearses the beginning. The middle, where the problem keeps changing, is never met.
+- **Familiar version:** The familiar version from the clean start, to confirm the action is there.
+- **First comparison:** Keep the action and the partner. Change only where the repetition begins or ends: start inside an unfolding situation, or continue beyond the first solution so another action is required.
+- **Then live:** Play the full game with the coach quiet. Watch how the athlete organizes after a mistake.
+- **Activities:** Change after arrival (N011), Whole / piece / whole (N022)
+- **Why it fits:** Change after arrival asks for a second decision after the first destination. Whole / piece / whole puts the rehearsed moment back inside the complete situation.
+- **Continue if:** The athlete recognizes what has shifted and has another action available.
+- **Switch if:** The athlete sees the second action and has no step to take. Go to the arrival situation. → `arrives-cannot-leave`
+- **Later check:** In a later session begin mid-exchange with no reminder and see what the athlete notices.
+- **Sources:** sources/library/THE_LAB_Training_and_Performance_System.docx · Part Two The architecture of the system / 9 Uncertainty and the story of movement · block 157; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Two The architecture of the system / 9 Uncertainty and the story of movement · block 162; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 31 The middle the gauntlet and competitive pressure · block 353; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 31 The middle the gauntlet and competitive pressure · block 354
+
+### It looks like failure and the partner's role was unclear  (`tps-roles-unclear`)
+
+- **Might hear:** "I thought they were just giving me the look."
+- **Observe:** One partner is competing while the other is rehearsing, and the repetition breaks down.
+- **Explanation (proposed):** The apparent failure may be a mismatch of tasks rather than a limitation in either athlete.
+- **Familiar version:** A cooperative exchange in which the partner offers one agreed look. State the permitted finish and what is prohibited.
+- **First comparison:** Keep the pair, the space and the task. Change only the partner's role, said out loud before each set: offering a look, responding within a constrained set of options, or competing inside the agreed bounds.
+- **Then live:** Live work with the role named once, then the coach quiet. Either person's stop ends the exchange.
+- **Activities:** Push-pull (N411), Partner Push-Pull Freestyle (N438), No Win (N436)
+- **Why it fits:** Push-pull into Partner Push-Pull Freestyle moves from an agreed exchange to an unscripted response. No Win removes the outcome while roles are sorted out. Push-pull is a working draft.
+- **Continue if:** The same athlete succeeds once the role is known. The breakdown was a mismatch of tasks.
+- **Switch if:** The breakdown remains with the role agreed. Check whether the cooperative version was giving the answer away. → `partner-gives-answer`
+- **Later check:** On a later day make the partner less compliant and see whether the agreement about contact, roles and exits still holds.
+- **Sources:** sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 30 Partners boundaries and the permitted finish · block 344; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 30 Partners boundaries and the permitted finish · block 345; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 30 Partners boundaries and the permitted finish · block 347; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 30 Partners boundaries and the permitted finish · block 348
+
+### Stops exploring against the stronger partner  (`tps-retreats-vs-stronger`)
+
+- **Might hear:** "I just went back to what I know."
+- **Observe:** Against a partner above their level the athlete uses only familiar solutions and the new option is never tried.
+- **Explanation (proposed):** The matchup changed the available time and the perceived expectations. The option may still be there with a different partner.
+- **Familiar version:** The same task with a partner near their level, where the option does appear.
+- **First comparison:** Keep the task and the boundaries. Change only the partner level: below, near, above. Record which partner actions change the response.
+- **Then live:** Mixed partners with the coach quiet. Losing an exchange while trying something unfamiliar is acceptable inside the agreed boundaries.
+- **Activities:** Compare opposition (N013), Rabbits / Cheetahs / Turtles / Bear (N037)
+- **Why it fits:** Compare opposition repeats a comparable task with different suitable partners. Rabbits / Cheetahs / Turtles / Bear are source labels for partner challenge levels. Avoid any mismatch that compromises safety.
+- **Continue if:** The athlete keeps exploring and adapts effort and tactics across partners.
+- **Switch if:** The option is missing against every partner. The matchup is not the explanation. Check access to the action itself. → `known-target-miss`
+- **Later check:** At a later gauntlet ask how they read the matchup, in their own words.
+- **Sources:** sources/library/THE_LAB_Training_and_Performance_System.docx · Part Two The architecture of the system / 9 Uncertainty and the story of movement · block 160; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Three Understanding the athlete / 14 Gamer and tester · block 205; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 31 The middle the gauntlet and competitive pressure · block 356; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 31 The middle the gauntlet and competitive pressure · block 357
+
+### First reps are right, later reps change  (`sl-quality-fades-across-reps`)
+
+- **Might hear:** "The first couple felt good."
+- **Observe:** The athlete solves the first rep and the target quality changes at a rep you can point to later in the block.
+- **Explanation (proposed):** The block may be asking two questions at once: how much the athlete can produce, and how well they keep producing the intended movement.
+- **Familiar version:** One route and one written target quality. Decide before starting whether this block asks for peak output or for repeated quality.
+- **First comparison:** Keep the route and the target. When quality slips, name the first observable change, reduce the one demand you raised, and compare the next rep with the original.
+- **Then live:** After a rest, run the task again with no instruction and see what returns and what stays changed.
+- **Activities:** One demand changes (N015), Run (N038)
+- **Why it fits:** One demand changes keeps the comparison readable. Run is a source pattern for work organised by accumulated time or repetitions. Choose the dose from the athlete's own programme, not from this entry.
+- **Continue if:** The target quality comes back once the selected demand is reduced. You know which demand to manage.
+- **Switch if:** Quality does not return after the adjustment and rest. End the bout and look at readiness before design. → `bowl-check`
+- **Later check:** Record the planned work and the completed work separately. At the next session check what should be repeated.
+- **Sources:** sources/library/THE-LAB-Speed-System-Fieldbook.pdf · Page 8; sources/library/THE-LAB-Training-System-Handoff.docx · Run and adjust the session / Middle · block 153; sources/library/THE-LAB-Training-System-Handoff.docx · Speed needs ladder / How a coach chooses the rung · block 101; sources/library/THE-LAB-Training-System-Handoff.docx · Training through feel time and reps / Training through feel time and reps · block 132; sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 17
+
+### The time improved but the read is still late  (`sl-faster-time-late-read`)
+
+- **Might hear:** "But my time was better."
+- **Observe:** The total time across a route with a change is quicker, and the athlete still starts the adjustment after the gate has closed.
+- **Explanation (proposed):** The time answers how fast across the segment. It does not show where in the rep the pattern changed.
+- **Familiar version:** An open route with a split you can repeat. Then the same route with one gate that can close. Record the cue, the first adjustment and the next clean line.
+- **First comparison:** Keep the task. Change only what you record: note choice and arrival as two separate observations next to the time.
+- **Then live:** Run a few trials with a cue that decides the gate. Stay quiet and record whether the choice was right and whether the arrival was controlled.
+- **Activities:** Clean lines vs Adjustments (N028), Close one gate (N012)
+- **Why it fits:** Clean lines vs Adjustments compares open movement with the response to a changed path. Close one gate gives the change. Video or coach observation locates the change. A timer only gives the split.
+- **Continue if:** The separate record shows which part moved: the choice, the arrival, or only the clock.
+- **Switch if:** Choice and arrival both hold and the time is better. Change one element of the situation and compare again. → `already-reliable`
+- **Later check:** A longer time can include a deliberate change that served the situation. On a later day record movement and outcome together before judging the number.
+- **Sources:** sources/library/THE-LAB-Training-System-Handoff.docx · Speed and the six gears / Clean lines and adjustments · block 93; sources/library/THE-LAB-Speed-System-Fieldbook.pdf · Page 9; sources/library/THE-LAB-Speed-System-Fieldbook.pdf · Page 11; sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 4; sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 19
+
+### It broke after you changed several things  (`sl-everything-changed-at-once`)
+
+- **Might hear:** "I don't know what was different, it was just harder."
+- **Observe:** Pace, space, partner freedom and the rule all changed between two versions, and the athlete's response fell apart.
+- **Explanation (proposed):** With several demands moved together the breakdown says little about its cause.
+- **Familiar version:** Go back to the last version the athlete understood. Write down the task, the target response and the one demand you will vary.
+- **First comparison:** Change pace, or partner freedom, or decision time. One only. Watch the relevance of the choice, the control and the next action across several encounters.
+- **Then live:** Restore the fuller version one demand at a time, naming each one to the athlete. Stay quiet during the reps.
+- **Activities:** One demand changes (N015)
+- **Why it fits:** One demand changes exists to make an intensity decision readable. It is not a sprint prescription.
+- **Continue if:** The response recurs, including through one variation. Add one demand and name it.
+- **Switch if:** The response only appears with your cue or a predictable partner. Hold, and reduce the prompting before adding anything. → `only-when-reminded`
+- **Later check:** Log the decision as add, hold, simplify or pause with the observation behind it. Revisit it in a later session before calling the change established.
+- **Sources:** sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 17; sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 18; sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 22; sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 41; sources/library/THE-LAB-Training-System-Handoff.docx · Run and adjust the session / Middle · block 153
+
+### Rallies in practice have no stated intent  (`pb-no-named-intent`)
+
+- **Might hear:** "We just played it out."
+- **Observe:** Players rally or drill for a block and cannot say what the situation was for. Simple repeated errors go unremarked.
+- **Explanation (proposed):** The session is built from drills on weak points and has no play or constraint that gives each rally an intent.
+- **Familiar version:** Pick a situation the players already handle. State the intent in one line before starting.
+- **First comparison:** Keep the same start. Add one constraint at a time: redirect the first ball, return the first ball to the sender, or finish only on a chosen ball.
+- **Then live:** Remove the constraint and play normally. See whether the same intent shows up without being asked for.
+- **Activities:** One rule doubles (G12), What Is a Combo? (G117), Dealer’s choice (G13)
+- **Why it fits:** One rule doubles applies one constraint and watches which habit it reveals. What Is a Combo calls a two-shot intention and compares it with the rally. Dealer's choice tests an idea, then returns to normal play.
+- **Continue if:** Players can name the intent after the rally and notice their own simple errors.
+- **Switch if:** The constraint produces the play but it disappears in open play. Look at whether the practice asks for decisions. → `touches-not-choices`
+- **Later check:** At the next session, ask the players to choose the constraint themselves.
+- **Sources:** sources/drive/Edited One can create a route tree-8.txt · Passage 2; sources/drive/Edited One can create a route tree-8.txt · Passage 1; sources/drive/Edited One can create a route tree-8.txt · Passage 5; sources/library/THE-LAB-Training-Project-Index.xlsx · Games & drills · row 12
+
+### Every rep looks different and the task still succeeds  (`mv-different-every-rep`)
+
+- **Observe:** The movement path changes from attempt to attempt while the outcome keeps being reached.
+- **Explanation (proposed):** The variation may be exploration that preserves the goal, not error to remove.
+- **Familiar version:** A familiar task with a clear outcome. Watch several attempts without a cue. Record task success and how the movement changed, not whether it looked the same.
+- **First comparison:** Keep the goal. Change one small condition and see what survives: does the outcome hold, and do alternative solutions remain available?
+- **Then live:** Return to the full task and stay quiet. Count outcomes, not shapes.
+- **Activities:** Three ways across (N144), Three ways across (G66)
+- **Why it fits:** Three ways across asks for several solutions to the same short route, which lets you see whether the variation serves the goal.
+- **Continue if:** Outcomes stay stable and the athlete handles the changed condition.
+- **Switch if:** The outcome drops with the variation, or it breaks under a small change. Then there is something to narrow: describe the task difference before you prescribe.
+- **Later check:** Check retention on a later day. Do not judge learning from one good session.
+- **Sources:** sources/library/THE_LAB_Movement_Dynamic_Systems.pdf · Page 11; sources/library/THE_LAB_Movement_Dynamic_Systems.pdf · Page 4; sources/library/THE_LAB_Movement_Dynamic_Systems.pdf · Page 15; sources/library/THE_LAB_Movement_Dynamic_Systems.pdf · Page 12
+
+### Chasing feel, time and reps in the same block  (`mv-time-feel-reps`)
+
+- **Might hear:** "Let me just get the last few in."
+- **Observe:** The athlete rushes the final repetitions to complete the number and the quality you wanted is gone.
+- **Explanation (proposed):** Time, feel and reps are pulling against each other and nobody has said which one today is for.
+- **Familiar version:** One familiar block with a time cap. Before the first attempt, say which of the three matters most today: the feel, the time, or the count.
+- **First comparison:** Hold the block and the task still. Fix the one that matters and let the other two float. If feel is the point, stop counting. If the count is the point, stop asking for feel.
+- **Then live:** Go to the skill or the game with the same priority stated once. Then stay quiet.
+- **Why it fits:** No activity to add. This is a choice about the block you already planned. Rest longer or finish early instead of using rushed repetitions to complete a number.
+- **Continue if:** The athlete can say what the block was for and the last attempts look like the first ones.
+- **Switch if:** The priority is met and the athlete wants to keep going. That is an exit decision. → `one-more-go`
+- **Later check:** Next session, start from the last manageable version and see whether the same priority still makes sense.
+- **Sources:** sources/library/THE_LAB_Source_Transcripts.txt · Passage 9; sources/library/THE-LAB-Training-Program-Collection.pdf · Page 13; sources/library/THE-LAB-Training-Program-Collection.pdf · Page 3; sources/library/THE-LAB-Training-Program-Collection.pdf · Page 49
+
+### All scripted reps and the athlete cannot see the point  (`mv-script-then-open`)
+
+- **Might hear:** "I don't see how this helps me in a game."
+- **Observe:** The athlete completes disciplined scripted repetitions of a narrow detail and asks no questions about it.
+- **Explanation (proposed):** The detail has not yet met the uncertainty it was built for, so its value is invisible to the athlete.
+- **Familiar version:** The scripted repetitions as planned: one narrow detail, known conditions, disciplined.
+- **First comparison:** Keep the same detail. After the script, add a short open series on the same problem where the athlete plays with it. Change only whether the answer is known in advance.
+- **Then live:** Go into the live version. Stay quiet and listen for the athlete's questions afterward.
+- **Activities:** Tinker and “Explore” (N049), Play the Situation (N530)
+- **Why it fits:** Tinker and Explore changes a condition and investigates the available solutions. Play the Situation asks the athlete to use what the current repetition gives.
+- **Continue if:** The athlete starts asking questions and opens the detail up without being told to.
+- **Switch if:** The open series becomes guessing with no link to the detail. Circle back to the basic version and say plainly what it is for.
+- **Later check:** Look for the detail in a later live session before deciding whether the scripted work was worth the time.
+- **Sources:** sources/library/THE_LAB_Source_Transcripts.txt · Passage 7; sources/library/THE_LAB_Movement_Dynamic_Systems.pdf · Page 10; sources/drive/FOUNDATIONAL STRENGTH EXPRESSION SYSTEM-27.txt · Passage 3; sources/library/Transcending-Performance-General-Movement.pdf · Page 5
+
+## Strength expression
+
+### Strong but not springy  (`om-strong-not-springy`)
+
+- **Might hear:** "I feel strong but heavy off the ground."
+- **Observe:** The athlete produces clear force in slow, deliberate work and repeated contacts look long and flat.
+- **Explanation (proposed):** Force reserve is present and the reactive side, accepting and returning force quickly, has had little exposure.
+- **Familiar version:** A landing the athlete can settle with control. Then a single forceful effort from a set position.
+- **First comparison:** Keep the same low task. Change only what follows the landing: settle and hold on some, rebound straight away on others. Note form, feel and outcome for each.
+- **Then live:** Go back to the sport movement that needs quick contacts and watch for a shorter, more organized contact without a reminder.
+- **Activities:** Pause-to-Rebound Landings (N168), Rhythm vs Force Tests (N153), PVC/Band Rebounds (N169)
+- **Why it fits:** Pause-to-Rebound Landings compares a settled landing with the next rebound action. Rhythm vs Force Tests compares rhythmic repeated output with a single forceful effort. PVC/Band Rebounds explores the return of tension.
+- **Continue if:** The rebound stays organized and the athlete can feel the difference between the two versions.
+- **Switch if:** The athlete collapses when asked to rebound. Go back to absorbing before returning. → `arrives-cannot-leave`
+- **Later check:** Keep the strength work going and revisit the rebound comparison on a later day to see what remains.
+- **Sources:** sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Selection Matrix · block 233; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Shock / Reactive Expression · block 227; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Shock / Reactive Expression · block 228; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Shock / Reactive Expression · block 231
+
+### Collapses on landing or at contact  (`om-collapses-on-landing`)
+
+- **Might hear:** "My legs just give when I land."
+- **Observe:** On landing or at contact the athlete sinks, folds or loses shape before the next action can start.
+- **Explanation (proposed):** The athlete cannot yet absorb without collapsing, so control and lowering strength come before more reactive work.
+- **Familiar version:** A step or a very low step-down. Receive bodyweight and settle.
+- **First comparison:** Keep the height low and the pace calm. Change only the lowering phase: separate it from the upward action with a pause, then compare with the continuous version.
+- **Then live:** Return to the ordinary jump, cut or contact and look for an organized landing without a cue.
+- **Activities:** Quiet landing (N139), Loaded Step Downs + Delayed Concentric (N166)
+- **Why it fits:** Quiet landing receives bodyweight and settles. Loaded Step Downs + Delayed Concentric separates the lowering phase from the upward action.
+- **Continue if:** The athlete settles with shape intact and can describe where control was felt.
+- **Switch if:** Landings are organized when planned and collapse only when the next action is unknown. That is a reading problem. → `target-moves`
+- **Later check:** Progress the reactive demand gradually and only as appropriate. Pain or a persistent decline goes to a licensed professional.
+- **Sources:** sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Selection Matrix · block 233; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Shock / Reactive Expression · block 230; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Jump / Landing Paradigm · block 272
+
+### Bouncy but fragile and inconsistent  (`om-reactive-but-fragile`)
+
+- **Might hear:** "When it's on I fly. When it's off I've got nothing."
+- **Observe:** The athlete is quick and elastic on good attempts and the output varies widely or breaks down under less tidy conditions.
+- **Explanation (proposed):** Reactive ability is running ahead of force reserve and control.
+- **Familiar version:** A held position the athlete can organize, then one simple rebound they already do well.
+- **First comparison:** Keep the rebound task. Change only what comes before it: add a deliberate held position first and compare with the version that goes straight in. Take out the chaotic versions for now.
+- **Then live:** Return to play and watch whether the quick actions hold their organization across a whole block.
+- **Activities:** ISO + Dynamic Blend (N148), Delay-release holds (N163), Split Stance ISO Drop (N155)
+- **Why it fits:** ISO + Dynamic Blend links an isometric position with a dynamic movement. Delay-release holds use a held position followed by release at a later cue. Split Stance ISO Drop explores a position with attention to tension.
+- **Continue if:** Outputs become more repeatable and the athlete can find the position on purpose.
+- **Switch if:** Output is repeatable in the gym and inconsistent only in games. Look at transfer instead. → `play-vs-test`
+- **Later check:** Build deliberate, repeatable force work over time and bring less predictable reactive work back gradually.
+- **Sources:** sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Selection Matrix · block 233; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Strength Expression (SE) · block 221; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Strength Expression (SE) · block 222; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Strength Expression (SE) · block 225
+
+### Strong in the weight room, inconsistent in games  (`om-strong-no-transfer`)
+
+- **Might hear:** "My numbers are up. It just doesn't show when I play."
+- **Observe:** Weight-room outputs are high and the same force does not show up reliably in game actions.
+- **Explanation (proposed):** Capacity exists. The information and decision pressure of the game are missing from the work.
+- **Familiar version:** One clean strength or speed effort the athlete owns. Then the game action where it should appear.
+- **First comparison:** Keep the strength work as it is. Change only the setting of the expression: put the action into a small opposed task and ask one read question after each attempt.
+- **Then live:** Play the full game with the coach quiet and watch whether the action appears when the situation calls for it.
+- **Activities:** Small Sided Games (N043), Competition (N029)
+- **Why it fits:** Small Sided Games reduce numbers or space to emphasize a selected movement problem. Competition adds an opponent or outcome that gives the movement a purpose.
+- **Continue if:** The athlete starts to name what they read and the action shows up in the small task.
+- **Switch if:** The action fails even with no opponent and a known target. Check access to the action before adding context. → `known-target-miss`
+- **Later check:** Watch game decisions over time. Maximal output is what the athlete can do. Operational output is what the day and the task require.
+- **Sources:** sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Composite Case 1 — The Strong Athlete Who Cannot Transfer · block 413; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Common Decision Trees · block 193; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · The TP Identity Stack / Get Inside Yourself — The Internal Lens · block 115; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · The TP Identity Stack / The Performance Cycle · block 111
+
+### The hold stops looking like the position  (`tps-hold-loses-shape`)
+
+- **Might hear:** "I can hold it. I just can't tell where it's meant to go."
+- **Observe:** During a long split-stance hold the shape drifts until it is no longer the position that was asked for.
+- **Explanation (proposed):** The larger position is not accessible yet, so the athlete is holding something else.
+- **Familiar version:** A split-stance hold the athlete already knows. Ask them to find the position, breathe, and say where the effort goes. Agree that the attempt ends when the position can no longer be kept.
+- **First comparison:** Keep the stance and the intent. Change only the size of the task: shorter efforts in a supported or shorter-range version. Note whether the position stays recognizable.
+- **Then live:** Return to the movement the position is meant to serve. Watch whether the athlete can enter it, adjust it and leave it without a cue.
+- **Activities:** Split-stance hold (N142), Split stance (N174), Split Stance ISO Drop (N155)
+- **Why it fits:** Split-stance hold and Split stance give a familiar position with time to observe. Split Stance ISO Drop adds attention to tension. Split-stance hold is a working draft, so treat it as a lead.
+- **Continue if:** The position stays recognizable and the athlete can say where the effort is.
+- **Switch if:** The shorter version drifts as well, or the athlete reports a symptom. Stop that task and reassess before adding anything.
+- **Later check:** Revisit the same position on a later day and see whether more of it is available without losing its shape.
+- **Sources:** sources/library/THE_LAB_Training_and_Performance_System.docx · Part Two The architecture of the system / 7 Position before speed and shock · block 134; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Two The architecture of the system / 7 Position before speed and shock · block 137; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Two The architecture of the system / 7 Position before speed and shock · block 138; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Two The architecture of the system / 7 Position before speed and shock · block 143
+
+### Strong in the slow version, absent at speed  (`tps-strong-but-late`)
+
+- **Might hear:** "I'm strong enough. It's just not there when I need it."
+- **Observe:** The athlete produces force in a controlled task and the same position does not appear when the task is quick.
+- **Explanation (proposed):** Capacity is present. Access under that time constraint is not.
+- **Familiar version:** A controlled position the athlete can find and hold. Confirm they can enter and exit it on purpose.
+- **First comparison:** Keep the position and the range. Change only the speed: the controlled version, a faster version, then the controlled version again. Note what each one shows.
+- **Then live:** Go back to the sport action that needs the position. Coach quiet. See whether it is available in time.
+- **Activities:** ISO + Dynamic Blend (N148), Delay-release holds (N163), Rhythm vs Force Tests (N153)
+- **Why it fits:** ISO + Dynamic Blend links a held position with a dynamic movement. Delay-release holds separates holding from releasing. Rhythm vs Force Tests compares repeated rhythm with a single forceful effort.
+- **Continue if:** The position shows up in the faster version, and the controlled version feels clearer on the way back.
+- **Switch if:** The position holds at speed and is missing only when a partner changes the lane. Go to the moving-target situation. → `target-moves`
+- **Later check:** Check the live action on a later day with no preparatory hold beforehand.
+- **Sources:** sources/library/THE_LAB_Training_and_Performance_System.docx · Part Two The architecture of the system / 4 Strength expression and intellectual expression · block 107; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Two The architecture of the system / 6 The bowl and the funnel · block 128; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Two The architecture of the system / 7 Position before speed and shock · block 133; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Two The architecture of the system / 8 What shock means in this system · block 150
+
+### Bored with the basics and asking for the next layer  (`tps-bored-wants-next`)
+
+- **Might hear:** "This is easy now. What's next?"
+- **Observe:** The athlete completes the basic holds and repetitions, looks bored and asks for more demanding work.
+- **Explanation (proposed):** Boredom can signal familiarity. It is not yet evidence of readiness for the next demand.
+- **Familiar version:** The same basic task they call easy. Ask what they notice now that they did not notice at first.
+- **First comparison:** Keep the task. Change only what you look for across repeated attempts: position, control and rhythm through the range, and whether later work is left undisturbed. A single good repetition does not answer all of these.
+- **Then live:** Go into the sport work that follows. Watch that the familiar skills are still there.
+- **Activities:** Split-stance hold (N142), Tempo laboratory (N143)
+- **Why it fits:** Split-stance hold is the kind of basic position in question. Tempo laboratory lets the athlete explore the same movement with pauses and changed timing before any new demand is added. Split-stance hold is a working draft.
+- **Continue if:** The qualities repeat, later work is undisturbed and the athlete is asking useful questions. Propose a small, named next layer.
+- **Switch if:** The work repeats well and something is lost in the practice that follows. Stay at this layer and look at the calendar. → `tomorrow-matters`
+- **Later check:** Ask at the next session how the work sat with their sport and their week.
+- **Sources:** sources/library/THE_LAB_Training_and_Performance_System.docx · Part Two The architecture of the system / 7 Position before speed and shock · block 140; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Two The architecture of the system / 7 Position before speed and shock · block 144; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Three Understanding the athlete / 15 Tier zero or one establishes familiarity · block 213; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Three Understanding the athlete / 12 Profile several dimensions separately · block 191
+
+### Never finds a rhythm with one tool  (`tps-tool-no-rhythm`)
+
+- **Might hear:** "I don't like this one. It feels clunky."
+- **Observe:** On one apparatus the athlete needs repeated correction and the timing and transitions never settle.
+- **Explanation (proposed):** The response belongs to this tool in this setup. Another exercise serving the same purpose may suit the athlete better.
+- **Familiar version:** The tool and setup the athlete already has a history with. Note timing, positions and how they describe it.
+- **First comparison:** Keep the purpose and the place in the session. Change only the tool. Record the actual exercise and setup for each, because equal time does not make them equivalent tests.
+- **Then live:** Go to the movement or live work that follows. See whether it is better, the same or worse after each tool.
+- **Activities:** Flywheel Recoil Awareness (N147), Reverse Hyper Taps (N152), Rhythm vs Force Tests (N153)
+- **Why it fits:** Flywheel Recoil Awareness and Reverse Hyper Taps are ways to notice timing and rhythm on those setups. Rhythm vs Force Tests separates rhythm from a single effort. Use only what the venue has and the athlete understands.
+- **Continue if:** Timing and transitions become consistent without correction, and the athlete's report of accessibility agrees with the execution.
+- **Switch if:** Rhythm does not settle on any tool today. The tool is probably not the explanation. Go to the bowl check. → `bowl-check`
+- **Later check:** Look for the same effect across sessions, with compatible recovery, before calling it this athlete's response.
+- **Sources:** sources/library/THE_LAB_Training_and_Performance_System.docx · Part Two The architecture of the system / 8 What shock means in this system · block 151; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Four Coaching the system in real time / 19 Testing response without confusing the result · block 241; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Four Coaching the system in real time / 19 Testing response without confusing the result · block 247; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 35 Preparation development recovery and exploration · block 390
+
+### Looks springy, so you assume the landings are fine  (`tps-springy-label`)
+
+- **Observe:** The athlete bounces well with brief ground contacts and you are about to add more rebound work on that basis.
+- **Explanation (proposed):** A springy style describes one task. It does not establish tolerance for repeated landing work.
+- **Familiar version:** A very low landing the athlete can accept and settle.
+- **First comparison:** Keep the height and surface familiar. Change only what follows contact: settle, or rebound. Watch rhythm, the landing and whether position is recovered.
+- **Then live:** Return to a sport movement with a stop and a restart. Coach quiet.
+- **Activities:** Quiet landing (N139), Pause-to-Rebound Landings (N168), Bound (N158)
+- **Why it fits:** Quiet landing establishes receiving and settling. Pause-to-Rebound Landings compares a settled landing with the next rebound action. Bound is a larger version to consider only if both look organized.
+- **Continue if:** Both versions stay organized and the practice that follows is undisturbed.
+- **Switch if:** The strategy appears in the rebound only and the settled landing is disorganized. Stay with access to the finish before any rebound. → `known-target-miss`
+- **Later check:** Record the response to that defined exposure, including the next practice. Classify the exposure, not the athlete.
+- **Sources:** sources/library/THE_LAB_Training_and_Performance_System.docx · Part Three Understanding the athlete / 13 Elastic muscular and hybrid tendencies · block 193; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Three Understanding the athlete / 13 Elastic muscular and hybrid tendencies · block 195; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Three Understanding the athlete / 13 Elastic muscular and hybrid tendencies · block 196; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Three Understanding the athlete / 13 Elastic muscular and hybrid tendencies · block 197
+
+### Cannot settle after a step-down  (`mv-landing-no-settle`)
+
+- **Might hear:** "I land and I'm already falling into the next thing."
+- **Observe:** After a step or a very low step-down the athlete takes extra steps, or bounces straight out before the weight has arrived.
+- **Explanation (proposed):** Receiving the weight is the open question, before any rebound or redirect.
+- **Familiar version:** A step or a very low step-down onto a clear surface. Receive the bodyweight, settle, and stand ready for one more easy step. Same height each time.
+- **First comparison:** Keep the height and the landing spot. On one attempt settle fully before moving. On the next go straight into the next action. Compare where balance returns.
+- **Then live:** Return to the movement that includes the landing. Watch whether the next step is chosen or forced.
+- **Activities:** Quiet landing (N139), Pause-to-Rebound Landings (N168), The quiet landing (G68)
+- **Why it fits:** Quiet landing is the receive on its own. Pause-to-Rebound Landings compares a settled landing with the next rebound action, which is the comparison here.
+- **Continue if:** The settled version is repeatable and the athlete can describe where the weight went.
+- **Switch if:** The landing is settled every time and the trouble only shows when a direction change follows. Treat it as a finish problem. → `arrives-cannot-leave`
+- **Later check:** Revisit the same low height on a later day before changing height, pace or what follows the landing.
+- **Sources:** sources/drive/FOUNDATIONAL STRENGTH EXPRESSION SYSTEM-27.txt · Passage 3; sources/drive/FOUNDATIONAL STRENGTH EXPRESSION SYSTEM-27.txt · Passage 1; sources/library/THE_LAB_Movement_Dynamic_Systems.pdf · Page 9; sources/library/THE_LAB_Movement_Dynamic_Systems.pdf · Page 8
+
+### Drops through the lowering half  (`mv-drops-the-return`)
+
+- **Might hear:** "Going up is fine. Coming down I just let go."
+- **Observe:** The rise is deliberate and the return is a drop: into the chair, into the bottom of the split stance, back to the start.
+- **Explanation (proposed):** The athlete produces force on the way up and is not yet controlling it on the way down.
+- **Familiar version:** A firm chair against a wall and the same planned hand support each time. Rise, pause for one breath, sit down without dropping. Reset before the next one.
+- **First comparison:** Keep the chair, the support and the range. Change only the return speed. If you add a pause instead, add it alone and note whether it changed control or comfort.
+- **Then live:** Go back to the whole movement at its ordinary rhythm. Watch the return without cueing it.
+- **Activities:** Loaded Step Downs + Delayed Concentric (N166), Tempo laboratory (N143)
+- **Why it fits:** Loaded Step Downs + Delayed Concentric separates the lowering phase from the upward action. Tempo laboratory uses pauses and timing changes on an ordinary movement. Use the unloaded, familiar version first.
+- **Continue if:** The slower return stays inside a comfortable range and the next repetition starts from a reset.
+- **Switch if:** The slower return or the pause makes the movement less usable. Remove it and return to the last manageable version.
+- **Later check:** Check the ordinary-rhythm version on a later day and see whether the return is still deliberate.
+- **Sources:** sources/library/THE-LAB-Training-Program-Collection.pdf · Page 5; sources/library/THE-LAB-Training-Program-Collection.pdf · Page 10; sources/drive/FOUNDATIONAL STRENGTH EXPRESSION SYSTEM-27.txt · Passage 1; sources/library/Transcending-Performance-General-Movement.pdf · Page 6
+
+### Heel lifts when the partner leans  (`mv-heel-lifts-under-lean`)
+
+- **Might hear:** "I'm strong enough. I just get moved."
+- **Observe:** Feet on a line, a partner's hand on the shoulder, and a heel comes up as soon as the lean starts.
+- **Explanation (proposed):** The athlete is resisting the weight before receiving it, so there is nothing to do with it once it arrives.
+- **Familiar version:** Two feet on a strip of tape. The job is to stay there. A partner puts a hand on the shoulder and leans in slowly. Agree the task, contact level and stop signal first.
+- **First comparison:** Same partner, same lean. Change only the receive: on one go hold stiff, on the next let the knee bend and feel the weight settle into the foot. Ask whether there is still room to turn.
+- **Then live:** Go back to the contact game. Watch what happens at first pressure with no cue from the coach.
+- **Activities:** Push-pull (N411), No Move (N435), Base test (N406)
+- **Why it fits:** Push-pull explores giving, receiving and redirecting small changes of partner pressure. No Move keeps the foot planted while the rest changes. Base test is the related foot-placement task. Two of these are working drafts.
+- **Continue if:** The foot stays down and the athlete reports room to turn.
+- **Switch if:** The athlete receives the weight well and then has nothing to do with it. Move on to making an opening.
+- **Later check:** Change partners or cut the space on a later day and see what the athlete can still feel.
+- **Sources:** sources/library/Movement-and-Performance-Foundation.docx · Opening · block 2; sources/library/Movement-and-Performance-Foundation.docx · Opening · block 3; sources/drive/FOUNDATIONAL STRENGTH EXPRESSION SYSTEM-27.txt · Passage 1; sources/library/Transcending-Performance-General-Movement.pdf · Page 4
+
+### Holds the pressure but never makes an opening  (`mv-holds-but-no-opening`)
+
+- **Might hear:** "I can stop them. I can't get past them."
+- **Observe:** The athlete absorbs the partner's lean and stays put, and the exchange ends in a stalemate.
+- **Explanation (proposed):** Receiving is available. Redirecting is not yet: the athlete has not tried giving room to move the partner's weight.
+- **Familiar version:** The same line and the same slow lean, already received with a bent knee and room to turn. Task, contact level and stop signal agreed.
+- **First comparison:** Same lean. On one go hold the ground. On the next give the partner a little room as the lean comes, then step around. Change only whether room is given.
+- **Then live:** Return to the open game with a partner and a patch of floor. Watch whether an opening is made, not waited for.
+- **Activities:** Push / Pull or Yo Yo (N441), Partner Push-Pull Freestyle (N438), Steering (N413)
+- **Why it fits:** Push / Pull or Yo Yo is about giving or taking a small amount of ground to continue the situation. Freestyle push-pull allows an unscripted response. Steering guides a direction change through light contact and is a working draft.
+- **Continue if:** The athlete feels the lean coming and chooses when to give.
+- **Switch if:** The heel comes up again once the athlete starts thinking about the step. Go back to receiving first.
+- **Later check:** Try it with a different partner and when the pace picks up. See whether the athlete asks for another go with an idea.
+- **Sources:** sources/library/Movement-and-Performance-Foundation.docx · Opening · block 4; sources/library/Movement-and-Performance-Foundation.docx · Opening · block 5; sources/library/Movement-and-Performance-Foundation.docx · Opening · block 6; sources/library/THE_LAB_Movement_Dynamic_Systems.pdf · Page 9
+
+### One strong effort, then the rhythm goes  (`mv-one-big-effort-then-gone`)
+
+- **Might hear:** "The first one felt great."
+- **Observe:** A single forceful effort looks organized and repeated efforts lose posture, position or timing within the same set.
+- **Explanation (proposed):** The athlete can produce the output once and cannot yet repeat it with rhythm.
+- **Familiar version:** One familiar movement the athlete already does well as a single effort. A position you can describe before you start. Easy, agreed conditions.
+- **First comparison:** Same movement and position. Compare one forceful effort with a rhythmic repeated series. Note where posture and positioning first change, and what the athlete says it felt like there.
+- **Then live:** Go back to the skill. Watch the later repetitions of a normal sequence, not the first one.
+- **Activities:** Rhythm vs Force Tests (N153), Rhythm (N532)
+- **Why it fits:** Rhythm vs Force Tests compares rhythmic repeated output with a single forceful effort. Rhythm is the coaching word for a coordinated sequence of actions, useful as the thing to look for.
+- **Continue if:** Position holds further into the series and the athlete can point to where it changed.
+- **Switch if:** The series leaves the athlete flat for the skill work that follows. Stop comparing and check how they respond to the work. → `bowl-check`
+- **Later check:** Repeat the same comparison periodically under the same conditions and tag each one with how fresh the athlete was.
+- **Sources:** sources/library/THE_LAB_Source_Transcripts.txt · Passage 5; sources/library/THE_LAB_Source_Transcripts.txt · Passage 9; sources/drive/FOUNDATIONAL STRENGTH EXPRESSION SYSTEM-27.txt · Passage 2
+
+## The coach's job
+
+### The same cue, said again, changes nothing  (`om-words-not-changing`)
+
+- **Might hear:** "I know, I know. I'm trying."
+- **Observe:** The coach has repeated one cue across several attempts and the behavior looks the same each time.
+- **Explanation (proposed):** Words are not changing the behavior, so the environment may have to carry the message.
+- **Familiar version:** Run the task as it is and give the cue once more. Note what the athlete does.
+- **First comparison:** Stop the cue. Keep the task and the pace. Change only one thing in the environment, such as a space or a rule, so the wanted behavior becomes more likely.
+- **Then live:** Remove the constraint, say nothing and watch the original task.
+- **Activities:** Close one gate (N012), Close one gate (G73)
+- **Why it fits:** Close one gate lets a route become unavailable, so the space asks the question instead of the coach. Treat it as one possible constraint, not the answer.
+- **Continue if:** The behavior shifts while the coach stays quiet.
+- **Switch if:** The constraint changes nothing either. Check whether the athlete can do the action at all in a simple version. → `known-target-miss`
+- **Later check:** Review what carried over into normal play once both the cue and the constraint were gone.
+- **Sources:** sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Feedback Ladder · block 363; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / The Intervention Ladder · block 191; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Coach Behaviors · block 355; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Intake Decision Tree / Intake Decision Tree · block 148
+
+### Adjusting rep to rep and you want to step in  (`om-already-adapting`)
+
+- **Observe:** Each attempt looks a little different from the last and the athlete is changing something without being told.
+- **Explanation (proposed):** The athlete is already adapting, so the urge to speak may be the coach's need to be useful.
+- **Familiar version:** Let the task run as designed. Before speaking, ask yourself whether the environment can teach this rep.
+- **First comparison:** Keep the task, the partner and the pace. Change only your own behavior: stay silent for the next block and watch what the athlete adjusts.
+- **Then live:** Go straight into live play and keep the silence. Hold your comments for the debrief.
+- **Why it fits:** No activity is needed. The comparison is the coach saying less while the same task continues.
+- **Continue if:** The adjustments keep coming and the athlete can tell you what they changed.
+- **Switch if:** The attempts stop changing or drift away from the point of the task. Offer one observation question, then step back again. → `only-when-reminded`
+- **Later check:** At the debrief ask what changed and what transferred. Note how much of it happened without you.
+- **Sources:** sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Feedback Ladder · block 363; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Coach Behaviors · block 357; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Appendix B — Diagnostic Question Bank / Coach · block 480; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Feedback Ladder · block 364; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Intake Decision Tree / Arousal · block 174
+
+### Can explain the change but cannot produce it  (`om-can-say-cannot-do`)
+
+- **Might hear:** "I get what you mean. I just can't make it happen."
+- **Observe:** The athlete describes the change accurately after each attempt and the attempt itself does not change.
+- **Explanation (proposed):** The limit may not be understanding, so more coaching talk is the wrong job. It may be capacity or the environment.
+- **Familiar version:** Ask the athlete to describe the change, spot it in a partner or on film, and then reproduce it in a simple version.
+- **First comparison:** Keep the explanation fixed and add no new words. Change only the complexity: try the same action in a low-complexity version.
+- **Then live:** Return to the original task without adding a cue and see which part survives.
+- **Activities:** Whole / piece / whole (N022), Whole / piece / whole (G78)
+- **Why it fits:** Whole / piece / whole runs the whole, rehearses the difficult moment and restores the whole, which shows whether the piece is available on its own.
+- **Continue if:** The action appears in the simple version. Add context back one step at a time.
+- **Switch if:** The action is missing even in the simple version. The job is building the capability, not explaining it again. → `known-target-miss`
+- **Later check:** Check whether the capability improved without the original task getting worse.
+- **Sources:** sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Intake Decision Tree / Intake Decision Tree · block 148; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Common Decision Trees · block 193; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · The TP Identity Stack / The Core Operating Loop · block 99; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Table of Contents / The Four Functions · block 58
+
+### The athlete answers with what you want to hear  (`om-question-tests-obedience`)
+
+- **Might hear:** "I should have gone earlier, right?"
+- **Observe:** After an attempt the athlete repeats the coach's own phrase back and looks to the coach for approval.
+- **Explanation (proposed):** The questions may be testing obedience and not revealing what the athlete actually perceived.
+- **Familiar version:** Ask your usual question after an attempt and listen for whose words come back.
+- **First comparison:** Keep the task the same. Change only the question: ask what they noticed, or where the ball or opponent went, and accept the answer as given.
+- **Then live:** Play on. After a rally, let the athlete speak first and leave your own account until after.
+- **Activities:** Show me the uncertainty (N019), Show me the uncertainty (G79)
+- **Why it fits:** Show me the uncertainty asks the athlete to point to or demonstrate the unclear moment, which gets at what they saw and not what they were told.
+- **Continue if:** The athlete names something specific from the attempt that you had not mentioned.
+- **Switch if:** The athlete cannot say what information they were using. The task may not contain enough to read. → `touches-not-choices`
+- **Later check:** Keep the athlete's own account beside yours and see whether they begin to review without being asked.
+- **Sources:** sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Coach Behaviors · block 354; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Feedback Ladder · block 363; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Appendix B — Diagnostic Question Bank / Skill · block 466; sources/library/Transcending_Performance_Operating_Manual_v0.9.docx · Readiness Decision Tree / Coach Behaviors · block 361
+
+### Same short cue, same misunderstanding  (`tps-same-cue-no-change`)
+
+- **Might hear:** "I'm doing what you said."
+- **Observe:** You have given the same brief cue several times and the repetition has not changed.
+- **Explanation (proposed):** The level of conversation is wrong for the moment. The misunderstanding needs a demonstration or a discussion, not another cue.
+- **Familiar version:** Run the task once more with no cue and watch what the athlete actually does.
+- **First comparison:** Change only the level of conversation: one stop with a demonstration or a short video, ending in a specific question the next repetitions can answer. Then return to the same task.
+- **Then live:** Back to action with the coach quiet until the question has been answered by the repetitions.
+- **Activities:** Show me the uncertainty (N019)
+- **Why it fits:** Show me the uncertainty lets the athlete point to or demonstrate the unclear moment, which gives the stop something specific to investigate.
+- **Continue if:** The athlete returns with a question or a proposed change, and the repetition changes.
+- **Switch if:** The action changes only while you are talking. Go to the reminder situation. → `only-when-reminded`
+- **Later check:** At the next session, see whether the change is there before any cue is given.
+- **Sources:** sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 29 Language as a practiced skill · block 334; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 32 Powwows whiteboards and returning to action · block 363; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 32 Powwows whiteboards and returning to action · block 365; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 36 Ownership standards and the person who returns · block 407
+
+### The cue landed on the wrong variable  (`tps-cue-wrong-variable`)
+
+- **Might hear:** "I thought you meant go harder."
+- **Observe:** On a cue such as open it up the athlete adds speed when you wanted space, or adds an action after the stop call.
+- **Explanation (proposed):** The cue has no shared meaning yet. The athlete is guessing whether it concerns effort, speed, position, space or the end of the repetition.
+- **Familiar version:** A slow, familiar task and one cue only. Ask the athlete to show what the cue asks for.
+- **First comparison:** Keep the task. Change only the agreement: say which variable may increase and what limits remain, then let the athlete show it back through movement.
+- **Then live:** Use the cue once in live work. The stop cue is agreed before the pace goes up.
+- **Activities:** Finish (N521), Your Up, Your Up (N541)
+- **Why it fits:** Finish and Your Up, Your Up are source calls whose meaning depends on the task rules. They are examples of language to agree before speed, not drills.
+- **Continue if:** The execution matches the intended demand without further explanation. Fluent description is not required.
+- **Switch if:** The cue is understood and the action is still missing. Language is not the limit. Check access to the action. → `known-target-miss`
+- **Later check:** In a new session see whether the cue still produces the same action at speed.
+- **Sources:** sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 29 Language as a practiced skill · block 335; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 29 Language as a practiced skill · block 336; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 29 Language as a practiced skill · block 339; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 26 Preparation before arrival · block 309
+
+### Adjusted the dose and quality has not come back  (`tps-adjust-or-redirect`)
+
+- **Might hear:** "Let me try again. I'll get it."
+- **Observe:** You have reduced the demand and the later repetitions still do not match the first useful ones today.
+- **Explanation (proposed):** The objective may no longer fit the person today. That is a change of direction, not another change of dose.
+- **Familiar version:** This athlete's usual response in the task, and the first useful repetitions today.
+- **First comparison:** Make one more defined change only: resistance, speed, complexity, duration or rest. Compare the response before and after it.
+- **Then live:** If quality returns, move to the intended next task. If not, leave this objective and use familiar work or a different priority.
+- **Why it fits:** This is a decision about the session, not an activity. Record which change restored useful work, or that none did.
+- **Continue if:** The defined change restores the required qualities. Keep the objective at that dose.
+- **Switch if:** Repeated adjustments do not restore it. Change direction and go to the bowl check. → `bowl-check`
+- **Later check:** Open the next session with the same task and compare it with the usual response.
+- **Sources:** sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 27 Arrival and checks and balances · block 317; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 27 Arrival and checks and balances · block 319; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 27 Arrival and checks and balances · block 320; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Four Coaching the system in real time / 22 Knowing when to exit · block 271
+
+### Asks for more pace but does not adjust to the partner  (`tps-pace-without-partner-judgment`)
+
+- **Might hear:** "Can we go live now?"
+- **Observe:** When the partner loses position the athlete keeps the same force and speed and waits for the coach to stop it.
+- **Explanation (proposed):** The judgment that progression depends on is not yet visible, so more pace or uncertainty has not been earned.
+- **Familiar version:** A cooperative contact task at a low pace with the permitted finish and the stop agreed beforehand.
+- **First comparison:** Hold pace and uncertainty where they are. Change only the partner's control: the partner deliberately gives up position or stops. Watch whether the athlete adjusts and disengages without a cue.
+- **Then live:** Stay at the current level with the coach quiet and present. Either person's stop ends the exchange.
+- **Activities:** Grip and release (N361), Push-pull (N411), Positional hold (N365)
+- **Why it fits:** Grip and release practices deliberate contact and immediate release on an agreed cue. Push-pull keeps the pressure changes small. Positional hold asks for small adjustments to a partner. All are working drafts, so treat them as leads.
+- **Continue if:** The athlete eases off when the partner is compromised and stops promptly. Add a little pace and look for the same behaviors.
+- **Switch if:** The athlete did not know which finish was allowed. Agree the permitted version and the roles before judging anything.
+- **Later check:** On a later day check that the same behaviors remain available as pace and uncertainty increase.
+- **Sources:** sources/library/THE_LAB_Training_and_Performance_System.docx · Part Three Understanding the athlete / 12 Profile several dimensions separately · block 191; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Four Coaching the system in real time / 22 Knowing when to exit · block 274; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 30 Partners boundaries and the permitted finish · block 344; sources/library/THE_LAB_Training_and_Performance_System.docx · Part Six Camp design and delivery / 30 Partners boundaries and the permitted finish · block 346
+
+### Two times that cannot be compared  (`sl-two-times-not-comparable`)
+
+- **Might hear:** "Am I faster than last month?"
+- **Observe:** You hold two splits for the same athlete and cannot say whether the start, surface, route or recovery was the same.
+- **Explanation (proposed):** The comparison is unreadable, so the difference may reflect a different challenge, not a change in the athlete.
+- **Familiar version:** Pick one question first, such as how fast across this segment. Then pick the tool. Write down distance, route, surface, start, intended gear and recovery.
+- **First comparison:** Repeat the earlier version as exactly as the record allows. Label any change before you put the two times side by side.
+- **Then live:** No live step until the comparison is readable. Then ask the athlete what it felt like and keep their words beside the number.
+- **Why it fits:** This is a recording decision, not an activity. Use the field notes: baseline route, distance, gear intent, recovery, and keep the units visible in the plan.
+- **Continue if:** Both times now sit under written conditions and any change between them is labelled.
+- **Switch if:** The old conditions cannot be recovered. Treat today as the baseline and do not claim a change.
+- **Later check:** Keep track of which target you tested so the same version can be run again.
+- **Sources:** sources/library/THE-LAB-Speed-System-Fieldbook.pdf · Page 9; sources/library/THE-LAB-Speed-System-Fieldbook.pdf · Page 15; sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 5; sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 19; sources/library/THE-LAB-Training-System-Handoff.docx · Reusable session and transfer record / Reusable session and transfer record · block 189
+
+### The signal came too late to judge the read  (`sl-signal-too-late-to-judge`)
+
+- **Might hear:** "I was already past it."
+- **Observe:** The partner's closure arrives after the athlete has passed the decision area, and the athlete runs through the closed gate.
+- **Explanation (proposed):** The cue was not available in time at this pace, so the attempt does not tell you about the athlete's read.
+- **Familiar version:** Demonstrate the signal and rehearse it at an easy pace. Start with the signal before movement begins.
+- **First comparison:** Keep the route and pace. Change only when the signal is given: before the start, then during a controlled approach. Record when the cue occurred on each rep.
+- **Then live:** Let the partner vary which gate closes while keeping the signal readable. The coach stays quiet and logs cue, choice and next action.
+- **Activities:** Close one gate (N012), React to a cue (N008)
+- **Why it fits:** Close one gate starts with an early signal and returns to a signal before movement as its simpler version. React to a cue is a working draft, so treat it as a lead.
+- **Continue if:** With a cue early enough for the pace, the athlete's first useful move changes.
+- **Switch if:** The cue is clearly in time and the first move is still late. Now it is a question about the read. → `target-moves`
+- **Later check:** Brief the partner the same way next time and note the signal timing in the record, so another coach can run the same version.
+- **Sources:** sources/library/THE-LAB-Training-System-Handoff.docx · Worked session from clean line to adjustment / Look for this · block 167; sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 10; sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 6; sources/library/SPEED_LAB_Complete_Course_Package.pdf · Page 33; sources/library/THE-LAB-Training-System-Handoff.docx · Worked session from clean line to adjustment / Play this way · block 164
+
+### The next coach cannot rebuild your session  (`sl-next-coach-cannot-rebuild`)
+
+- **Might hear:** "We did it differently with the other coach."
+- **Observe:** A second coach sets up the task from your notes and it comes out as a different task, or the same cue word produces a different movement.
+- **Explanation (proposed):** The record names the activity but not the situation, the response, the cue meaning and the version to repeat.
+- **Familiar version:** One familiar activity. Write the situation, the athlete's response, the useful cue, the dose actually completed and the next encounter.
+- **First comparison:** Have the receiving coach set up the start, explain how it is played and say what to look for. Let them run the open version and one adjustment. Compare their record with the athlete's explanation.
+- **Then live:** The receiving coach runs the next session from the record alone. You watch and stay quiet.
+- **Why it fits:** This is a handoff check, not an activity. Where a cue or movement name means different things to the two coaches, resolve it by demonstration.
+- **Continue if:** The next coach reproduces the setup, explains the objective and knows which version to repeat.
+- **Switch if:** The two records still disagree about what happened. Ask the athlete to show the moment. → `two-stories`
+- **Later check:** Check that the record shows planned and actual work separately, and that the next encounter states what to repeat and what to explore.
+- **Sources:** sources/library/THE-LAB-Training-System-Handoff.docx · Quick start for the receiving coach / The minimum handoff · block 24; sources/library/THE-LAB-Training-System-Handoff.docx · Handing the system to a coach or builder / Coach orientation · block 193; sources/library/THE-LAB-Training-System-Handoff.docx · Handing the system to a coach or builder / Review the handoff · block 200; sources/library/THE-LAB-Training-System-Handoff.docx · Handing the system to a coach or builder / Review the handoff · block 203; sources/library/THE-LAB-Training-System-Handoff.docx · Reusable session and transfer record / Reusable session and transfer record · block 189

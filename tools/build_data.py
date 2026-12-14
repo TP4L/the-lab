@@ -104,6 +104,19 @@ def main() -> None:
     cat_rows = row_lookup(LIBRARY, "Catalogue")
     choose = {int(r["locator"].split()[-1]): r for r in by_path[CHOOSE]}
 
+    exact = {(r["path"], r["locator"].strip()): r for r in records}
+
+    def cite_exact(c):
+        """A full citation: {"path", "locator"} copied from the index."""
+        r = exact.get((c["path"], c["locator"].strip()))
+        if r is None:
+            raise SystemExit(f"Bad citation: {c['path']} · {c['locator']}")
+        stem = re.sub(r"\.(docx|pdf|xlsx|txt|md)$", "", r["path"].split("/")[-1])
+        label = re.sub(r"-\d+$", "", stem).replace("_", " ").replace("-", " ").strip()
+        if r["path"] == MASTER:
+            return cite("master", int(re.search(r"block (\d+)$", r["locator"]).group(1)))
+        return {"path": r["path"], "locator": r["locator"].strip(" /"), "label": label}
+
     def cite(kind, n):
         table = {"master": master_block, "games": games, "projects": projects,
                  "choose": choose, "cat": cat_rows}[kind]
@@ -162,7 +175,7 @@ def main() -> None:
                 raise SystemExit(f"{s['id']}: unknown activity {a}")
         if s.get("swTo") and s["swTo"] not in ids:
             raise SystemExit(f"{s['id']}: unknown swTo {s['swTo']}")
-        s["cites"] = [cite(k, n) for k, n in s["cites"]]
+        s["cites"] = [cite_exact(c) if isinstance(c, dict) else cite(*c) for c in s["cites"]]
         for field in ("title", "words", "observe", "explain", "known", "compare",
                       "live", "fit", "cont", "sw", "later"):
             if "—" in s[field]:
