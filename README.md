@@ -55,6 +55,13 @@ Describe something you keep seeing in practice instead, and it answers from the
 decision index: the smallest useful comparison, one activity, the result that
 would send you elsewhere and a later check, with the source cited.
 
+## Platform
+
+`supabase/` holds the database behind the Studio: the method, the coaching
+record and accounts, each protected by row-level security. `docs/platform.md`
+explains the layers, the roles and how to set it up. Until `public/config.js`
+points at a project, the Studio keeps everything on the device.
+
 ## Coach tools
 
 The engine reads a moment in play. The coach tools start earlier, from what you

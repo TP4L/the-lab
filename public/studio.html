@@ -200,7 +200,8 @@ const activity = id => actIndex.get(id) || null;
 const Store = {
   local: { records: ls.get('lab.records.v1', []), edits: ls.get('lab.situations.edits.v1', {}), notes: ls.get('lab.notes.v1', {}), synced: ls.get('lab.synced.v1', []) },
   shared: { records: null, edits: null, notes: null },
-  db: null, note: 'Saved on this device',
+  db: null, remote: null, mode: 'local', note: 'Saved on this device',
+  sb: null, user: null, org: null, role: null, editor: false, athletes: [], myAthlete: null, media: [],
   records() {
     const m = new Map(this.local.records.map(r => [r.id, r]));
     if (this.shared.records) this.shared.records.forEach((r, id) => m.set(id, r));
@@ -212,13 +213,13 @@ const Store = {
   noteFor(k) { const s = this.shared.notes && this.shared.notes.get(k); return (s && s.text) || this.local.notes[k] || ''; },
   async saveNote(k, text) {
     if (text) this.local.notes[k] = text; else delete this.local.notes[k];
-    this.persist(); if (!this.db) return;
+    this.persist(); if (!this.remote) return;
     if (text) await this.push('notes', k, { text, at: new Date().toISOString() });
-    else { if (this.shared.notes) this.shared.notes.delete(k); try { await this.db.doc('notes/' + k).delete(); } catch (e) { /* stays cleared locally */ } }
+    else { if (this.shared.notes) this.shared.notes.delete(k); try { await this.remote.del('notes', k); } catch (e) { /* stays cleared locally */ } }
   },
   async push(kind, id, data) {
-    if (!this.db) return;
-    try { await this.db.doc(kind + '/' + id).set(JSON.parse(JSON.stringify(data))); }
+    if (!this.remote) return;
+    try { await this.remote.set(kind, id, JSON.parse(JSON.stringify(data))); }
     catch (e) { this.setNote(e && e.code === 'invalid_argument' ? 'Shared record is read-only for you. Saved on this device.' : 'Could not reach the shared record. Saved on this device.'); }
   },
   async saveRecord(r) {
@@ -229,20 +230,21 @@ const Store = {
   async deleteRecord(id) {
     this.local.records = this.local.records.filter(r => r.id !== id); this.persist();
     if (this.shared.records) this.shared.records.delete(id);
-    if (this.db) { try { await this.db.doc('records/' + id).delete(); } catch (e) { /* stays deleted locally */ } }
+    if (this.remote) { try { await this.remote.del('records', id); } catch (e) { /* stays deleted locally */ } }
   },
   async saveEdit(s) { this.local.edits[s.id] = s; this.persist(); await this.push('edits', s.id, s); },
   async deleteEdit(id) {
     delete this.local.edits[id]; this.persist();
     if (this.shared.edits) this.shared.edits.delete(id);
-    if (this.db) { try { await this.db.doc('edits/' + id).delete(); } catch (e) { /* stays deleted locally */ } }
+    if (this.remote) { try { await this.remote.del('edits', id); } catch (e) { /* stays deleted locally */ } }
   },
   setNote(t) { this.note = t; const n = $('sync'); if (n) n.textContent = t; },
   async connect() {
     if (!(window.claude && typeof window.claude.use === 'function')) return;
     let db = null; try { db = await window.claude.use('db'); } catch (e) { db = null; }
     if (!db) return;
-    this.db = db; this.setNote('Connecting to the shared record');
+    this.db = db; this.mode = 'artifact'; this.setNote('Connecting to the shared record');
+    this.remote = { set: (kind, id, data) => db.doc(kind + '/' + id).set(data), del: (kind, id) => db.doc(kind + '/' + id).delete() };
     const timer = setTimeout(() => this.setNote('Shared record not reached yet. Saved on this device.'), 10000);
     const listen = (kind) => db.collection(kind).onSnapshot(snap => {
       const m = new Map(); snap.docs.forEach(d => { const v = d.data(); if (v) m.set(d.id, { ...v }); });
@@ -263,6 +265,86 @@ const Store = {
       softRefresh();
     }, () => { clearTimeout(timer); this.setNote('Shared record unavailable. Saved on this device.'); });
     listen('records'); listen('edits'); listen('notes');
+  },
+};
+
+/* Platform: sign-in and THE LAB database, when this copy of the page is configured for it. */
+const loadScript = src => new Promise(res => { const s = document.createElement('script'); s.src = src; s.onload = () => res(true); s.onerror = () => res(false); document.head.append(s); });
+const Platform = {
+  uid: undefined,
+  async start() {
+    await loadScript('config.js');
+    const cfg = window.LAB_CONFIG;
+    if (!cfg || !cfg.url || !cfg.key || !(await loadScript('vendor/supabase.js')) || !window.supabase) return;
+    const sb = Store.sb = window.supabase.createClient(cfg.url, cfg.key);
+    Store.mode = 'platform'; Store.setNote('Not signed in. Saved on this device.');
+    await this.loadKnowledge();
+    const { data } = await sb.auth.getSession(); await this.onAuth(data && data.session);
+    sb.auth.onAuthStateChange((_e, session) => { setTimeout(() => this.onAuth(session), 0); });
+  },
+  // The method itself: anyone can read published entries, editors also see drafts.
+  async loadKnowledge() {
+    const sb = Store.sb;
+    const [f, s, m] = await Promise.all([sb.from('families').select('*').order('position'), sb.from('situations').select('id,data,status,version').order('position'), sb.from('media').select('*').order('created_at')]);
+    if (!f.error && !s.error && s.data.length) {
+      FAMS.splice(0, FAMS.length, ...f.data.map(x => ({ id: x.id, name: x.name, blurb: x.blurb, summary: x.summary })));
+      FAMS.forEach(x => { famName[x.id] = x.name; });
+      BASE.situations = s.data.filter(r => r.status !== 'retired').map(r => ({ ...r.data, id: r.id, status: r.status, version: r.version }));
+    }
+    Store.media = m.error ? [] : m.data;
+  },
+  async onAuth(session) {
+    const user = session ? session.user : null, uid = user ? user.id : null;
+    if (uid === this.uid) return;   // a token refresh, not a change of person
+    this.uid = uid;
+    Object.assign(Store, { user, org: null, role: null, editor: false, athletes: [], myAthlete: null, remote: null, shared: { records: null, edits: null, notes: null } });
+    if (!user) { Store.setNote('Not signed in. Saved on this device.'); softRefresh(true); return; }
+    await this.loadMine();
+  },
+  async loadMine() {
+    const sb = Store.sb;
+    const [mem, ed] = await Promise.all([sb.from('members').select('org_id, role, display_name, athlete_id, orgs(name)').eq('user_id', Store.user.id), sb.from('editors').select('user_id').eq('user_id', Store.user.id)]);
+    Store.editor = !ed.error && ed.data.length > 0;
+    const me = !mem.error && mem.data[0];
+    if (!me) { Store.setNote('Signed in. Enter an invite code under Account.'); softRefresh(true); return; }
+    Store.org = { id: me.org_id, name: me.orgs ? me.orgs.name : 'Your organization' }; Store.role = me.role; Store.myAthlete = me.athlete_id;
+    Store.remote = { set: (k, id, d) => this.set(k, id, d), del: (k, id) => this.del(k, id) };
+    await this.refresh();
+    if (Store.editor) await this.loadKnowledge();
+    Store.setNote(`${{ owner: 'Owner', coach: 'Coach', athlete: 'Athlete' }[Store.role]} · ${Store.org.name}`);
+    softRefresh(true);
+  },
+  // Everything this person is allowed to see. The database decides what that is.
+  async refresh() {
+    const sb = Store.sb;
+    const [a, r, n, o] = await Promise.all([sb.from('athletes').select('*').order('display_name'), sb.from('records').select('id, athlete_id, data'), sb.from('notes').select('entity_key, body'), sb.from('situation_overrides').select('situation_id, data')]);
+    if (!a.error) Store.athletes = a.data;
+    const nameOf = new Map(Store.athletes.map(x => [x.id, x.display_name]));
+    if (!r.error) Store.shared.records = new Map(r.data.map(x => [x.id, { ...x.data, id: x.id, athlete: nameOf.get(x.athlete_id) || x.data.athlete }]));
+    if (!n.error) Store.shared.notes = new Map(n.data.map(x => [x.entity_key, { text: x.body }]));
+    if (!o.error) Store.shared.edits = new Map(o.data.map(x => [x.situation_id, x.data]));
+  },
+  async athleteId(name) {
+    const hit = Store.athletes.find(a => a.display_name.toLowerCase() === String(name).toLowerCase()); if (hit) return hit.id;
+    const { data, error } = await Store.sb.from('athletes').insert({ org_id: Store.org.id, display_name: name }).select().single();
+    if (error) throw error;
+    Store.athletes.push(data); return data.id;
+  },
+  async set(kind, id, d) {
+    const sb = Store.sb, now = new Date().toISOString(); let res;
+    if (kind === 'records') {
+      if (Store.role === 'athlete') throw { code: 'invalid_argument' };
+      const athlete_id = await this.athleteId(d.athlete);
+      res = await sb.from('records').upsert({ id, org_id: Store.org.id, athlete_id, situation_id: d.situation, session_date: d.date || null, data: d, updated_at: now });
+    } else if (kind === 'notes') res = await sb.from('notes').upsert({ user_id: Store.user.id, entity_key: id, body: d.text, updated_at: now }, { onConflict: 'user_id,entity_key' });
+    else res = await sb.from('situation_overrides').upsert({ user_id: Store.user.id, situation_id: id, data: d, updated_at: now }, { onConflict: 'user_id,situation_id' });
+    if (res.error) throw res.error;
+    (Store.shared[kind] || (Store.shared[kind] = new Map())).set(id, kind === 'notes' ? { text: d.text } : d);
+  },
+  async del(kind, id) {
+    const [table, col] = { records: ['records', 'id'], notes: ['notes', 'entity_key'], edits: ['situation_overrides', 'situation_id'] }[kind];
+    let q = Store.sb.from(table).delete().eq(col, id); if (kind !== 'records') q = q.eq('user_id', Store.user.id);
+    const { error } = await q; if (error) throw error;
   },
 };
 function situations() {
@@ -401,6 +483,22 @@ function passagesFor(s) {
   return s.cites.map(c => { const hit = SRC.passages.find(p => p.p === c.path && norm(p.l) === c.locator), text = T[c.path + '|' + c.locator] || (hit && hit.t), m = /^Master §(\d+)/.exec(c.label || '');
     return el('div', { class: 'hit' }, text ? el('p', { class: 'passage', text }) : null, el('p', { class: 'cites' }, m ? link('m-' + m[1], c.label) : el('b', { text: c.label }), ' · ', c.path, ' · ', c.locator)); });
 }
+function mediaSection(key) {
+  if (Store.mode !== 'platform') return null;
+  const list = Store.media.filter(m => m.entity_key === key);
+  if (!list.length && !Store.editor) return null;
+  const title = el('input', { type: 'text', maxlength: 120 }), url = el('input', { type: 'url', placeholder: 'https://' }), status = el('span', { class: 'small muted', role: 'status' });
+  const again = async () => { await Platform.loadKnowledge(); route(); };
+  return sec(`Video and links (${list.length})`,
+    list.length ? rowsOf(list.map(m => row(el('a', { href: /^https:\/\//.test(m.url) ? m.url : '#', target: '_blank', rel: 'noopener noreferrer', text: m.title }),
+      Store.editor ? confirmButton('Remove', 'Tap again to remove', async () => { await Store.sb.from('media').delete().eq('id', m.id); again(); }) : null))) : none('Nothing attached yet.'),
+    Store.editor ? el('div', { class: 'form', style: 'margin-top:14px' }, field('Title', title), field('Link', url),
+      el('div', { class: 'wide row' }, el('button', { type: 'button', text: 'Attach', onclick: async () => {
+        if (!/^https:\/\//.test(url.value.trim()) || !title.value.trim()) { status.textContent = 'Add a title and a link that starts with https://'; return; }
+        const { error } = await Store.sb.from('media').insert({ entity_key: key, url: url.value.trim(), title: title.value.trim() });
+        if (error) { status.textContent = error.message; return; } again();
+      } }), status)) : null);
+}
 function notesSection(key) {
   const ta = el('textarea', { style: 'min-height:120px', placeholder: 'What you know about this that the sources do not say: corrections, cues that worked, who it suits.', oninput: () => { dirty = true; } });
   ta.value = Store.noteFor(key);
@@ -485,7 +583,7 @@ V.entity = root => {
   if (!made) { root.append(head('THE LAB', 'That page is not here.', 'It may have been renamed or removed.'), el('section', {}, el('button', { type: 'button', text: 'Browse everything', onclick: () => go('browse') }))); return; }
   const h = head(made.eyebrow, made.title, made.lede);
   h.prepend(el('div', { class: 'crumbs' }, [['home', 'THE LAB'], ...made.crumbs].map(([k, t], n) => [n ? '›' : null, V[k] ? el('button', { class: 'lnk', type: 'button', text: t, onclick: () => go(k) }) : link(k, t)])));
-  root.append(h, made.body, notesSection(entKey));
+  root.append(h, made.body, mediaSection(entKey), notesSection(entKey));
 };
 V.outline = root => {
   const all = situations(), recs = Store.records();
@@ -756,7 +854,8 @@ V.record = root => {
       const only = Store.deviceOnly(), status = el('p', { class: 'small muted', role: 'status', style: 'margin-top:10px' });
       const paste = el('textarea', { placeholder: 'Paste a records export here to import it', style: 'min-height:90px' });
       body.append(el('div', { class: 'sec-head' }, el('h2', { text: 'Data' }), el('p', { text: `${Store.records().length} record(s). ${Store.note}.` })),
-        Store.db ? el('p', { class: 'notice', style: 'margin-bottom:16px', text: 'With the shared record on, what you save is stored with this page in Claude and can be read by anyone you share the page with. Keep that in mind before entering an athlete’s full name.' })
+        Store.mode === 'platform' ? el('p', { class: 'notice', style: 'margin-bottom:16px', text: Store.org ? `Records are kept in THE LAB database for ${Store.org.name}. Coaches there can read them, and an athlete can read their own.` : 'Sign in under Account to keep records in THE LAB database. Until then they stay in this browser.' })
+        : Store.db ? el('p', { class: 'notice', style: 'margin-bottom:16px', text: 'With the shared record on, what you save is stored with this page in Claude and can be read by anyone you share the page with. Keep that in mind before entering an athlete’s full name.' })
           : el('p', { class: 'notice', style: 'margin-bottom:16px', text: 'Records are saved in this browser only. Opened as a Claude artifact, this page can keep a shared record that follows you across devices.' }),
         only.length ? el('div', { class: 'row', style: 'margin-bottom:14px' }, el('button', { type: 'button', text: `Add ${only.length} device-only record(s) to the shared record`, onclick: async () => { for (const r of only) await Store.push('records', r.id, r); show(); } })) : null,
         exportRow('Export records', `lab-records-${today()}.json`, () => JSON.stringify({ format: 'lab.records.v1', exported: new Date().toISOString(), records: Store.records() }, null, 2)),
@@ -969,16 +1068,34 @@ V.edit = root => {
     const base = BASE.situations.find(x => x.id === s.id);
     const fam = el('select', {}, FAMS.map(f => el('option', { value: f.id, text: f.name }))); fam.value = s.fam; inputs.fam = fam;
     const acts = el('input', { type: 'text', value: (s.acts || []).join(', '), placeholder: 'IDs from the catalogue, e.g. N012, G73' }); inputs.acts = acts;
+    const collect = () => {
+      const v = { id: s.id || ('my-' + Date.now().toString(36)), fam: fam.value, acts: acts.value.split(/[\s,]+/).filter(a => activity(a)), editedAt: new Date().toISOString() };
+      FIELDS.forEach(([k]) => { v[k] = inputs[k].value.trim(); });
+      if (!v.title || !v.observe || !v.compare) { status.textContent = 'A situation needs at least a title, what you can observe and a first comparison.'; return null; }
+      if (s.swTo) v.swTo = s.swTo;
+      return v;
+    };
+    const publish = async () => {
+      const v = collect(); if (!v) return; delete v.editedAt;
+      const { error } = await Store.sb.from('situations').upsert({ id: v.id, family_id: v.fam, title: v.title, data: { ...v, cites: s.cites || [] }, status: 'published' });
+      if (error) { status.textContent = error.message; return; }
+      if (Store.edits()[v.id]) await Store.deleteEdit(v.id);
+      await Platform.loadKnowledge(); id = v.id; rebuild();
+    };
+    const retire = async () => {
+      const { error } = await Store.sb.from('situations').update({ status: 'retired' }).eq('id', s.id);
+      if (error) { status.textContent = error.message; return; }
+      await Platform.loadKnowledge(); id = BASE.situations[0].id; rebuild();
+    };
     form.replaceChildren(field('Family', fam), FIELDS.map(([k, label, kind]) => { const n = kind === 'input' ? el('input', { type: 'text', value: s[k] || '' }) : el('textarea', { text: s[k] || '' }); if (kind !== 'input') n.value = s[k] || ''; inputs[k] = n; return field(label, n, micFor(n)); }),
       field('Activities', acts, el('p', { class: 'small muted', style: 'margin-top:6px', text: 'Unknown IDs are dropped when you save.' })),
       el('div', { class: 'row' },
         el('button', { type: 'button', text: id === '__new' ? 'Add situation' : 'Save my version', onclick: async () => {
-          const v = { id: s.id || ('my-' + Date.now().toString(36)), fam: fam.value, acts: acts.value.split(/[\s,]+/).filter(a => activity(a)), editedAt: new Date().toISOString() };
-          FIELDS.forEach(([k]) => { v[k] = inputs[k].value.trim(); });
-          if (!v.title || !v.observe || !v.compare) { status.textContent = 'A situation needs at least a title, what you can observe and a first comparison.'; return; }
-          if (s.swTo) v.swTo = s.swTo;
+          const v = collect(); if (!v) return;
           await Store.saveEdit(v); id = v.id; status.textContent = 'Saved. Your version now shows in the index, session builder, cards and record.'; rebuild();
         } }),
+        Store.editor ? el('button', { class: 'ghost', type: 'button', text: 'Publish to every coach', onclick: publish }) : null,
+        Store.editor && base ? confirmButton('Retire', 'Tap again to retire for everyone', retire) : null,
         base && Store.edits()[s.id] ? confirmButton('Revert to the sourced version', 'Tap again to revert', async () => { await Store.deleteEdit(s.id); status.textContent = 'Reverted.'; rebuild(); }) : null,
         !base && s.id ? confirmButton('Delete this situation', 'Tap again to delete', async () => { await Store.deleteEdit(s.id); id = BASE.situations[0].id; status.textContent = 'Deleted.'; rebuild(); }) : null,
         s.id ? el('button', { class: 'ghost', type: 'button', text: 'View in the index', onclick: () => openE('s-' + s.id) }) : null));
@@ -996,6 +1113,65 @@ V.edit = root => {
     el('section', {}, el('div', { class: 'two' }, el('div', { class: 'card' }, field('Situation to edit', pick), el('div', { style: 'margin-top:18px' }, form), status), el('div', {}, out))));
   if (id === '__new') pick.value = '__new';
   load();
+  if (Store.editor && id !== '__new') Store.sb.from('situation_versions').select('version, title, changed_at').eq('situation_id', id).order('version', { ascending: false }).then(({ data }) => {
+    if (data && data.length) out.append(sub(`Earlier versions (${data.length})`), rowsOf(data.map(v => row('Version ' + v.version, el('span', { class: 'small muted', text: v.title || '' }), el('span', { class: 'n', text: String(v.changed_at || '').slice(0, 10) })))));
+  });
+};
+
+
+/* ---------- account ---------- */
+V.account = root => {
+  const S = Store, status = el('p', { class: 'status', role: 'status' }), say = t => { status.textContent = t; };
+  root.append(head('THE LAB / Account', S.user ? 'Your account.' : 'Sign in.', 'Signing in keeps your records, notes and edits in THE LAB database, shared with your coaches and available on any device.'));
+  if (S.mode !== 'platform') { root.append(el('section', {}, el('p', { class: 'notice', text: S.mode === 'artifact' ? 'This copy runs inside Claude and keeps its data with the page. Accounts are on the site version.' : 'This copy is not connected to THE LAB database, so everything stays on this device.' }))); return; }
+  if (!S.user) {
+    const email = el('input', { type: 'email', autocomplete: 'email', required: true }), pw = el('input', { type: 'password', autocomplete: 'current-password', minlength: 8, required: true });
+    const run = async (fn, ok) => { say('Working...'); const { error } = await fn(); say(error ? error.message : ok); };
+    root.append(el('section', {}, el('form', { class: 'form', style: 'max-width:640px', onsubmit: e => { e.preventDefault(); run(() => S.sb.auth.signInWithPassword({ email: email.value.trim(), password: pw.value }), 'Signed in.'); } },
+      field('Email', email), field('Password (8 or more characters)', pw),
+      el('div', { class: 'wide row' }, el('button', { type: 'submit', text: 'Sign in' }),
+        el('button', { class: 'ghost', type: 'button', text: 'Create account', onclick: () => { if (!email.value.trim() || pw.value.length < 8) return say('Enter an email and a password of 8 or more characters.'); run(() => S.sb.auth.signUp({ email: email.value.trim(), password: pw.value }), 'Account created. If you are asked to confirm by email, do that, then sign in.'); } }))), status));
+    return;
+  }
+  const signOut = el('button', { class: 'ghost', type: 'button', text: 'Sign out', onclick: () => S.sb.auth.signOut() });
+  if (!S.org) {
+    const code = el('input', { type: 'text', autocomplete: 'off' }), name = el('input', { type: 'text', maxlength: 80 });
+    root.append(sec('Join with an invite code', el('p', { class: 'muted', style: 'margin-bottom:14px', text: 'Your coach or the owner gives you a one-time code.' }),
+      el('div', { class: 'form', style: 'max-width:640px' }, field('Invite code', code), field('Your name', name)),
+      el('div', { class: 'row', style: 'margin-top:14px' }, el('button', { type: 'button', text: 'Join', onclick: async () => {
+        say('Working...'); const { error } = await S.sb.rpc('redeem_invite', { code: code.value, name: name.value });
+        if (error) return say(error.message); await Platform.loadMine();
+      } }), signOut), status));
+    return;
+  }
+  const staff = S.role !== 'athlete', mine = S.athletes.find(a => a.id === S.myAthlete);
+  root.append(el('section', {}, factsDl([['Signed in as', S.user.email], ['Organization', S.org.name], ['Role', { owner: 'Owner', coach: 'Coach', athlete: 'Athlete' }[S.role] + (S.editor ? ' · can change the method' : '')]]),
+    el('div', { class: 'row', style: 'margin-top:16px' }, mine ? el('button', { type: 'button', text: 'Open my page', onclick: () => openE('who-' + slug(mine.display_name)) }) : null, signOut), status));
+  if (!staff) return;
+  const invite = async (role, athlete, label) => {
+    say('Working...'); const { data, error } = await S.sb.rpc('create_invite', { org: S.org.id, new_role: role, for_athlete: athlete });
+    say(error ? error.message : `Invite code for ${label}: ${data}. It works once and expires in 14 days.`);
+  };
+  const again = async () => { await Platform.refresh(); route(); };
+  const flag = (a, key, label) => el('label', { style: 'display:inline-flex;gap:6px;align-items:center;margin:0;cursor:pointer;text-transform:none;letter-spacing:0;font-family:var(--body);font-size:14.5px;color:var(--ink-soft)' },
+    el('input', { type: 'checkbox', checked: !!a[key], onchange: async e => { const { error } = await S.sb.from('athletes').update({ [key]: e.target.checked }).eq('id', a.id); if (error) say(error.message); else again(); } }), label);
+  const name = el('input', { type: 'text', maxlength: 80 }), minor = el('input', { type: 'checkbox' });
+  root.append(sec(`Athletes (${S.athletes.length})`,
+    S.athletes.length ? rowsOf(S.athletes.map(a => row(link('who-' + slug(a.display_name), a.display_name),
+      a.is_minor && !a.consent_on_file ? el('span', { class: 'tag open', text: 'Guardian consent needed' }) : null, flag(a, 'is_minor', 'Minor'), flag(a, 'consent_on_file', 'Consent on file'),
+      el('button', { class: 'chip', type: 'button', text: 'Invite code', onclick: () => invite('athlete', a.id, a.display_name) }),
+      S.role === 'owner' ? confirmButton('Delete', 'Tap again: deletes all their records', async () => { const { error } = await S.sb.from('athletes').delete().eq('id', a.id); if (error) say(error.message); else again(); }) : null)))
+      : none('No athletes yet. Add one here, or log a record and the athlete is added for you.'),
+    el('div', { class: 'row', style: 'margin-top:16px;align-items:end' }, field('New athlete', name),
+      el('label', { style: 'display:inline-flex;gap:6px;align-items:center;cursor:pointer' }, minor, 'Minor'),
+      el('button', { type: 'button', text: 'Add athlete', onclick: async () => { if (!name.value.trim()) return; const { error } = await S.sb.from('athletes').insert({ org_id: S.org.id, display_name: name.value.trim(), is_minor: minor.checked }); if (error) say(error.message); else again(); } }))));
+  if (S.role !== 'owner') return;
+  const people = el('div', {}, none('Loading...'));
+  root.append(sec('Coaches and members', people, el('div', { class: 'row', style: 'margin-top:16px' }, el('button', { type: 'button', text: 'Create a coach invite', onclick: () => invite('coach', null, 'a coach') }))));
+  S.sb.from('members').select('user_id, role, display_name').then(({ data, error }) => {
+    people.replaceChildren(error ? none(error.message) : rowsOf(data.map(m => row(el('b', { text: m.display_name || 'Unnamed' }), el('span', { class: 'tag', text: m.role }),
+      m.user_id !== S.user.id ? confirmButton('Remove', 'Tap again to remove', async () => { await S.sb.from('members').delete().eq('user_id', m.user_id).eq('org_id', S.org.id); route(); }) : el('span', { class: 'small muted', text: 'you' })))));
+  });
 };
 
 /* ---------- method ---------- */
@@ -1014,7 +1190,7 @@ V.method = root => {
 };
 
 /* ================= router ================= */
-const NAV = [['home', 'THE LAB'], ['index', 'Index'], ['session', 'Session'], ['cards', 'Cards'], ['record', 'Record'], ['mentor', 'Mentor'], ['school', 'School'], ['outline', 'Outline'], ['catalogue', 'Catalogue'], ['browse', 'Browse'], ['edit', 'Edit'], ['method', 'Method']];
+const NAV = [['home', 'THE LAB'], ['index', 'Index'], ['session', 'Session'], ['cards', 'Cards'], ['record', 'Record'], ['mentor', 'Mentor'], ['school', 'School'], ['outline', 'Outline'], ['catalogue', 'Catalogue'], ['browse', 'Browse'], ['edit', 'Edit'], ['method', 'Method'], ['account', 'Account']];
 let current = 'home', dirty = false;
 function go(view, p) { params = p || {}; if (location.hash.slice(1) === view) route(); else location.hash = view; }
 function route() {
@@ -1025,7 +1201,8 @@ function route() {
   V[current](root); if (!params.s) window.scrollTo(0, 0);
 }
 // Redraw after shared data arrives, unless the coach is in the middle of typing.
-function softRefresh() {
+function softRefresh(force) {
+  if (force && current === 'account') { route(); return; }
   const a = document.activeElement;
   if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || (a && a.isContentEditable)) return;
   if (dirty || ['session', 'mentor', 'edit'].includes(current)) return;
@@ -1034,7 +1211,7 @@ function softRefresh() {
 NAV.forEach(([v, label], i) => $('nav').append(el('button', { type: 'button', 'data-v': v, class: i ? '' : 'brand', text: label, onclick: () => go(v) })));
 $('nav').append(el('span', { class: 'sync', id: 'sync', text: Store.note }));
 addEventListener('hashchange', route);
-route(); loadCaps(); Store.connect();
+route(); loadCaps(); Store.connect(); Platform.start();
 // Full text of cited passages, when this copy of the page ships with it.
 { const sc = document.createElement('script'); sc.src = 'data/cited.js'; sc.onload = softRefresh; sc.onerror = () => {}; document.head.append(sc); }
 </script>
