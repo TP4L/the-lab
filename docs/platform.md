@@ -55,4 +55,4 @@ expire after 14 days.
 The migration, seed and permission rules were run against a local PostgreSQL
 with four test users (owner, coach, athlete, outsider). The Studio's account,
 record, note, media and publishing flows were run against an in-memory stand-in
-for the database. Neither has been run against a hosted project yet.
+for the database. The migration and seed are applied to the hosted project; the Studio has not yet been run against it in a browser.
