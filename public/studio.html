@@ -487,6 +487,14 @@ V.entity = root => {
   h.prepend(el('div', { class: 'crumbs' }, [['home', 'THE LAB'], ...made.crumbs].map(([k, t], n) => [n ? '›' : null, V[k] ? el('button', { class: 'lnk', type: 'button', text: t, onclick: () => go(k) }) : link(k, t)])));
   root.append(h, made.body, notesSection(entKey));
 };
+V.outline = root => {
+  const all = situations(), recs = Store.records();
+  root.append(head('THE LAB / Outline', 'Every title, by family.', `${all.length} situations in ${FAMS.length} families. Open any title for its full page.`),
+    FAMS.map(f => { const list = all.filter(s => s.fam === f.id), ids = new Set(list.map(s => s.id)), acts = new Set(list.flatMap(s => s.acts || []));
+      return el('section', {}, el('div', { class: 'sec-head' }, el('h2', {}, link('f-' + f.id, f.name), ` (${list.length})`), el('p', { text: f.summary || f.blurb })),
+        el('p', { class: 'count', text: `${acts.size} activities attached · ${list.filter(s => !(s.acts || []).length).length} with no activity · ${recs.filter(r => ids.has(r.situation)).length} logged` }),
+        rowsOf(list.map(s => row(link('s-' + s.id, s.title))), 'cols')); }));
+};
 V.browse = root => {
   const all = situations(), recs = Store.records(), who = [...new Set(recs.map(r => r.athlete))].sort();
   const fac = (set, f) => el('div', { style: 'margin-bottom:24px' }, sub(`${COLL[set].label} by ${COLL[set].fields[f].toLowerCase()} (${facet(set, f).length})`),
@@ -1006,7 +1014,7 @@ V.method = root => {
 };
 
 /* ================= router ================= */
-const NAV = [['home', 'THE LAB'], ['index', 'Index'], ['session', 'Session'], ['cards', 'Cards'], ['record', 'Record'], ['mentor', 'Mentor'], ['school', 'School'], ['catalogue', 'Catalogue'], ['browse', 'Browse'], ['edit', 'Edit'], ['method', 'Method']];
+const NAV = [['home', 'THE LAB'], ['index', 'Index'], ['session', 'Session'], ['cards', 'Cards'], ['record', 'Record'], ['mentor', 'Mentor'], ['school', 'School'], ['outline', 'Outline'], ['catalogue', 'Catalogue'], ['browse', 'Browse'], ['edit', 'Edit'], ['method', 'Method']];
 let current = 'home', dirty = false;
 function go(view, p) { params = p || {}; if (location.hash.slice(1) === view) route(); else location.hash = view; }
 function route() {

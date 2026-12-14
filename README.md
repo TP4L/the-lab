@@ -64,7 +64,7 @@ tracking.
 | Page | What it does |
 |---|---|
 | `studio.html` | Everything below in one page, plus in-browser editing of any situation and a mentor view. Opened as a Claude artifact it also keeps a shared record, answers in conversation and takes dictation. |
-| `decision-index.html` | 95 coaching situations in six families. Each gives a first comparison, an activity, a sign to switch and a later check, cited to its source path and locator. Every entry is marked proposed. |
+| `decision-index.html` | 204 coaching situations in seven families. Each gives a first comparison, an activity, a sign to switch and a later check, cited to its source path and locator. Every entry is marked proposed. |
 | `catalogue.html` | 156 games and drills, 645 library names and 71 projects, filterable by sport, type, basis and ID. |
 | `session-builder.html` | Builds an editable 5, 8 and 13 minute session from a situation or a training focus. |
 | `record.html` | Courtside capture, athlete timelines, later checks and a proposed-versus-observed table. Records stay in the browser, with JSON export and import. |
@@ -101,7 +101,7 @@ link check.
 | `.claude/skills/lab-coach/reference/outer-layers.md` | The nine lenses, incl. Error Classification table |
 | `.claude/skills/lab-coach/reference/vocabulary.md` | When each call is legal — state, Need rung, layer |
 | `.claude/skills/lab-coach/reference/examples.md` | Four worked situations, pipeline trace + output |
-| `.claude/skills/lab-coach/reference/situations.md` | The 95 practice situations, generated from `tools/situations.json` |
+| `.claude/skills/lab-coach/reference/situations.md` | The 204 practice situations, generated from `tools/situations.json` |
 | `.claude/skills/lab-coach/reference/sources.md` | How to cite, how strong a claim is, and the limits the sources set |
 
 ## A note on the vocabulary file
