@@ -73,6 +73,9 @@ def write_js(name: str, var: str, data) -> None:
 
 
 def main() -> None:
+    with_cited = "--with-cited" in sys.argv
+    if with_cited:
+        sys.argv.remove("--with-cited")
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     records = load_records(Path(sys.argv[1]))
@@ -115,7 +118,10 @@ def main() -> None:
         label = re.sub(r"-\d+$", "", stem).replace("_", " ").replace("-", " ").strip()
         if r["path"] == MASTER:
             return cite("master", int(re.search(r"block (\d+)$", r["locator"]).group(1)))
+        cited[r["path"] + "|" + r["locator"].strip(" /")] = strip_urls(r["text"])[:1500]
         return {"path": r["path"], "locator": r["locator"].strip(" /"), "label": label}
+
+    cited = {}  # full text of cited passages, written only with --with-cited
 
     def cite(kind, n):
         table = {"master": master_block, "games": games, "projects": projects,
@@ -134,6 +140,7 @@ def main() -> None:
             label = "Training Project Index"
         elif kind == "cat":
             label = "Coaching Library"
+        cited[r["path"] + "|" + r["locator"].strip(" /")] = strip_urls(r["text"])[:1500]
         return {"path": r["path"], "locator": r["locator"].strip(" /"), "label": label}
 
     # ---- catalogue ---------------------------------------------------------
@@ -180,6 +187,8 @@ def main() -> None:
                       "live", "fit", "cont", "sw", "later"):
             if "—" in s[field]:
                 raise SystemExit(f"{s['id']}.{field}: em dash")
+    if with_cited:  # private copies only: this is source text, keep it out of git
+        write_js("cited.js", "LAB_CITED", cited)
     write_js("situations.js", "LAB_SITUATIONS",
              {"families": src["families"], "situations": src["situations"]})
     write_js("catalogue.js", "LAB_CATALOGUE",

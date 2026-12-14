@@ -103,6 +103,19 @@ mark{background:var(--warn-soft);color:inherit;padding:0 2px}
   .sheet .flights{grid-template-columns:repeat(3,minmax(0,1fr))}.sheet .twocol{grid-template-columns:repeat(2,minmax(0,1fr))}
   .sheet:last-child{break-after:auto}
 }
+.lnk{all:unset;cursor:pointer;color:var(--ink);text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}
+.lnk:hover{color:var(--accent)}.lnk:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.crumbs{display:flex;flex-wrap:wrap;gap:6px 10px;font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);margin-bottom:14px}
+.facts{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:8px 18px}
+.facts dt{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);padding-top:3px}
+.facts dd{margin:0}
+@media (max-width:560px){.facts{grid-template-columns:minmax(0,1fr)}}
+.rows>.r{border-top:1px solid var(--rule-soft);padding:9px 0;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.rows .n{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--ink-faint)}
+.cols{columns:2;column-gap:36px}.cols>*{break-inside:avoid}
+@media (max-width:700px){.cols{columns:1}}
+.sub{margin:20px 0 6px;font-size:16px}
+.cites,.crumbs,.rows .r{overflow-wrap:anywhere}
 pre.json{font-family:var(--mono);font-size:12px;background:var(--surface-2);padding:12px;border-radius:3px;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 </head>
@@ -185,8 +198,8 @@ const activity = id => actIndex.get(id) || null;
 
 /* Store: this device first, the artifact database when the page has one. */
 const Store = {
-  local: { records: ls.get('lab.records.v1', []), edits: ls.get('lab.situations.edits.v1', {}), synced: ls.get('lab.synced.v1', []) },
-  shared: { records: null, edits: null },
+  local: { records: ls.get('lab.records.v1', []), edits: ls.get('lab.situations.edits.v1', {}), notes: ls.get('lab.notes.v1', {}), synced: ls.get('lab.synced.v1', []) },
+  shared: { records: null, edits: null, notes: null },
   db: null, note: 'Saved on this device',
   records() {
     const m = new Map(this.local.records.map(r => [r.id, r]));
@@ -195,7 +208,14 @@ const Store = {
   },
   edits() { const o = { ...this.local.edits }; if (this.shared.edits) this.shared.edits.forEach((s, id) => { o[id] = s; }); return o; },
   deviceOnly() { return this.shared.records ? this.local.records.filter(r => !this.shared.records.has(r.id)) : []; },
-  persist() { ls.set('lab.records.v1', this.local.records); ls.set('lab.situations.edits.v1', this.local.edits); ls.set('lab.synced.v1', this.local.synced); },
+  persist() { ls.set('lab.records.v1', this.local.records); ls.set('lab.situations.edits.v1', this.local.edits); ls.set('lab.synced.v1', this.local.synced); ls.set('lab.notes.v1', this.local.notes); },
+  noteFor(k) { const s = this.shared.notes && this.shared.notes.get(k); return (s && s.text) || this.local.notes[k] || ''; },
+  async saveNote(k, text) {
+    if (text) this.local.notes[k] = text; else delete this.local.notes[k];
+    this.persist(); if (!this.db) return;
+    if (text) await this.push('notes', k, { text, at: new Date().toISOString() });
+    else { if (this.shared.notes) this.shared.notes.delete(k); try { await this.db.doc('notes/' + k).delete(); } catch (e) { /* stays cleared locally */ } }
+  },
   async push(kind, id, data) {
     if (!this.db) return;
     try { await this.db.doc(kind + '/' + id).set(JSON.parse(JSON.stringify(data))); }
@@ -234,7 +254,7 @@ const Store = {
         if (kind === 'records') {
           this.local.records = this.local.records.filter(r => !(was.has('r:' + r.id) && !m.has(r.id)));
           this.local.synced = [...this.local.synced.filter(k => !k.startsWith('r:')), ...[...m.keys()].map(k => 'r:' + k)];
-        } else {
+        } else if (kind === 'edits') {
           for (const id of Object.keys(this.local.edits)) if (was.has('e:' + id) && !m.has(id)) delete this.local.edits[id];
           this.local.synced = [...this.local.synced.filter(k => !k.startsWith('e:')), ...[...m.keys()].map(k => 'e:' + k)];
         }
@@ -242,7 +262,7 @@ const Store = {
       }
       softRefresh();
     }, () => { clearTimeout(timer); this.setNote('Shared record unavailable. Saved on this device.'); });
-    listen('records'); listen('edits');
+    listen('records'); listen('edits'); listen('notes');
   },
 };
 function situations() {
@@ -289,8 +309,8 @@ function activityLine(id) {
   if (!a) return el('div', { class: 'act', text: id });
   const detail = a.kind === 'drill' ? [a.setup, a.how].filter(Boolean).join('. ') : a.use;
   const meta = a.kind === 'drill' ? `${a.type} · ${a.parent}` : `${a.type} · ${a.basis}`;
-  return el('div', { class: 'act' }, el('b', { text: a.name }), ' ',
-    el('button', { class: 'chip', type: 'button', style: 'padding:1px 8px', text: a.id, onclick: () => go('catalogue', { q: a.kind === 'drill' ? a.name : a.id, set: a.kind === 'drill' ? 'drills' : 'names' }) }), ' ',
+  return el('div', { class: 'act' }, link('act-' + a.id, a.name), ' ',
+    el('button', { class: 'chip', type: 'button', style: 'padding:1px 8px', text: a.id, onclick: () => openE('act-' + a.id) }), ' ',
     el('span', { class: 'tag', text: meta }), el('p', { class: 'small muted', text: detail }));
 }
 const citeList = list => el('ul', { class: 'cites' }, list.map(c => el('li', {}, el('b', { text: c.label }), ' · ', c.path, ' · ', c.locator)));
@@ -332,6 +352,7 @@ V.home = root => {
         tile('mentor', 'Ask', 'Mentor', 'Describe what you keep seeing. Answers come from the index and the source passages, with citations.'),
         tile('school', 'Learn', 'School for coaches', 'Scenario practice, pathways through the master and source search.'),
         tile('catalogue', 'Find', 'Catalogue', `${C.drills.length} games and drills, ${C.names.length} library names and ${C.projects.length} projects.`),
+        tile('browse', 'Go deeper', 'Browse by entity', 'Every family, category, project, master section and athlete has its own page with everything connected to it.'),
         tile('edit', 'Adjust', 'Edit the index', 'Rewrite any situation in your own words or add a new one. Your version replaces mine everywhere.'),
         tile('method', 'Say', 'The method', 'Draft ethos, logos and pathos copy for the site.')),
       el('div', { class: 'stats' },
@@ -341,27 +362,158 @@ V.home = root => {
         el('div', { class: 'stat' }, el('b', { text: recs.length }), el('span', { text: 'Records logged' })))));
 };
 
-/* ---------- decision index ---------- */
-let ixFam = '', ixQ = '';
-V.index = root => {
-  const q = el('input', { id: 'q', type: 'search', placeholder: 'Try late, fourth ball, reminded or N005', value: ixQ });
-  const fams = el('div', { class: 'chips' }), list = el('div', { class: 'stack', style: 'margin-top:22px' }), count = el('p', { class: 'count', 'aria-live': 'polite' });
-  const hay = s => [s.title, s.words, s.observe, s.explain, s.compare, s.fit, s.cont, s.sw, s.later, famName[s.fam], (s.acts || []).map(id => { const a = activity(id); return a ? a.id + ' ' + a.name : id; }).join(' ')].join(' ');
-  const card = (s, recs) => {
+/* ================= entities: every piece has its own page ================= */
+const COLL = {
+  drills: { label: 'Games and drills', rows: C.drills, fields: { sport: 'Sport', type: 'Type', parent: 'Parent project' } },
+  names: { label: 'Library names', rows: C.names, fields: { cat: 'Category', type: 'Record type', basis: 'Basis', group: 'Group' } },
+  projects: { label: 'Projects', rows: C.projects, fields: { sport: 'Sport', cat: 'Category' } },
+};
+const facetCache = {};
+function facet(set, f) {
+  const k = set + '.' + f;
+  if (!facetCache[k]) { const m = new Map(); COLL[set].rows.forEach(x => m.set(x[f], (m.get(x[f]) || 0) + 1)); facetCache[k] = [...m].sort((a, b) => b[1] - a[1]); }
+  return facetCache[k];
+}
+const catKey = (set, f, v) => `c-${set}-${f}-${facet(set, f).findIndex(([x]) => x === v)}`;
+const slug = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const projKey = name => 'p-' + C.projects.findIndex(p => p.name === name);
+let entKey = '';
+function openE(key) { params = {}; if (location.hash.slice(1) === 'e-' + key) route(); else location.hash = 'e-' + key; }
+const link = (key, text) => el('button', { class: 'lnk', type: 'button', text, onclick: () => openE(key) });
+const catLink = (set, f, v) => link(catKey(set, f, v), v);
+const sec = (title, ...kids) => el('section', {}, el('div', { class: 'sec-head' }, el('h2', { text: title })), kids);
+const sub = t => el('h3', { class: 'sub', text: t });
+const rowsOf = (list, cls) => el('div', { class: 'rows' + (cls ? ' ' + cls : '') }, list);
+const row = (...kids) => el('div', { class: 'r' }, kids);
+const none = t => el('p', { class: 'muted', text: t });
+const byDate = (a, b) => (b.date + (b.at || '')).localeCompare(a.date + (a.at || ''));
+const sitRow = s => row(link('s-' + s.id, s.title), el('span', { class: 'tag', text: famName[s.fam] || s.fam }), s.words ? el('span', { class: 'small muted', text: '“' + s.words + '”' }) : null);
+const actRow = a => row(link('act-' + a.id, a.name), el('span', { class: 'tag', text: a.type }), el('span', { class: 'n', text: a.id }));
+const recRow = r => { const s = situation(r.situation);
+  return row(el('span', { class: 'small muted', text: r.date }), link('who-' + slug(r.athlete), r.athlete), s ? link('s-' + s.id, s.title) : r.situation,
+    el('span', { class: 'tag ' + (r.label === 'unobserved' ? 'open' : 'observed'), text: LABELS[r.label] || r.label }), el('span', { class: 'tag', text: OUTCOMES[r.outcome] || r.outcome }),
+    r.saw ? el('p', { class: 'small', style: 'flex-basis:100%', text: r.saw }) : null); };
+const factsDl = facts => el('dl', { class: 'facts' }, facts.filter(([, v]) => v).map(([k, v]) => [el('dt', { text: k }), el('dd', {}, v)]));
+const logged = recs => recs.length ? rowsOf([...recs].sort(byDate).map(recRow)) : none('Nothing logged yet. Until you log it, this stays a proposal.');
+function passagesFor(s) {
+  const T = window.LAB_CITED || {}, norm = l => l.replace(/^[ \/]+|[ \/]+$/g, '');
+  if (!(s.cites || []).length) return none('This is your own entry, so it has no source passages.');
+  return s.cites.map(c => { const hit = SRC.passages.find(p => p.p === c.path && norm(p.l) === c.locator), text = T[c.path + '|' + c.locator] || (hit && hit.t), m = /^Master §(\d+)/.exec(c.label || '');
+    return el('div', { class: 'hit' }, text ? el('p', { class: 'passage', text }) : null, el('p', { class: 'cites' }, m ? link('m-' + m[1], c.label) : el('b', { text: c.label }), ' · ', c.path, ' · ', c.locator)); });
+}
+function notesSection(key) {
+  const ta = el('textarea', { style: 'min-height:120px', placeholder: 'What you know about this that the sources do not say: corrections, cues that worked, who it suits.', oninput: () => { dirty = true; } });
+  ta.value = Store.noteFor(key);
+  const status = el('span', { class: 'small muted', role: 'status' });
+  return sec('Your notes', ta, el('div', { class: 'row', style: 'margin-top:10px' },
+    el('button', { type: 'button', text: 'Save notes', onclick: async () => { await Store.saveNote(key, ta.value.trim()); dirty = false; status.textContent = 'Saved. ' + Store.note + '.'; } }), micFor(ta), status));
+}
+const ENT = {
+  s(id) {
+    const s = situation(id); if (!s) return null;
+    const all = situations(), recs = Store.records().filter(r => r.situation === id);
+    const from = all.filter(x => x.swTo === id), shares = all.filter(x => x.id !== id && (x.acts || []).some(a => (s.acts || []).includes(a))), fam = all.filter(x => x.fam === s.fam && x.id !== id);
+    return { eyebrow: 'Situation', title: s.title, lede: s.words ? '“' + s.words + '”' : s.observe, crumbs: [['index', 'Situations'], ['f-' + s.fam, famName[s.fam] || s.fam]],
+      body: [el('section', {}, sitCard(s, Store.records(), true)),
+        sec('What the sources say', passagesFor(s)),
+        sec(`What you have logged (${recs.length})`, logged(recs)),
+        sec('Connected situations',
+          from.length ? [sub('These switch to this one'), rowsOf(from.map(sitRow))] : null,
+          shares.length ? [sub('Share an activity'), rowsOf(shares.map(sitRow))] : null,
+          [sub('Same family'), rowsOf(fam.map(sitRow))])] };
+  },
+  act(id) {
+    const a = activity(id); if (!a) return null;
+    const drill = a.kind === 'drill', fits = situations().filter(s => (s.acts || []).includes(id)), recs = Store.records().filter(r => r.activity === id);
+    const sib = drill ? C.drills.filter(x => x.parent === a.parent && x.id !== id) : C.names.filter(x => x.group === a.group && x.id !== id);
+    const facts = drill ? [['Setup', a.setup], ['How it runs', a.how], ['Sport', catLink('drills', 'sport', a.sport)], ['Type', catLink('drills', 'type', a.type)], ['Parent project', link(projKey(a.parent), a.parent)], ['Where it lives', a.where]]
+      : [['Use', a.use], ['Category', catLink('names', 'cat', a.cat)], ['Group', catLink('names', 'group', a.group)], ['Record type', catLink('names', 'type', a.type)], ['Basis', catLink('names', 'basis', a.basis)]];
+    return { eyebrow: (drill ? 'Game or drill' : 'Library name') + ' · ' + a.id, title: a.name, lede: drill ? a.how : a.use,
+      crumbs: [['catalogue', 'Catalogue'], drill ? [projKey(a.parent), a.parent] : [catKey('names', 'group', a.group), a.group]],
+      body: [sec('Facts', factsDl(facts), !drill && a.basis !== 'Documented' ? el('p', { class: 'notice', style: 'margin-top:16px', text: `Basis: ${a.basis}. Treat this as a lead until someone checks the demonstration.` }) : null,
+          el('p', { class: 'cites', style: 'margin-top:12px', text: a.path + ' · ' + a.loc })),
+        sec(`Fits ${fits.length} situation${fits.length === 1 ? '' : 's'}`, fits.length ? rowsOf(fits.map(sitRow)) : none('No situation in the index uses this yet. Add it to one from Edit.')),
+        sec(`Logged with this activity (${recs.length})`, logged(recs)),
+        sec(`Also in ${drill ? a.parent : a.group} (${sib.length})`, sib.length ? rowsOf(sib.slice(0, 80).map(actRow)) : none('Nothing else is filed with it.'))] };
+  },
+  p(i) {
+    const p = C.projects[Number(i)]; if (!p) return null;
+    const kids = C.drills.filter(d => d.parent === p.name), ids = new Set(kids.map(d => d.id)), sits = situations().filter(s => (s.acts || []).some(a => ids.has(a)));
+    return { eyebrow: 'Project', title: p.name, lede: p.what, crumbs: [['catalogue', 'Catalogue'], [catKey('projects', 'cat', p.cat), p.cat]],
+      body: [sec('Facts', factsDl([['What it is', p.what], ['Sport', catLink('projects', 'sport', p.sport)], ['Category', catLink('projects', 'cat', p.cat)]]), el('p', { class: 'cites', style: 'margin-top:12px', text: C.paths.projects + ' · ' + p.loc })),
+        sec(`Games and drills in this project (${kids.length})`, kids.length ? rowsOf(kids.map(actRow)) : none('The index lists no games or drills under this project.')),
+        sec(`Situations that use them (${sits.length})`, sits.length ? rowsOf(sits.map(sitRow)) : none('No situation draws on this project yet.'))] };
+  },
+  f(id) {
+    const f = FAMS.find(x => x.id === id); if (!f) return null;
+    const list = situations().filter(s => s.fam === id), ids = new Set(list.map(s => s.id)), recs = Store.records().filter(r => ids.has(r.situation)), used = new Map();
+    list.forEach(s => (s.acts || []).forEach(a => used.set(a, (used.get(a) || 0) + 1)));
+    const top = [...used].sort((a, b) => b[1] - a[1]).map(([a]) => activity(a)).filter(Boolean);
+    return { eyebrow: 'Family', title: f.name, lede: f.blurb, crumbs: [['index', 'Situations']],
+      body: [sec(`Situations (${list.length})`, rowsOf(list.map(sitRow))), sec(`Activities these situations use (${top.length})`, rowsOf(top.map(actRow))), sec(`Logged in this family (${recs.length})`, logged(recs))] };
+  },
+  c(id) {
+    const [set, f, i] = id.split('-'), def = COLL[set]; if (!def || !def.fields[f]) return null;
+    const v = facet(set, f)[Number(i)]; if (!v) return null;
+    const rows = def.rows.filter(x => x[f] === v[0]), proj = set === 'drills' && f === 'parent' ? C.projects.find(p => p.name === v[0]) : null;
+    return { eyebrow: `${def.label} · ${def.fields[f]}`, title: v[0], lede: `${rows.length} of ${def.rows.length} ${def.label.toLowerCase()}.`, crumbs: [['browse', 'Browse']],
+      body: [proj ? el('section', {}, el('p', {}, 'This is also a project: ', link(projKey(proj.name), 'open the project page'), '.')) : null,
+        sec(`Entries (${rows.length})`, rowsOf(rows.map(x => set === 'projects' ? row(link('p-' + C.projects.indexOf(x), x.name), el('span', { class: 'tag', text: x.sport })) : actRow(x)))),
+        sec(`Other ${def.fields[f].toLowerCase()} values`, el('div', { class: 'chips' }, facet(set, f).filter(([x]) => x !== v[0]).map(([x, n]) => el('button', { class: 'chip', type: 'button', text: `${x} · ${n}`, onclick: () => openE(catKey(set, f, x)) }))))] };
+  },
+  m(n) {
+    n = Number(n); const s = SRC.sections.find(x => x.n === n); if (!s) return null;
+    const pas = SRC.passages.filter(p => p.s === n && p.p.includes('Master') && p.t !== s.title);
+    const sits = situations().filter(x => (x.cites || []).some(c => { const m = /^Master §(\d+)/.exec(c.label || ''); return m && Number(m[1]) === n; }));
+    return { eyebrow: `Master section ${String(n).padStart(2, '0')} · ${s.group}`, title: s.title, lede: '', crumbs: [['browse', 'Browse']],
+      body: [sec(`Passages (${pas.length})`, pas.map(p => el('div', { class: 'hit' }, el('p', { class: 'passage', text: p.t }), el('p', { class: 'cites', text: p.p + ' · ' + p.l })))),
+        sec(`Situations built on this section (${sits.length})`, sits.length ? rowsOf(sits.map(sitRow)) : none('No situation cites this section yet.'))] };
+  },
+  who(id) {
+    const name = [...new Set(Store.records().map(r => r.athlete))].find(n => slug(n) === id); if (!name) return null;
+    const recs = Store.records().filter(r => r.athlete === name).sort(byDate), due = recs.filter(r => r.nextDate && !r.checked), met = new Map();
+    recs.forEach(r => met.set(r.situation, (met.get(r.situation) || 0) + 1));
+    return { eyebrow: 'Athlete', title: name, lede: `${recs.length} record${recs.length === 1 ? '' : 's'} across ${met.size} situation${met.size === 1 ? '' : 's'}. ${due.length} later check${due.length === 1 ? '' : 's'} open.`, crumbs: [['record', 'Record']],
+      body: [el('section', {}, el('div', { class: 'row' }, el('button', { type: 'button', text: 'Log a record', onclick: () => { recTab = 'capture'; go('record', { a: name }); } }), copyButton('Copy full handoff', () => recs.map(handoff).join('\n\n')))),
+        sec(`Later checks open (${due.length})`, due.length ? rowsOf(due.map(r => row(el('span', { class: 'tag ' + (r.nextDate <= today() ? 'open' : 'proposed'), text: r.nextDate }), situation(r.situation) ? link('s-' + r.situation, situation(r.situation).title) : r.situation))) : none('Nothing due.')),
+        sec('Situations met', rowsOf([...met].map(([sid, n]) => row(situation(sid) ? link('s-' + sid, situation(sid).title) : sid, el('span', { class: 'n', text: n + ' logged' }))))),
+        sec('Timeline', logged(recs))] };
+  },
+};
+V.entity = root => {
+  const i = entKey.indexOf('-'), kind = entKey.slice(0, i), made = ENT[kind] ? ENT[kind](entKey.slice(i + 1)) : null;
+  if (!made) { root.append(head('THE LAB', 'That page is not here.', 'It may have been renamed or removed.'), el('section', {}, el('button', { type: 'button', text: 'Browse everything', onclick: () => go('browse') }))); return; }
+  const h = head(made.eyebrow, made.title, made.lede);
+  h.prepend(el('div', { class: 'crumbs' }, [['home', 'THE LAB'], ...made.crumbs].map(([k, t], n) => [n ? '›' : null, V[k] ? el('button', { class: 'lnk', type: 'button', text: t, onclick: () => go(k) }) : link(k, t)])));
+  root.append(h, made.body, notesSection(entKey));
+};
+V.browse = root => {
+  const all = situations(), recs = Store.records(), who = [...new Set(recs.map(r => r.athlete))].sort();
+  const fac = (set, f) => el('div', { style: 'margin-bottom:24px' }, sub(`${COLL[set].label} by ${COLL[set].fields[f].toLowerCase()} (${facet(set, f).length})`),
+    rowsOf(facet(set, f).map(([v, n]) => row(link(catKey(set, f, v), v), el('span', { class: 'n', text: n })))));
+  root.append(head('THE LAB / Browse', 'Every piece has its own page.', 'Open a family, category, project, section or athlete to see everything connected to it, and keep your own notes there.'),
+    sec(`Situation families (${FAMS.length})`, rowsOf(FAMS.map(f => row(link('f-' + f.id, f.name), el('span', { class: 'n', text: all.filter(s => s.fam === f.id).length + ' situations' }), el('p', { class: 'small muted', style: 'flex-basis:100%', text: f.blurb }))))),
+    sec('Catalogue categories', el('div', { class: 'cols' }, Object.keys(COLL).flatMap(set => Object.keys(COLL[set].fields).map(f => fac(set, f))))),
+    sec(`Projects (${C.projects.length})`, rowsOf(C.projects.map((p, i) => row(link('p-' + i, p.name), el('span', { class: 'n', text: (C.drills.filter(d => d.parent === p.name).length || '') + '' }))), 'cols')),
+    sec(`Master sections (${SRC.sections.length})`, rowsOf(SRC.sections.map(s => row(link('m-' + s.n, s.title), el('span', { class: 'tag', text: s.group }))), 'cols')),
+    sec(`Athletes (${who.length})`, who.length ? rowsOf(who.map(n => row(link('who-' + slug(n), n), el('span', { class: 'n', text: recs.filter(r => r.athlete === n).length + ' logged' })))) : none('An athlete gets a page as soon as you log a record for them.')));
+};
+
+function sitCard(s, recs, bare) {
     const mine = recs.filter(r => r.situation === s.id), seen = mine.filter(r => r.outcome && r.outcome !== 'open').length;
-    return el('article', { class: 'card sit', id: 'sit-' + s.id },
+    return el('article', { class: 'card sit' },
       el('header', {}, el('div', { class: 'tags' }, el('span', { class: 'tag', text: famName[s.fam] || s.fam }),
         el('span', { class: 'tag proposed', text: 'Proposed' }),
         s.custom ? el('span', { class: 'tag observed', text: 'Yours' }) : s.edited ? el('span', { class: 'tag observed', text: 'Edited by you' }) : null,
         mine.length ? el('span', { class: 'tag observed', text: `${mine.length} logged · ${seen} with an outcome` }) : el('span', { class: 'tag open', text: 'Outcome unobserved' })),
-        el('h3', { text: s.title }), s.words ? el('p', { class: 'quote', text: '“' + s.words + '”' }) : null),
+        bare ? null : el('h3', { text: s.title }), !bare && s.words ? el('p', { class: 'quote', text: '“' + s.words + '”' }) : null),
       el('dl', { class: 'steps' },
         el('dt', { text: 'You can observe' }), el('dd', { text: s.observe }),
         el('dt', { text: 'Plausible explanation' }), el('dd', { text: s.explain }),
         el('dt', { text: 'First comparison' }), el('dd', { text: s.compare }),
         el('dt', { text: 'Activity' }), el('dd', {}, (s.acts || []).map(activityLine), el('p', { class: 'small muted', style: (s.acts || []).length ? 'margin-top:10px' : '', text: s.fit })),
         el('dt', { text: 'Sign to continue' }), el('dd', { text: s.cont }),
-        el('dt', { text: 'Sign to switch' }), el('dd', {}, s.sw, s.swTo && situation(s.swTo) ? [' ', el('button', { class: 'chip', type: 'button', text: 'Open: ' + situation(s.swTo).title, onclick: () => { ixQ = ''; ixFam = ''; go('index', { s: s.swTo }); } })] : null),
+        el('dt', { text: 'Sign to switch' }), el('dd', {}, s.sw, s.swTo && situation(s.swTo) ? [' ', el('button', { class: 'chip', type: 'button', text: 'Open: ' + situation(s.swTo).title, onclick: () => { ixQ = ''; ixFam = ''; openE('s-' + s.swTo); } })] : null),
         el('dt', { text: 'Later check' }), el('dd', { text: s.later })),
       el('div', { class: 'row', style: 'margin-top:18px' },
         el('button', { type: 'button', text: 'Build the session', onclick: () => go('session', { s: s.id }) }),
@@ -369,21 +521,31 @@ V.index = root => {
         el('button', { class: 'ghost', type: 'button', text: 'Field card', onclick: () => go('cards', { s: s.id }) }),
         el('button', { class: 'ghost', type: 'button', text: 'Edit', onclick: () => go('edit', { s: s.id }) })),
       (s.cites || []).length ? el('details', { style: 'margin-top:16px' }, el('summary', { text: `Sources (${s.cites.length})` }), citeList(s.cites)) : null);
-  };
+  }
+
+/* ---------- decision index ---------- */
+let ixFam = '', ixQ = '';
+V.index = root => {
+  const q = el('input', { id: 'q', type: 'search', placeholder: 'Try late, fourth ball, reminded or N005', value: ixQ });
+  const fams = el('div', { class: 'chips' }), list = el('div', { class: 'stack', style: 'margin-top:22px' }), count = el('p', { class: 'count', 'aria-live': 'polite' });
+  const hay = s => [s.title, s.words, s.observe, s.explain, s.compare, s.fit, s.cont, s.sw, s.later, famName[s.fam], (s.acts || []).map(id => { const a = activity(id); return a ? a.id + ' ' + a.name : id; }).join(' ')].join(' ');
   const render = () => {
     const recs = Store.records(), all = situations(); let n = 0; list.replaceChildren();
     FAMS.forEach(f => {
       if (ixFam && ixFam !== f.id) return;
       const hits = all.filter(s => s.fam === f.id && (!ixQ || matches(hay(s), ixQ)));
       if (!hits.length) return; n += hits.length;
-      list.append(el('div', { class: 'fam-head' }, el('h2', { text: f.name }), el('p', { class: 'muted', text: f.blurb })), hits.map(s => card(s, recs)));
+      list.append(el('div', { class: 'fam-head' }, el('h2', { text: f.name }), el('p', { class: 'muted', text: f.blurb })), el('div', { class: 'rows' }, hits.map(s => { const mine = recs.filter(r => r.situation === s.id);
+        return row(link('s-' + s.id, s.title), s.custom || s.edited ? el('span', { class: 'tag observed', text: s.custom ? 'Yours' : 'Edited' }) : null,
+          mine.length ? el('span', { class: 'tag observed', text: mine.length + ' logged' }) : null,
+          el('p', { class: 'small muted', style: 'flex-basis:100%', text: s.words ? '“' + s.words + '”' : s.observe })); })));
     });
     count.textContent = n ? `${n} of ${all.length} situations` : 'No situation matches. Try the athlete’s own words, or ask the mentor.';
   };
   [['', 'All'], ...FAMS.map(f => [f.id, f.name])].forEach(([id, name]) => fams.append(el('button', { class: 'chip', type: 'button', 'aria-pressed': String(id === ixFam), text: name,
     onclick: e => { ixFam = id; [...fams.children].forEach(c => c.setAttribute('aria-pressed', String(c === e.currentTarget))); render(); } })));
   q.addEventListener('input', () => { ixQ = q.value.trim(); render(); });
-  root.append(head('THE LAB / Decision index', 'Start from what you saw.', 'Pick the situation, run the smallest useful comparison, and let the result tell you what to do next.'),
+  root.append(head('THE LAB / Decision index', 'Start from what you saw.', 'Each situation has its own page. Open one for the comparison to run, the source passages, what you have logged and your own notes.'),
     el('section', {}, el('div', { class: 'controls' }, field('Search by situation, athlete’s words or activity', q), el('div', { style: 'grid-column:1/-1' }, el('label', { text: 'Family' }), fams)), count, list));
   render();
   if (params.s) { const n = $('sit-' + params.s); if (n) n.scrollIntoView(); }
@@ -407,10 +569,10 @@ V.catalogue = root => {
     const tags = catSet === 'drills' ? [x.type, x.sport, x.parent] : catSet === 'names' ? [x.cat, x.type, x.group] : [x.sport, x.cat];
     const detail = catSet === 'drills' ? [x.setup, x.how].filter(Boolean).join('. ') : catSet === 'names' ? x.use : x.what;
     return el('article', { class: 'item' },
-      el('div', {}, el('h3', { text: x.name }), el('p', { class: 'muted', text: detail }),
+      el('div', {}, el('h3', {}, link(catSet === 'projects' ? 'p-' + C.projects.indexOf(x) : 'act-' + x.id, x.name)), el('p', { class: 'muted', text: detail }),
         el('div', { class: 'meta' }, tags.filter(Boolean).map(t => el('span', { class: 'tag', text: t })), x.basis ? el('span', { class: 'tag ' + (x.basis === 'Documented' ? 'observed' : 'proposed'), text: x.basis }) : null)),
       el('div', { class: 'side' }, x.id ? el('div', { text: x.id }) : null, el('div', { text: x.where || '' })),
-      used.length ? el('p', { class: 'used' }, 'Fits: ', used.map((s, i) => [i ? ', ' : '', el('button', { class: 'chip', type: 'button', style: 'padding:1px 8px', text: s.title, onclick: () => go('index', { s: s.id }) })])) : null,
+      used.length ? el('p', { class: 'used' }, 'Fits: ', used.map((s, i) => [i ? ', ' : '', el('button', { class: 'chip', type: 'button', style: 'padding:1px 8px', text: s.title, onclick: () => openE('s-' + s.id) })])) : null,
       el('p', { class: 'cites', style: 'grid-column:1/-1', text: def.path + ' · ' + x.loc }));
   };
   const render = () => {
@@ -503,8 +665,8 @@ V.record = root => {
   const entry = (r) => {
     const s = situation(r.situation), lines = handoff(r).split('\n').slice(1);
     return el('article', { class: 'entry' },
-      el('div', { class: 'head' }, el('span', { class: 'when', text: r.date }), el('b', { text: r.athlete }),
-        el('button', { class: 'chip', type: 'button', style: 'padding:1px 8px', text: s ? s.title : r.situation, onclick: () => go('index', { s: r.situation }) }),
+      el('div', { class: 'head' }, el('span', { class: 'when', text: r.date }), link('who-' + slug(r.athlete), r.athlete),
+        el('button', { class: 'chip', type: 'button', style: 'padding:1px 8px', text: s ? s.title : r.situation, onclick: () => openE('s-' + r.situation) }),
         el('span', { class: 'tag ' + (r.label === 'unobserved' ? 'open' : 'observed'), text: LABELS[r.label] || r.label }),
         el('span', { class: 'tag ' + (r.outcome === 'held' ? 'observed' : r.outcome === 'elsewhere' ? 'open' : ''), text: OUTCOMES[r.outcome] || r.outcome })),
       lines.map(t => el('p', { class: 'small', text: t })),
@@ -575,7 +737,7 @@ V.record = root => {
       situations().forEach(s => {
         const mine = all.filter(r => r.situation === s.id), c = k => mine.filter(r => r.outcome === k).length;
         const held = c('held'), els = c('elsewhere'), open = c('open'), later = mine.filter(r => r.label === 'later').length, pct = n => mine.length ? (100 * n / mine.length) + '%' : '0';
-        tb.append(el('tr', {}, el('td', {}, el('button', { class: 'chip', type: 'button', style: 'padding:1px 8px;text-align:left', text: s.title, onclick: () => go('index', { s: s.id }) })),
+        tb.append(el('tr', {}, el('td', {}, el('button', { class: 'chip', type: 'button', style: 'padding:1px 8px;text-align:left', text: s.title, onclick: () => openE('s-' + s.id) })),
           el('td', { text: mine.length || '' }), el('td', { text: held || '' }), el('td', { text: els || '' }), el('td', { text: open || '' }), el('td', { text: later || '' }),
           el('td', {}, mine.length ? el('div', { class: 'bar', role: 'img', 'aria-label': `${held} held, ${els} elsewhere, ${open} open` }, el('i', { class: 'held', style: 'width:' + pct(held) }), el('i', { class: 'else', style: 'width:' + pct(els) }), el('i', { class: 'open', style: 'width:' + pct(open) })) : el('span', { class: 'tag proposed', text: 'Proposed only' }))));
       });
@@ -670,7 +832,7 @@ V.school = root => {
         const options = shuffle([s, ...[...others.filter(x => x.fam === s.fam), ...others.filter(x => x.fam !== s.fam)].slice(0, 3)]);
         let answered = false; const fb = el('div', { class: 'stack', 'aria-live': 'polite' });
         const stepTwo = () => {
-          const nextRow = el('div', { class: 'row' }, el('button', { type: 'button', text: 'Next scenario', onclick: next }), el('button', { class: 'ghost', type: 'button', text: 'Open in the index', onclick: () => go('index', { s: s.id }) }));
+          const nextRow = el('div', { class: 'row' }, el('button', { type: 'button', text: 'Next scenario', onclick: next }), el('button', { class: 'ghost', type: 'button', text: 'Open in the index', onclick: () => openE('s-' + s.id) }));
           const to = s.swTo && situation(s.swTo);
           if (!to) return el('div', { class: 'stack' }, el('p', { class: 'small muted', text: 'Sign to continue: ' + s.cont + ' Sign to switch: ' + s.sw }), nextRow);
           const res = el('div', { 'aria-live': 'polite' }), parts = s.sw.split('. ');
@@ -710,7 +872,7 @@ V.school = root => {
           mods.append(el('details', { class: 'module' }, el('summary', {}, el('span', { class: 'n', text: String(n).padStart(2, '0') }), el('span', { class: 't', text: sec.title }), el('span', { class: 'tag', text: sec.group }), done[key] ? el('span', { class: 'tag observed', text: 'Can teach' }) : null),
             el('div', { class: 'body' }, lead ? el('p', { class: 'quote', style: 'font-size:18px', text: lead.t }) : null,
               passages.filter(p => p !== lead && p.t !== sec.title).map(p => [el('p', { class: 'passage', text: p.t }), el('p', { class: 'cites', text: p.p + ' · ' + p.l })]),
-              uses.length ? el('p', { class: 'small' }, 'Used by: ', uses.map((s, i) => [i ? ' ' : '', el('button', { class: 'chip', type: 'button', style: 'padding:1px 8px', text: s.title, onclick: () => go('index', { s: s.id }) })])) : null,
+              uses.length ? el('p', { class: 'small' }, 'Used by: ', uses.map((s, i) => [i ? ' ' : '', el('button', { class: 'chip', type: 'button', style: 'padding:1px 8px', text: s.title, onclick: () => openE('s-' + s.id) })])) : null,
               el('label', { style: 'display:flex;gap:10px;align-items:center;margin-top:6px;cursor:pointer' }, el('input', { type: 'checkbox', checked: !!done[key], onchange: e => { done[key] = e.target.checked; ls.set('lab.school.done', done); tally(); } }), 'I could teach this to another coach'))));
         });
         tally();
@@ -756,7 +918,7 @@ V.mentor = root => {
   const log = el('div'), input = el('textarea', { placeholder: 'Describe what you keep seeing. For example: she turns fine in warm-up and is late once the lane can change.', style: 'min-height:96px' });
   const status = el('p', { class: 'status', role: 'status' });
   const draw = () => log.replaceChildren(...chat.map(m => el('div', { class: 'msg' }, el('div', { class: 'who', text: m.role === 'user' ? 'You' : 'Mentor' }), el('div', { class: 'text', text: m.content }),
-    m.sits ? el('div', { class: 'row', style: 'margin-top:8px' }, m.sits.map(s => el('button', { class: 'chip', type: 'button', text: 'Open: ' + s.title, onclick: () => go('index', { s: s.id }) }))) : null)));
+    m.sits ? el('div', { class: 'row', style: 'margin-top:8px' }, m.sits.map(s => el('button', { class: 'chip', type: 'button', text: 'Open: ' + s.title, onclick: () => openE('s-' + s.id) }))) : null)));
   const rank = q => { const terms = q.toLowerCase().split(/[^a-z0-9']+/).filter(t => t.length > 3);
     return situations().map(s => { const h = [s.title, s.words, s.observe, s.explain, s.compare, s.sw].join(' ').toLowerCase(); return [terms.filter(t => h.includes(t)).length, s]; }).sort((a, b) => b[0] - a[0]).slice(0, 6).map(([, s]) => s); };
   const ask = async () => {
@@ -811,7 +973,7 @@ V.edit = root => {
         } }),
         base && Store.edits()[s.id] ? confirmButton('Revert to the sourced version', 'Tap again to revert', async () => { await Store.deleteEdit(s.id); status.textContent = 'Reverted.'; rebuild(); }) : null,
         !base && s.id ? confirmButton('Delete this situation', 'Tap again to delete', async () => { await Store.deleteEdit(s.id); id = BASE.situations[0].id; status.textContent = 'Deleted.'; rebuild(); }) : null,
-        s.id ? el('button', { class: 'ghost', type: 'button', text: 'View in the index', onclick: () => go('index', { s: s.id }) }) : null));
+        s.id ? el('button', { class: 'ghost', type: 'button', text: 'View in the index', onclick: () => openE('s-' + s.id) }) : null));
   };
   const rebuild = () => { params = { s: id }; route(); };
   pick.append(el('option', { value: '__new', text: '+ Add a new situation' }));
@@ -844,11 +1006,12 @@ V.method = root => {
 };
 
 /* ================= router ================= */
-const NAV = [['home', 'THE LAB'], ['index', 'Index'], ['session', 'Session'], ['cards', 'Cards'], ['record', 'Record'], ['mentor', 'Mentor'], ['school', 'School'], ['catalogue', 'Catalogue'], ['edit', 'Edit'], ['method', 'Method']];
-let current = 'home';
+const NAV = [['home', 'THE LAB'], ['index', 'Index'], ['session', 'Session'], ['cards', 'Cards'], ['record', 'Record'], ['mentor', 'Mentor'], ['school', 'School'], ['catalogue', 'Catalogue'], ['browse', 'Browse'], ['edit', 'Edit'], ['method', 'Method']];
+let current = 'home', dirty = false;
 function go(view, p) { params = p || {}; if (location.hash.slice(1) === view) route(); else location.hash = view; }
 function route() {
-  const name = location.hash.slice(1); current = V[name] ? name : 'home';
+  const name = location.hash.slice(1); dirty = false;
+  if (name.startsWith('e-')) { current = 'entity'; entKey = name.slice(2); } else current = V[name] && name !== 'entity' ? name : 'home';
   const root = $('root'); root.replaceChildren();
   [...$('nav').querySelectorAll('button')].forEach(b => b.setAttribute('aria-current', b.dataset.v === current ? 'page' : 'false'));
   V[current](root); if (!params.s) window.scrollTo(0, 0);
@@ -857,13 +1020,15 @@ function route() {
 function softRefresh() {
   const a = document.activeElement;
   if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || (a && a.isContentEditable)) return;
-  if (['session', 'mentor', 'edit'].includes(current)) return;
+  if (dirty || ['session', 'mentor', 'edit'].includes(current)) return;
   const y = window.scrollY; const keep = params; route(); params = keep; window.scrollTo(0, y);
 }
 NAV.forEach(([v, label], i) => $('nav').append(el('button', { type: 'button', 'data-v': v, class: i ? '' : 'brand', text: label, onclick: () => go(v) })));
 $('nav').append(el('span', { class: 'sync', id: 'sync', text: Store.note }));
 addEventListener('hashchange', route);
 route(); loadCaps(); Store.connect();
+// Full text of cited passages, when this copy of the page ships with it.
+{ const sc = document.createElement('script'); sc.src = 'data/cited.js'; sc.onload = softRefresh; sc.onerror = () => {}; document.head.append(sc); }
 </script>
 </body>
 </html>
