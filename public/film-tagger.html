@@ -1,48 +1,74 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>THE LAB · Film Tagger</title>
 <style>
-:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#0d1115;color:#eaf0f4;--teal:#75dbcc;--line:#29343e;--panel:#151c23;--muted:#9caab4;--red:#ff5d5d}
-*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}main{max-width:1500px;margin:auto;padding:22px}a{color:var(--teal)}
-.muted{color:var(--muted)}.eyebrow{letter-spacing:3px;font-size:12px;color:var(--teal);margin:10px 0 4px}
-h1{font-size:clamp(26px,4vw,40px);letter-spacing:-1px;margin:0 0 14px}h2{font-size:18px;margin:20px 0 8px}h3{font-size:14px;margin:16px 0 6px;color:var(--teal);letter-spacing:1px;text-transform:uppercase}
+:root{color-scheme:light;font-family:system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;--ink:#0b0b0b;--bone:#e9e6dc;--lime:#c8f031;--teal:#c8f031;--line:#0b0b0b;--panel:#e9e6dc;--muted:#5d5b53;--red:#ff4d2e;--head:Impact,Haettenschweiler,"Arial Narrow Bold","Arial Narrow",sans-serif;background:var(--bone);color:var(--ink)}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}main{max-width:1500px;margin:auto;padding:22px}a{color:var(--ink);font-weight:700}
+.muted{color:var(--muted)}.eyebrow{letter-spacing:3px;font-size:12px;font-weight:700;margin:10px 0 4px}
+h1{font-family:var(--head);font-weight:400;font-size:clamp(48px,9vw,120px);line-height:.9;letter-spacing:-1px;text-transform:uppercase;margin:0 0 6px}
+.tagline{display:inline-block;background:var(--lime);padding:6px 14px;font-weight:800;letter-spacing:2px;font-size:14px;margin:0 0 18px;text-transform:uppercase}
+h2{font-family:var(--head);font-weight:400;text-transform:uppercase;font-size:24px;margin:20px 0 8px}
+h3{font-size:12px;margin:18px 0 6px;letter-spacing:2px;text-transform:uppercase;border-bottom:2px solid var(--ink);padding-bottom:4px}
 .grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
-input,select,textarea,button{font:inherit;border-radius:8px;padding:8px 10px;background:#0d1319;color:#eef3f5;border:1px solid #374550;max-width:100%}
-input[type=color]{padding:2px;height:38px}button{cursor:pointer}button.primary{background:var(--teal);color:#102522;font-weight:700;border-color:var(--teal)}
+.panel{background:var(--panel);border:2px solid var(--ink);border-radius:0;padding:16px}
+.panel.dark{background:var(--ink);color:var(--bone)}
+.dark .muted{color:#a9a69a}
+input,select,textarea,button{font:inherit;border-radius:0;padding:8px 10px;background:#f6f4ec;color:var(--ink);border:2px solid var(--ink);max-width:100%}
+.dark input,.dark select,.dark button{background:#1b1b1b;color:var(--bone);border-color:var(--bone)}
+input[type=color]{padding:2px;height:40px}
+button{cursor:pointer;font-weight:700;text-transform:uppercase;letter-spacing:.5px;font-size:13px}
+button:hover{background:var(--lime);color:var(--ink);border-color:var(--ink)}
+button.primary{background:var(--lime);color:var(--ink);border-color:var(--ink)}
 button:disabled{opacity:.45;cursor:default}
-#stage{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center}
+#stage{position:relative;background:#000;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center;border:2px solid var(--bone)}
 #stage video{width:100%;height:100%;object-fit:contain;display:block}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:#0a0e12}
+#drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:#111}
+#drop p:first-child{font-family:var(--head);font-size:34px;text-transform:uppercase;margin:0 0 12px}
+#drop button{background:var(--lime);color:var(--ink);border-color:var(--lime)}
 #transport{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
-#seek{flex:1;min-width:160px;padding:0}
-#clock{font-variant-numeric:tabular-nums;min-width:118px}
-#prompt{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:12px;min-height:92px;background:#0d1319}
-#prompt.active{border-color:var(--teal)}
-#prompt .ttl{font-weight:700;letter-spacing:1px}
-#prompt .q{font-size:20px;margin:6px 0}
-kbd{display:inline-block;min-width:22px;text-align:center;background:#243039;border:1px solid #3d4c58;border-bottom-width:2px;border-radius:5px;padding:1px 6px;font:600 13px ui-monospace,monospace;color:#fff}
-.opt{display:inline-block;margin:3px 10px 3px 0;white-space:nowrap}
-.chip{display:inline-block;background:#22303a;border-radius:20px;padding:2px 10px;margin:2px 4px 2px 0;font-size:13px}
-.legend{font-size:13px;line-height:2;margin-top:10px}
-.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
-.tabs button{border-radius:20px;padding:6px 14px}.tabs button.on{background:var(--teal);color:#102522;font-weight:700;border-color:var(--teal)}
+#seek{flex:1;min-width:160px;padding:0;accent-color:var(--lime)}
+#clock{font-variant-numeric:tabular-nums;min-width:118px;font-weight:700}
+#tl{display:block;width:100%;height:92px;margin-top:10px;border:2px solid var(--bone);background:#141414;cursor:pointer}
+.tlkey{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;letter-spacing:1px;text-transform:uppercase;margin-top:6px}
+.tlkey i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+#prompt{margin-top:12px;border:2px solid var(--bone);padding:12px;min-height:96px}
+#prompt.active{border-color:var(--lime);box-shadow:6px 6px 0 var(--lime)}
+#prompt .ttl{font-weight:800;letter-spacing:2px;font-size:12px}
+#prompt.active .ttl{color:var(--lime)}
+#prompt .q{font-family:var(--head);font-size:34px;text-transform:uppercase;margin:4px 0;line-height:1}
+kbd{display:inline-block;min-width:24px;text-align:center;background:var(--lime);color:var(--ink);border:2px solid var(--ink);padding:0 6px;font:800 13px ui-monospace,monospace}
+.dark kbd{border-color:var(--lime)}
+.opt{display:inline-block;margin:4px 12px 4px 0;white-space:nowrap;font-weight:600}
+.chip{display:inline-block;border:1px solid var(--bone);padding:1px 8px;margin:2px 4px 2px 0;font-size:12px}
+.legend{font-size:12px;line-height:2.1;margin-top:12px}
+.tabs{display:flex;gap:0;flex-wrap:wrap;margin:-16px -16px 14px;background:var(--ink)}
+.tabs button{border:0;border-radius:0;padding:12px 16px;background:var(--ink);color:var(--bone);letter-spacing:1.5px}
+.tabs button.on{background:var(--lime);color:var(--ink)}
 .tab{display:none}.tab.on{display:block}
-.form{display:grid;grid-template-columns:1fr 1fr;gap:10px}.form label{font-size:13px;color:var(--muted);display:block}.form input,.form select{width:100%;margin-top:4px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px}.form label{font-size:11px;letter-spacing:1px;text-transform:uppercase;font-weight:700;display:block}.form input,.form select{width:100%;margin-top:4px;text-transform:none;letter-spacing:0;font-weight:400}
 .scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;white-space:nowrap}
-th{color:var(--muted);font-weight:600}td select,td input{padding:3px 4px;font-size:13px}td input.t{width:64px}td input.sc{width:70px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--ink);padding:5px 6px;text-align:left;white-space:nowrap}
+th{font-size:11px;letter-spacing:1px;text-transform:uppercase}
+td select,td input{padding:3px 4px;font-size:13px}td input.t{width:64px}td input.sc{width:70px}
 td button{padding:2px 8px}
-.unk{color:#ffcf66}.warn{background:#3a2c12;border:1px solid #6b5220;color:#ffd98a;border-radius:8px;padding:6px 10px;margin:8px 0;font-size:13px}
+.unk{background:var(--lime)}
+select.unk{border-color:var(--red);border-width:2px}
+.warn{background:var(--lime);border:2px solid var(--ink);padding:6px 10px;margin:8px 0;font-size:13px;font-weight:600}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
 .nums td:first-child{color:var(--muted)}
-#status{min-height:22px;font-size:13px;color:var(--teal)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0;border:2px solid var(--ink);margin:8px 0}
+.tile{padding:10px;border:1px solid var(--ink);background:#f6f4ec}
+.tile .lab{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;font-weight:700}
+.tile .big{font-family:var(--head);font-size:40px;line-height:1;margin:6px 0 2px}
+.tile .sub{font-size:12px;color:var(--muted);font-weight:600}
+.tile.hi{background:var(--ink);color:var(--bone)}.tile.hi .sub{color:var(--lime)}
+#status{min-height:22px;font-size:13px;font-weight:700}
 @media(max-width:1000px){.grid{grid-template-columns:1fr}}
 </style>
 <main>
-<header><a href="/">← Decision engine</a><p class="eyebrow">THE LAB / COACH TOOLS / 03 · SCRAMBLE TAGGING SPEC</p><h1>Film tagger.</h1></header>
+<header><a href="/">← Decision engine</a><p class="eyebrow">THE LAB / COACH TOOLS / 03 · SCRAMBLE TAGGING SPEC</p><h1>Film<br>tagger</h1><span class="tagline">Bold. Functional. Unapologetic.</span></header>
 <div class="grid">
-<section class="panel">
+<section class="panel dark">
   <div id="stage">
     <video id="v" playsinline></video><canvas id="ov"></canvas>
     <div id="drop"><div><p style="font-size:20px;margin:0 0 10px">Add a clip (two minutes max)</p><button class="primary" id="pick">Choose video</button><p class="muted">or drop a file here. The video never leaves this device.</p></div></div>
@@ -55,6 +81,8 @@ td button{padding:2px 8px}
     <select id="speed" title="Speed  - / ="><option>0.25</option><option>0.5</option><option selected>1</option><option>1.5</option><option>2</option></select>
     <button id="pick2">Change clip</button>
   </div>
+  <canvas id="tl" title="Click to jump. Lime = Scramble flag on, bone = Hands light on."></canvas>
+  <div class="tlkey muted"><span><i style="background:#c8f031"></i>Scramble flag</span><span><i style="background:#e9e6dc"></i>Hands light</span><span><i style="background:#ff4d2e"></i>Them</span><span><i style="background:#6ea8ff"></i>Score, serve, ready, drill</span><span><i style="background:#fff"></i>Playhead</span></div>
   <div id="winrow" class="row" hidden><span class="warn" style="margin:0">Clip is longer than 2:00. Tagging a two minute window starting at <input id="win" type="number" min="0" step="1" value="0" style="width:80px"> s</span></div>
   <div id="prompt"></div>
   <div class="legend muted" id="legend"></div>
@@ -202,7 +230,7 @@ function drawPrompt(){
  const cur=f[2]!=='text'&&pr.line[f[0]]?' <span class="muted">(Enter keeps '+esc(pr.line[f[0]])+')</span>':'';
  el.innerHTML='<div class="ttl" style="color:var(--teal)">'+esc(d.name.toUpperCase())+' LINE · '+ft(pr.line.t)+' · '+(pr.i+1)+' of '+d.fields.length+'</div><div>'+chips+'</div><div class="q">'+esc(f[1])+cur+'</div><div>'+body+'</div><div class="muted" style="font-size:12px;margin-top:6px"><kbd>Enter</kbd> skip · <kbd>⌫</kbd> back · <kbd>Esc</kbd> or <kbd>`</kbd> cancel</div>';
 }
-$('legend').innerHTML='<b>Lines</b> <kbd>S</kbd> Scramble <kbd>X</kbd> flag off <kbd>H</kbd> Hands light <kbd>J</kbd> light off <kbd>T</kbd> Them <kbd>V</kbd> Serve point <kbd>P</kbd> Point (score log) <kbd>W</kbd>/<kbd>L</kbd> point won/lost <kbd>R</kbd> Ready <kbd>D</kbd> Drill feed <kbd>Z</kbd> undo<br><b>Clip</b> <kbd>Space</kbd> play/pause <kbd>,</kbd> <kbd>.</kbd> one second <kbd>;</kbd> <kbd>\'</kbd> one frame <kbd>-</kbd> <kbd>=</kbd> speed';
+$('legend').innerHTML='<b>Lines</b> <kbd>S</kbd> Scramble <kbd>X</kbd> flag off <kbd>H</kbd> Hands light <kbd>J</kbd> light off <kbd>T</kbd> Them <kbd>V</kbd> Serve point <kbd>P</kbd> Point (score log) <kbd>W</kbd>/<kbd>L</kbd> point won/lost <kbd>R</kbd> Ready <kbd>D</kbd> Drill feed <kbd>Z</kbd> undo · <b>Shift</b> + a line key marks the moment now and you fill it in later<br><b>Clip</b> <kbd>Space</kbd> play/pause <kbd>,</kbd> <kbd>.</kbd> one second <kbd>;</kbd> <kbd>\'</kbd> one frame <kbd>-</kbd> <kbd>=</kbd> speed';
 document.addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey)return;
  const tag=e.target.tagName;
@@ -221,8 +249,9 @@ document.addEventListener('keydown',e=>{
  else if(k==='j')lightOff();
  else if(k==='w'||k==='l')pointResult(k==='w'?'Won':'Lost');
  else if(k==='z')undo();
- else if(DEF[type]&&k.length===1){e.preventDefault();startLine(type)}
+ else if(DEF[type]&&k.length===1){e.preventDefault();if(e.shiftKey)quickLog(type);else startLine(type)}
 });
+function quickLog(type){if(exporting)return;if(type==='V'&&S.header.feeds==='Yes'){say('Rallies start from feeds, so Serve points are skipped.');return}const l=newLine(type);S.lines.push(l);save();renderAll();say(DEF[type].name+' marked at '+ft(l.t)+'. Fill it in later on the Tags tab, blanks show in red.')}
 function flagOff(){const t=T();const open=linesOf('S').filter(l=>l.t<t).pop();if(!open){say('No scramble before this moment.');return}open.off=Math.round(t*10)/10;save();renderAll();say('Flag off at '+ft(open.off)+' for the scramble at '+ft(open.t))}
 function lightOff(){const t=T();const open=linesOf('H').filter(l=>l.t<t).pop();if(!open){say('No Hands line before this moment.');return}open.off=Math.round(t*10)/10;save();renderAll();say('Hands light off at '+ft(open.off))}
 function pointResult(r){const p=pointOf({t:T()});if(!p){say('Log a Point line first (P).');return}p.won=r;save();renderAll();say('Point at '+ft(p.t)+' marked '+r)}
@@ -395,10 +424,12 @@ $('tags').onchange=e=>{const d=e.target.dataset;if(e.target.id==='conf'){S.confi
  save();renderAll()};
 $('tags').onclick=e=>{const d=e.target.dataset;if(d.go)seekTo(+d.go);else if(d.rm){S.lines=S.lines.filter(x=>x.id!==d.rm);save();renderAll()}};
 const htb=(cols,rows)=>'<div class="scroll"><table><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</table></div>';
+function tiles(rows){const t=[],o=[];for(const[k,val]of rows){const m=/^(\d+) of (\d+) \((\d+)%\)(.*)$/.exec(val);if(m)t.push('<div class="tile'+(m[2]<10?'':' hi')+'"><div class="lab">'+esc(k)+'</div><div class="big">'+m[3]+'%</div><div class="sub">'+m[1]+' of '+m[2]+esc(m[4])+'</div></div>');else o.push([k,val])}
+ return(t.length?'<div class="tiles">'+t.join('')+'</div>':'')+(o.length?'<table class="nums">'+o.map(([k,val])=>'<tr><td>'+esc(k)+'</td><td style="white-space:normal">'+esc(val)+'</td></tr>').join('')+'</table>':'')}
 function drawNums(){
  const R=report($('scope').value);let h='<p class="muted">'+esc(R.scopeNote)+'</p>';
  if(!R.numbers.length)h+='<p class="muted">Numbers appear once lines are logged.</p>';
- for(const n of R.numbers){h+='<h3>'+esc(n.title)+'</h3>'+n.notes.map(x=>'<div class="warn">'+esc(x)+'</div>').join('')+'<table class="nums">'+n.rows.map(([k,val])=>'<tr><td>'+esc(k)+'</td><td style="white-space:normal">'+esc(val)+'</td></tr>').join('')+'</table>'}
+ for(const n of R.numbers){h+='<h3>'+esc(n.title)+'</h3>'+n.notes.map(x=>'<div class="warn">'+esc(x)+'</div>').join('')+tiles(n.rows)}
  if(R.splits.length){h+='<h3>Splits</h3><p class="muted">'+esc(R.splitNote)+'</p>';for(const t of R.splits)h+='<h2>'+esc(t.title)+'</h2>'+htb(t.cols,t.rows)}
  if(R.grid)h+='<h3>Ready grid</h3>'+htb(R.grid.cols,R.grid.rows);
  h+='<h3>Calls for the coach to settle ('+R.unknowns.length+')</h3>'+(R.unknowns.length?'<table>'+R.unknowns.map(u=>'<tr><td class="unk">'+esc(u.text)+'</td><td>'+(u.sess===S?'<button data-go="'+u.line.t+'">▶</button>':'')+'</td></tr>').join('')+'</table>':'<p class="muted">None.</p>');
@@ -471,12 +502,26 @@ function drawOverlay(c,w,h,t,end,hold){
   font(14,700);c.fillStyle=o.accent;c.fillText([E.small?'SMALL SAMPLE, DO NOT COMPARE':'',S.confirmed?'':'TAGS PROPOSED, NOT YET CONFIRMED'].filter(Boolean).join(' · '),x+32*u,y+bh-26*u,bw-64*u);
  }
 }
+const tl=$('tl'),tc=tl.getContext('2d');
+function drawTL(t){
+ const dpr=window.devicePixelRatio||1,W=tl.clientWidth,H=tl.clientHeight;if(!W)return;
+ if(tl.width!==Math.round(W*dpr)){tl.width=Math.round(W*dpr);tl.height=Math.round(H*dpr)}
+ tc.setTransform(dpr,0,0,dpr,0,0);tc.clearRect(0,0,W,H);
+ const dur=S.dur||MAXLEN,X=x=>Math.max(0,Math.min(W,x/dur*W));
+ tc.fillStyle='#262626';for(const y of[4,32,60])tc.fillRect(0,y,W,24);
+ tc.font='700 9px system-ui';tc.textBaseline='top';
+ for(let s=0;s<=dur;s+=dur>60?10:5){tc.fillStyle='#555';tc.fillRect(X(s),84,1,8);tc.fillStyle='#8a877d';tc.fillText(Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),X(s)+3,82)}
+ for(const l of linesOf('S')){tc.fillStyle='#c8f031';tc.fillRect(X(l.t),4,Math.max(3,X(offTime(l))-X(l.t)),24)}
+ for(const l of linesOf('H')){tc.fillStyle='#e9e6dc';tc.fillRect(X(l.t),32,Math.max(3,X(offTime(l))-X(l.t)),24)}
+ for(const type of['T','P','V','R','D'])for(const l of linesOf(type)){tc.fillStyle=type==='T'?'#ff4d2e':'#6ea8ff';tc.fillRect(X(l.t)-1,60,3,24)}
+ tc.fillStyle='#fff';tc.fillRect(X(t)-1,0,2,H-10)}
+tl.onclick=e=>{const r=tl.getBoundingClientRect();seekTo((e.clientX-r.left)/r.width*(S.dur||MAXLEN))};
 function frame(){
  const t=T();
  if(!exporting){
   if(hasVideo&&!v.paused&&t>=S.dur-.02)v.pause();
   if(hasVideo&&document.activeElement!==$('seek'))$('seek').value=t;
-  $('clock').textContent=ft(t)+' / '+ft(S.dur);$('play').textContent=hasVideo&&!v.paused?'❚❚':'▶';
+  drawTL(t);$('clock').textContent=ft(t)+' / '+ft(S.dur);$('play').textContent=hasVideo&&!v.paused?'❚❚':'▶';
   if(!ov.width||!hasVideo){ov.width=1280;ov.height=720}
   ctx.clearRect(0,0,ov.width,ov.height);
   if(S.overlay.bg==='Green screen'){ctx.fillStyle='#00b140';ctx.fillRect(0,0,ov.width,ov.height)}
