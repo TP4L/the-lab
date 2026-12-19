@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>THE LAB · Film Tagger</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#0d1115;color:#eaf0f4;--teal:#75dbcc;--line:#29343e;--panel:#151c23;--muted:#9caab4;--red:#ff5d5d}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}main{max-width:1500px;margin:auto;padding:22px}a{color:var(--teal)}
+.muted{color:var(--muted)}.eyebrow{letter-spacing:3px;font-size:12px;color:var(--teal);margin:10px 0 4px}
+h1{font-size:clamp(26px,4vw,40px);letter-spacing:-1px;margin:0 0 14px}h2{font-size:18px;margin:20px 0 8px}h3{font-size:14px;margin:16px 0 6px;color:var(--teal);letter-spacing:1px;text-transform:uppercase}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+input,select,textarea,button{font:inherit;border-radius:8px;padding:8px 10px;background:#0d1319;color:#eef3f5;border:1px solid #374550;max-width:100%}
+input[type=color]{padding:2px;height:38px}button{cursor:pointer}button.primary{background:var(--teal);color:#102522;font-weight:700;border-color:var(--teal)}
+button:disabled{opacity:.45;cursor:default}
+#stage{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center}
+#stage video{width:100%;height:100%;object-fit:contain;display:block}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:#0a0e12}
+#transport{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+#seek{flex:1;min-width:160px;padding:0}
+#clock{font-variant-numeric:tabular-nums;min-width:118px}
+#prompt{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:12px;min-height:92px;background:#0d1319}
+#prompt.active{border-color:var(--teal)}
+#prompt .ttl{font-weight:700;letter-spacing:1px}
+#prompt .q{font-size:20px;margin:6px 0}
+kbd{display:inline-block;min-width:22px;text-align:center;background:#243039;border:1px solid #3d4c58;border-bottom-width:2px;border-radius:5px;padding:1px 6px;font:600 13px ui-monospace,monospace;color:#fff}
+.opt{display:inline-block;margin:3px 10px 3px 0;white-space:nowrap}
+.chip{display:inline-block;background:#22303a;border-radius:20px;padding:2px 10px;margin:2px 4px 2px 0;font-size:13px}
+.legend{font-size:13px;line-height:2;margin-top:10px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{border-radius:20px;padding:6px 14px}.tabs button.on{background:var(--teal);color:#102522;font-weight:700;border-color:var(--teal)}
+.tab{display:none}.tab.on{display:block}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px}.form label{font-size:13px;color:var(--muted);display:block}.form input,.form select{width:100%;margin-top:4px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:600}td select,td input{padding:3px 4px;font-size:13px}td input.t{width:64px}td input.sc{width:70px}
+td button{padding:2px 8px}
+.unk{color:#ffcf66}.warn{background:#3a2c12;border:1px solid #6b5220;color:#ffd98a;border-radius:8px;padding:6px 10px;margin:8px 0;font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.nums td:first-child{color:var(--muted)}
+#status{min-height:22px;font-size:13px;color:var(--teal)}
+@media(max-width:1000px){.grid{grid-template-columns:1fr}}
+</style>
+<main>
+<header><a href="/">← Decision engine</a><p class="eyebrow">THE LAB / COACH TOOLS / 03 · SCRAMBLE TAGGING SPEC v6</p><h1>Film tagger.</h1></header>
+<div class="grid">
+<section class="panel">
+  <div id="stage">
+    <video id="v" playsinline></video><canvas id="ov"></canvas>
+    <div id="drop"><div><p style="font-size:20px;margin:0 0 10px">Add a clip (two minutes max)</p><button class="primary" id="pick">Choose video</button><p class="muted">or drop a file here. The video never leaves this device.</p></div></div>
+  </div>
+  <input type="file" id="file" accept="video/*" hidden>
+  <div id="transport">
+    <button id="play" title="Space">▶</button>
+    <input type="range" id="seek" min="0" max="120" step="0.01" value="0">
+    <span id="clock">0:00.0 / 0:00.0</span>
+    <select id="speed" title="Speed  - / ="><option>0.25</option><option>0.5</option><option selected>1</option><option>1.5</option><option>2</option></select>
+    <button id="pick2">Change clip</button>
+  </div>
+  <div id="winrow" class="row" hidden><span class="warn" style="margin:0">Clip is longer than 2:00. Tagging a two minute window starting at <input id="win" type="number" min="0" step="1" value="0" style="width:80px"> s</span></div>
+  <div id="prompt"></div>
+  <div class="legend muted" id="legend"></div>
+</section>
+
+<section class="panel">
+  <div class="tabs" id="tabs"></div>
+
+  <div class="tab" data-tab="Header">
+    <div class="form" id="hform"></div>
+    <h3>Saved clips (tags only, on this device)</h3><div id="lib"></div>
+  </div>
+
+  <div class="tab" data-tab="Tags"><div id="tags"></div></div>
+
+  <div class="tab" data-tab="Numbers">
+    <div class="row"><label>Scope <select id="scope"><option value="clip">This clip</option><option value="pool">Pool: same Format and Challenge band</option></select></label></div>
+    <div id="nums"></div>
+  </div>
+
+  <div class="tab" data-tab="Overlay">
+    <p class="muted" style="margin-top:0">Edits show on the video straight away. Scrub to check each one.</p>
+    <div id="oform"></div>
+    <h3>Lower-third text per scramble</h3><div id="otext"></div>
+  </div>
+
+  <div class="tab" data-tab="Export">
+    <h3>Video</h3>
+    <div class="row"><button class="primary" id="xvid">Render clip with overlay</button><button id="xcancel" hidden>Cancel</button></div>
+    <p class="muted">Plays the clip once in real time and records it. Keep this tab in front until it finishes. Set Background to green screen on the Overlay tab to get the graphics alone for your editor.</p>
+    <h3>Report and data</h3>
+    <div class="row"><button id="xmd">Report (.md)</button><button id="xcopy">Copy report</button><button id="xcsv">Tags (.csv)</button><button id="xjson">Tags (.json)</button><button id="ijson">Import .json</button><input type="file" id="jfile" accept=".json,application/json" hidden></div>
+    <p id="status" role="status"></p>
+  </div>
+</section>
+</div>
+</main>
+<script>
+'use strict';
+/* ---------- definitions ---------- */
+const YN={y:'Y',n:'N'};
+const DEF={
+ S:{name:'Scramble',fields:[['player','Player','player'],['phase','Phase',{o:'Opening',t:'Transition',k:'Kitchen',h:'Hands'}],['state','State',{d:'D',n:'N',o:'O'}],['cause','Cause',{s:'Self',f:'Forced'}],['first','First ball',{m:'Miss',f:'Float',u:'Up'}],['cts','Contacts to Stabilize',{1:'1',2:'2',3:'3+',n:'Never'}],['result','Result',{w:'W',l:'L'}]]},
+ T:{name:'Them',fields:[['cause','Cause',{w:'WeForced',t:'TheyDid'}],['result','Result',{w:'W',l:'L'}]]},
+ V:{name:'Serve point',fields:[['made','Made the line',YN]]},
+ P:{name:'Score log',fields:[['game','Game number',{1:'1',2:'2',3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9'}],['score','Score before (us-them)','text'],['side','Side',{s:'S',r:'R'}],['won','Won/Lost',{w:'Won',l:'Lost'}]]},
+ R:{name:'Ready',fields:[['feet','Feet',{s:'Set',t:'Timed',c:'Caught'}],['paddle','Paddle',{r:'Ready',d:'Down'}],['face','Face',{h:'Held',l:'Loose'}],['reach','Reach',YN],['ball','Ball',{s:'Solid',f:'Float',m:'Miss'}]]},
+ D:{name:'Drill',fields:[['pitch','Pitch',{d:'Dead',f:'Float',m:'Miss'}],['wait','Wait',{y:'Y',n:'N',x:'n/a'}],['catch','Catch',{s:'Set',t:'Timed',c:'Caught',m:'Miss',x:'n/a'}],['entry','Entry',{b:'Balanced',r:'Rushed',n:'None'}],['together','Together',{y:'Y',n:'N',x:'n/a'}]]}
+};
+const ORDER=['P','S','T','V','R','D'];
+const HEAD=[['clipName','Clip','text'],['type','Clip type',['Match','Drill']],['format','Format',['Drill','Open play','League','Tournament']],['rc','Relative Challenge',['-3','-2','-1','0','+1','+2','+3']],['p1','Tracked player','text'],['p2','Partner','text'],['side','Court side',['Left','Right']],['venue','Venue','text'],['ball','Ball','text'],['gameTo','Games to',['11','15','21']]];
+const OVR=[['flag','Flag on/off indicator','check'],['lower','Lower-third per line','check'],['tally','Running tally','check'],['end','End card','check'],['title','Title','text'],['accent','Accent colour','color'],['lowerSecs','Lower-third seconds','num'],['endSecs','End card seconds','num'],['bg','Background',['Clip','Green screen']]];
+const MAXLEN=120;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ft=t=>{t=Math.max(0,t||0);const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(1)};
+const known=v=>v!==''&&v!=null&&v!=='?';
+const band=rc=>{const n=parseInt(rc)||0;return n<0?'Below':n>0?'Above':'Even'};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+/* ---------- state + storage ---------- */
+const KEY='lab.tagger.v1';
+let store={current:null,sessions:{}};
+try{store=JSON.parse(localStorage.getItem(KEY))||store}catch(e){}
+function blank(name){return{id:uid(),created:Date.now(),seq:0,winStart:0,dur:0,
+ header:{clipName:name||'',type:'Match',format:'Open play',rc:'0',p1:'',p2:'',side:'Left',venue:'',ball:'',gameTo:'11'},
+ lines:[],overlay:{flag:true,lower:true,tally:true,end:true,title:'THE LAB',accent:'#75dbcc',lowerSecs:4,endSecs:5,bg:'Clip',custom:{}}}}
+let S=store.sessions[store.current]||blank();
+function save(){syncResults();store.sessions[S.id]=S;store.current=S.id;try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}}
+function names(s){s=s||S;return[s.header.p1||'Player 1',s.header.p2||'Partner']}
+function optsOf(type,key){const f=DEF[type].fields.find(f=>f[0]===key)[2];if(f==='player'){const n=names();return{1:n[0],2:n[1]}}return f}
+
+/* ---------- video ---------- */
+const v=$('v'),ov=$('ov'),ctx=ov.getContext('2d');
+let hasVideo=false,rawDur=0;
+const T=()=>hasVideo?Math.min(S.dur,Math.max(0,v.currentTime-S.winStart)):+$('seek').value;
+function seekTo(t){t=Math.min(S.dur||MAXLEN,Math.max(0,t));if(hasVideo)v.currentTime=t+S.winStart;$('seek').value=t}
+function loadFile(f){
+ if(!f)return;
+ if(S.lines.length&&S.header.clipName&&S.header.clipName!==f.name){save();S=blank(f.name)}
+ S.header.clipName=f.name;
+ v.src=URL.createObjectURL(f);v.load();
+}
+v.addEventListener('loadedmetadata',()=>{
+ hasVideo=true;rawDur=v.duration;$('drop').hidden=true;
+ $('winrow').hidden=!(rawDur>MAXLEN+.5);
+ if(S.winStart>Math.max(0,rawDur-1))S.winStart=0;
+ $('win').value=S.winStart;$('win').max=Math.max(0,Math.floor(rawDur-1));
+ setWindow();$('stage').style.aspectRatio=v.videoWidth+'/'+v.videoHeight;
+ ov.width=v.videoWidth;ov.height=v.videoHeight;save();renderAll();
+});
+v.addEventListener('error',()=>{if(v.src)say('This browser cannot play that file. Try an MP4 (H.264).')});
+function setWindow(){S.dur=Math.min(MAXLEN,rawDur-S.winStart);$('seek').max=S.dur;seekTo(0)}
+$('win').onchange=e=>{S.winStart=Math.max(0,Math.min(+e.target.value||0,rawDur-1));setWindow();save()};
+$('pick').onclick=$('pick2').onclick=()=>$('file').click();
+$('file').onchange=e=>{loadFile(e.target.files[0]);e.target.value=''};
+$('stage').ondragover=e=>e.preventDefault();
+$('stage').ondrop=e=>{e.preventDefault();loadFile(e.dataTransfer.files[0])};
+function toggle(){if(!hasVideo||exporting)return;if(v.paused){if(T()>=S.dur-.05)seekTo(0);v.play()}else v.pause()}
+$('play').onclick=toggle;
+$('seek').oninput=e=>seekTo(+e.target.value);
+$('speed').onchange=e=>{v.playbackRate=+e.target.value};
+function stepSpeed(d){const s=$('speed');s.selectedIndex=Math.max(0,Math.min(s.options.length-1,s.selectedIndex+d));v.playbackRate=+s.value}
+
+/* ---------- lines ---------- */
+const byT=(a,b)=>a.t-b.t||a.seq-b.seq;
+const linesOf=(type,s)=>(s||S).lines.filter(l=>l.type===type).sort(byT);
+function pointOf(line,s){let p=null;for(const q of linesOf('P',s))if(q.t<=line.t+.001)p=q;return p}
+function syncResults(){for(const l of S.lines)if((l.type==='S'||l.type==='T')&&l.result===''){const p=pointOf(l);if(p&&known(p.won))l.result=p.won==='Won'?'W':'L'}}
+function offTime(l,s){s=s||S;if(l.off!=null&&l.off>l.t)return l.off;
+ if(l.cts==='Never'){const nx=linesOf('P',s).find(p=>p.t>l.t+.001);return nx?nx.t:(s.dur||MAXLEN)}
+ return l.t+3}
+function newLine(type){const l={id:uid(),type,t:Math.round(T()*10)/10,seq:++S.seq};for(const f of DEF[type].fields)l[f[0]]='';
+ if(type==='P'){const P=linesOf('P');const last=P[P.length-1];l.game=last?last.game:'1'}return l}
+
+/* ---------- tagging prompt ---------- */
+let pr=null; // {line,i,buf,resume}
+function startLine(type){if(exporting)return;const resume=hasVideo&&!v.paused;if(hasVideo)v.pause();pr={line:newLine(type),i:0,buf:'',resume};drawPrompt()}
+function finish(keep){const p=pr;pr=null;if(keep){S.lines.push(p.line);save();renderAll();drawPrompt();say(DEF[p.line.type].name+' line logged at '+ft(p.line.t))}else drawPrompt();if(p.resume&&hasVideo)v.play()}
+function answer(val){const f=DEF[pr.line.type].fields[pr.i];if(val!==undefined)pr.line[f[0]]=val;pr.i++;pr.buf='';if(pr.i>=DEF[pr.line.type].fields.length)finish(true);else drawPrompt()}
+function promptKey(e){
+ const k=e.key,f=DEF[pr.line.type].fields[pr.i];
+ if(k==='Escape'||k==='`'){finish(false);return}
+ if(k==='Backspace'){if(f[2]==='text'&&pr.buf){pr.buf=pr.buf.slice(0,-1)}else if(pr.i>0){pr.i--;pr.buf=''}drawPrompt();return}
+ if(k==='Enter'){answer(f[2]==='text'&&pr.buf?pr.buf:undefined);return}
+ if(f[2]==='text'){if(k.length===1){pr.buf+=k;drawPrompt()}return}
+ if(k==='/'||k==='?'){answer('?');return}
+ const o=optsOf(pr.line.type,f[0]);const val=o[k.toLowerCase()];
+ if(val!==undefined)answer(val);
+}
+function drawPrompt(){
+ const el=$('prompt');el.classList.toggle('active',!!pr);
+ if(!pr){el.innerHTML='<div class="ttl muted">READY TO TAG</div><div class="muted" style="margin-top:6px">Press a line key at the moment it happens. The clip pauses while you answer.</div>';return}
+ const d=DEF[pr.line.type],f=d.fields[pr.i];
+ let chips='';for(let j=0;j<pr.i;j++){const val=pr.line[d.fields[j][0]];chips+='<span class="chip">'+esc(d.fields[j][1])+': <b>'+esc(val===''?'blank':val)+'</b></span>'}
+ let body;
+ if(f[2]==='text')body='<span class="opt">type it: <b>'+esc(pr.buf||pr.line[f[0]])+'</b>▌</span>';
+ else{const o=optsOf(pr.line.type,f[0]);body=Object.entries(o).map(([k,val])=>'<span class="opt"><kbd>'+esc(k.toUpperCase())+'</kbd> '+esc(val)+'</span>').join('')+'<span class="opt"><kbd>/</kbd> ? cannot see</span>'}
+ const cur=f[2]!=='text'&&pr.line[f[0]]?' <span class="muted">(Enter keeps '+esc(pr.line[f[0]])+')</span>':'';
+ el.innerHTML='<div class="ttl" style="color:var(--teal)">'+esc(d.name.toUpperCase())+' LINE · '+ft(pr.line.t)+' · '+(pr.i+1)+' of '+d.fields.length+'</div><div>'+chips+'</div><div class="q">'+esc(f[1])+cur+'</div><div>'+body+'</div><div class="muted" style="font-size:12px;margin-top:6px"><kbd>Enter</kbd> skip · <kbd>⌫</kbd> back · <kbd>Esc</kbd> or <kbd>`</kbd> cancel</div>';
+}
+$('legend').innerHTML='<b>Lines</b> <kbd>S</kbd> Scramble <kbd>X</kbd> flag off <kbd>T</kbd> Them <kbd>V</kbd> Serve point <kbd>P</kbd> Point (score log) <kbd>W</kbd>/<kbd>L</kbd> point won/lost <kbd>R</kbd> Ready <kbd>D</kbd> Drill feed <kbd>Z</kbd> undo<br><b>Clip</b> <kbd>Space</kbd> play/pause <kbd>,</kbd> <kbd>.</kbd> one second <kbd>;</kbd> <kbd>\'</kbd> one frame <kbd>-</kbd> <kbd>=</kbd> speed';
+document.addEventListener('keydown',e=>{
+ if(e.metaKey||e.ctrlKey||e.altKey)return;
+ const tag=e.target.tagName;
+ if(tag==='INPUT'&&e.target.type!=='range'||tag==='SELECT'||tag==='TEXTAREA'){if(e.key==='Escape')e.target.blur();return}
+ if(pr){e.preventDefault();promptKey(e);return}
+ const k=e.key.length===1?e.key.toLowerCase():e.key;
+ const type=k.toUpperCase();
+ if(k===' '||k==='k'){e.preventDefault();toggle()}
+ else if(k===','||k==='ArrowLeft'){e.preventDefault();seekTo(T()-1)}
+ else if(k==='.'||k==='ArrowRight'){e.preventDefault();seekTo(T()+1)}
+ else if(k===';')seekTo(T()-1/30);
+ else if(k==="'")seekTo(T()+1/30);
+ else if(k==='-')stepSpeed(-1);
+ else if(k==='=')stepSpeed(1);
+ else if(k==='x')flagOff();
+ else if(k==='w'||k==='l')pointResult(k==='w'?'Won':'Lost');
+ else if(k==='z')undo();
+ else if(DEF[type]&&k.length===1){e.preventDefault();startLine(type)}
+});
+function flagOff(){const t=T();const open=linesOf('S').filter(l=>l.t<t).pop();if(!open){say('No scramble before this moment.');return}open.off=Math.round(t*10)/10;save();renderAll();say('Flag off at '+ft(open.off)+' for the scramble at '+ft(open.t))}
+function pointResult(r){const p=pointOf({t:T()});if(!p){say('Log a Point line first (P).');return}p.won=r;save();renderAll();say('Point at '+ft(p.t)+' marked '+r)}
+function undo(){if(!S.lines.length)return;let m=S.lines[0];for(const l of S.lines)if(l.seq>m.seq)m=l;S.lines=S.lines.filter(l=>l!==m);save();renderAll();say('Removed the '+DEF[m.type].name+' line at '+ft(m.t))}
+function say(t){$('status').textContent=t;const el=$('prompt');if(!pr)el.innerHTML='<div class="ttl muted">READY TO TAG</div><div style="margin-top:6px;color:var(--teal)">'+esc(t)+'</div>'}
+
+/* ---------- analysis ---------- */
+function analyse(sessions){
+ const A={P:[],S:[],T:[],V:[],R:[],D:[],sessions};
+ for(const s of sessions){
+  const P=linesOf('P',s),g=parseInt(s.header.gameTo)||11;let prev=null;
+  const pts=P.map(p=>{const m=/(\d+)\D+(\d+)/.exec(p.score||'');const c={line:p,sess:s,side:p.side||'unlogged',game:known(p.game)?'Game '+p.game:'unlogged',court:s.header.side,stage:'unlogged',margin:'unlogged',hasS:false,lostS:false,carry:prev&&prev.lostS?'Carry':'Not carry'};
+   if(m){const us=+m[1],th=+m[2],hi=Math.max(us,th);c.stage=hi>=g-2?'Close':hi<g/3?'Open':'Middle';c.margin=us-th>=2?'Ahead':us-th<=-2?'Behind':'Level'}
+   prev=c;return c});
+  A.P.push(...pts);
+  const ptOf=l=>{let c=null;for(const q of pts)if(q.line.t<=l.t+.001)c=q;return c};
+  for(const type of['S','T','V','R','D'])for(const l of linesOf(type,s)){const pt=ptOf(l);A[type].push({line:l,pt,sess:s});if(type==='S'&&pt){pt.hasS=true;if(l.result==='L')pt.lostS=true}}
+  // carry depends on lostS of previous point, which is only known after scrambles are attached
+  pts.forEach((c,i)=>{c.carry=i>0&&pts[i-1].lostS?'Carry':'Not carry'});
+ }
+ return A;
+}
+const cnt=(arr,key,vals)=>arr.filter(x=>vals.includes(x.line[key])).length;
+const kn=(arr,key)=>arr.filter(x=>known(x.line[key])).length;
+function matchNums(Sx,Tx,Vx,Px){
+ return{
+  entry:[Px.filter(p=>p.hasS).length,Px.length],
+  self:[cnt(Sx,'cause',['Self']),kn(Sx,'cause')],
+  survive:[cnt(Sx,'first',['Float','Up']),kn(Sx,'first')],
+  recover:[cnt(Sx,'first',['Up']),kn(Sx,'first')],
+  cts:['1','2','3+','Never'].map(k=>[k,cnt(Sx,'cts',[k]),kn(Sx,'cts')]),
+  steal:[cnt(Sx,'result',['W']),kn(Sx,'result')],
+  forced:[cnt(Tx,'cause',['WeForced']),Px.length],
+  cash:[cnt(Tx,'result',['W']),kn(Tx,'result')],
+  tcr:[cnt(Vx,'made',['Y']),kn(Vx,'made')]};
+}
+const fr=(r,pct=true)=>!r||!r[1]?'no data':r[0]+' of '+r[1]+(pct?' ('+Math.round(100*r[0]/r[1])+'%)':'');
+const MN=[['entry','Scramble Entry Rate'],['self','Self-Inflicted Share'],['survive','Survive Rate'],['recover','Recover Rate'],['steal','Steal Rate'],['forced','Scrambles Forced'],['cash','Cash Rate'],['tcr','Transition Completion Rate']];
+function readyNums(A){
+ const R=A.R,o={n:R.length};
+ o.notSet=[cnt(R,'feet',['Timed','Caught']),kn(R,'feet')];
+ o.timed=[cnt(R,'feet',['Timed']),cnt(R,'feet',['Timed','Caught'])];
+ o.paddle=[cnt(R,'paddle',['Ready']),kn(R,'paddle')];
+ const reaches=R.filter(x=>x.line.reach==='Y');
+ o.reach=[reaches.filter(x=>x.line.face==='Held'&&x.line.ball==='Solid').length,reaches.length];
+ o.timedReach=reaches.filter(x=>x.line.feet==='Timed').length;o.caughtReach=reaches.filter(x=>x.line.feet==='Caught').length;
+ o.willy=R.filter(x=>x.line.feet==='Caught'&&x.line.paddle==='Down').length;
+ const col={'1':0,'2':0,'3+':0,Never:0};let run=0,last=null;
+ const close=()=>{if(run)col.Never++;run=0};
+ for(const x of R){if(last&&(x.sess!==last.sess||x.pt!==last.pt))close();last=x;const f=x.line.feet;
+  if(f==='Timed'||f==='Caught')run++;else if(f==='Set'&&run){col[run===1?'1':run===2?'2':'3+']++;run=0}}
+ close();o.collect=col;o.collectN=col['1']+col['2']+col['3+']+col.Never;
+ o.grid={};for(const f of['Set','Timed','Caught'])for(const p of['Ready','Down']){const c=R.filter(x=>x.line.feet===f&&x.line.paddle===p);o.grid[f+p]=[c.length,c.filter(x=>x.line.ball==='Solid').length]}
+ return o;
+}
+function drillNums(A){
+ const D=A.D,o={n:D.length};
+ o.pitch=[cnt(D,'pitch',['Dead']),kn(D,'pitch')];
+ const replies=D.filter(x=>['Set','Timed','Caught','Miss'].includes(x.line.catch));
+ o.wait=[replies.filter(x=>x.line.wait==='Y').length,replies.length];
+ o.catch=[replies.filter(x=>['Set','Timed'].includes(x.line.catch)).length,replies.length];
+ o.catchSet=cnt(replies,'catch',['Set']);o.catchTimed=cnt(replies,'catch',['Timed']);
+ o.bal=[cnt(D,'entry',['Balanced']),kn(D,'entry')];
+ const balanced=D.filter(x=>x.line.entry==='Balanced');
+ o.tog=[balanced.filter(x=>x.line.together==='Y').length,balanced.filter(x=>['Y','N'].includes(x.line.together)).length];
+ const ppe={'1':0,'2':0,'3+':0,Never:0};let run=0,last=null;const close=()=>{if(run)ppe.Never++;run=0};
+ o.sets=[];let cur=null;
+ D.forEach(x=>{if(last&&x.sess!==last.sess){close();cur=null}last=x;
+  if(!cur||cur.n===10){cur={n:0,dead:0,bal:0};o.sets.push(cur)}cur.n++;if(x.line.pitch==='Dead')cur.dead++;if(x.line.entry==='Balanced')cur.bal++;
+  run++;if(x.line.entry==='Balanced'){ppe[run===1?'1':run===2?'2':'3+']++;run=0}});
+ close();o.ppe=ppe;o.ppeN=ppe['1']+ppe['2']+ppe['3+']+ppe.Never;return o;
+}
+const DIMS=[['Side',p=>p.side,null],['Phase',null,'phase'],['State',null,'state'],['Game stage',p=>p.stage,null],['Margin',p=>p.margin,null],['Game number',p=>p.game,null],['Carry',p=>p.carry,null],['Court side',p=>p.court,null]];
+function splits(A){
+ const out=[];
+ for(const[name,pf,lk]of DIMS){
+  const sv=x=>lk?(known(x.line[lk])?x.line[lk]:'unlogged'):x.pt?pf(x.pt):(name==='Court side'?x.sess.header.side:'unlogged');
+  const vals=[...new Set([...A.S.map(sv),...(lk?[]:A.P.map(pf))])].filter(x=>x!=='unlogged').sort();
+  if(vals.length<2)continue;
+  const rows=vals.map(val=>{const Sx=A.S.filter(x=>sv(x)===val);const pin=x=>x.pt&&pf(x.pt)===val;
+   const m=matchNums(Sx,lk?[]:A.T.filter(pin),lk?[]:A.V.filter(pin),lk?[]:A.P.filter(p=>pf(p)===val));const pct=Sx.length>=10;
+   return[val,Sx.length+(pct?'':' (count only)'),...MN.map(([k])=>lk&&['entry','forced','cash','tcr'].includes(k)?'n/a':fr(m[k],pct))]});
+  out.push({title:'Split by '+name,cols:[name,'Scrambles',...MN.map(x=>x[1])],rows});
+ }
+ return out;
+}
+function unknowns(sessions){const out=[];for(const s of sessions)for(const type of ORDER)for(const l of linesOf(type,s))for(const f of DEF[type].fields){const val=l[f[0]];if(val==='?'||val==='')out.push({sess:s,line:l,text:(sessions.length>1?(s.header.clipName||'clip')+' · ':'')+ft(l.t)+' · '+DEF[type].name+' · '+f[1]+(val==='?'?' = ?':' is blank')})}return out}
+function poolFor(scope){if(scope!=='pool')return[S];const all=Object.values(store.sessions).filter(s=>s.id!==S.id&&s.lines.length&&s.header.type===S.header.type&&s.header.format===S.header.format&&band(s.header.rc)===band(S.header.rc));return[S,...all]}
+function lineRow(type,l,i,s){const n=names(s);const base=[ft(l.t)];
+ if(type==='D')base.push(String(i%10+1));
+ for(const f of DEF[type].fields)base.push(l[f[0]]===''?'':l[f[0]]);
+ if(type==='S')base.push(l.off!=null?ft(l.off):'');return base}
+function lineCols(type){const c=['Time'];if(type==='D')c.push('Feed #');for(const f of DEF[type].fields)c.push(f[1]);if(type==='S')c.push('Flag off');return c}
+function report(scope){
+ const sessions=poolFor(scope),A=analyse(sessions),h=S.header,n=names();
+ const R={scopeNote:sessions.length>1?'Pool of '+sessions.length+' clips · Format '+h.format+' · Challenge '+band(h.rc):'This clip only'};
+ R.header=[['Clip',h.clipName+(S.dur?' ('+ft(S.dur)+')':'')],['Format',h.format],['Relative Challenge',h.rc+' ('+band(h.rc)+')'],['Partner',h.p2],['Court side',h.side],['Venue and ball',[h.venue,h.ball].filter(Boolean).join(' · ')],['Tracked pair or player',h.p2?n[0]+' and '+n[1]:n[0]]];
+ R.tables=ORDER.filter(t=>linesOf(t).length).map(t=>({title:DEF[t].name+' lines',cols:lineCols(t),rows:linesOf(t).map((l,i)=>lineRow(t,l,i))}));
+ R.numbers=[];R.splits=[];R.grid=null;
+ if(A.S.length||A.T.length||A.V.length||A.P.length){
+  const m=matchNums(A.S,A.T,A.V,A.P),rows=[['Scrambles logged',String(A.S.length)],['Points played (score log)',A.P.length?String(A.P.length):'none logged, entry and forced rates need the score log']];
+  for(const[k,label]of MN)rows.push([label,fr(m[k])]);
+  rows.push(['Contacts to Stabilize',m.cts[0][2]?m.cts.map(c=>c[0]+': '+fr([c[1],c[2]])).join(' · '):'no data']);
+  const notes=[];if(A.S.length<30)notes.push('Small sample, do not compare ('+A.S.length+' scrambles).');
+  R.numbers.push({title:'Match numbers',notes,rows});
+  R.splits=splits(A);
+  R.splitNote=A.S.length>=100?'The pool has 100 or more scrambles, so two-way splits are allowed. This tool only builds one-way splits.':'One split at a time. Two-way splits stay locked until the pool holds 100 scrambles (now '+A.S.length+'). A gap between two values is a lead, not a finding, until it repeats in a second batch.';
+ }
+ if(A.R.length){const r=readyNums(A);const c=r.collect;
+  R.numbers.push({title:'Ready numbers · '+n[0],notes:[],rows:[['Contacts logged',String(r.n)],['Feet Not Set Rate',fr(r.notSet)+' · Timed Share '+fr(r.timed)],['Paddle Ready Rate',fr(r.paddle)],['Reach Rate',fr(r.reach)+' · Timed reaches '+r.timedReach+' · Caught reaches '+r.caughtReach],['Contacts to Collect',r.collectN?['1','2','3+','Never'].map(k=>k+': '+fr([c[k],r.collectN])).join(' · '):'no data'],['Willy nilly contacts',String(r.willy)]]});
+  R.grid={cols:['Feet','Paddle Ready','Paddle Down'],rows:['Set','Timed','Caught'].map(f=>[f,...['Ready','Down'].map(p=>r.grid[f+p][0]+' contacts, '+r.grid[f+p][1]+' Solid')])}}
+ if(A.D.length){const d=drillNums(A),p=d.ppe;
+  R.numbers.push({title:'Drill numbers',notes:d.sets.map((s,i)=>'Set '+(i+1)+' ('+s.n+' feeds): Pitch '+s.dead+' of '+s.n+(s.n===10?(s.dead>=7?', bar met':', under the 7 of 10 bar'):'')+' · Balanced Entry '+s.bal+' of '+s.n+(s.n===10?(s.bal>=6?', bar met':', under the 6 of 10 bar'):'')),
+   rows:[['Feeds logged',String(d.n)],['Pitch Rate',fr(d.pitch)],['Wait Rate',fr(d.wait)],['Catch Rate',fr(d.catch)+' · Set '+d.catchSet+' · Timed '+d.catchTimed],['Balanced Entry Rate',fr(d.bal)],['Together Rate',fr(d.tog)],['Pitches per Entry',d.ppeN?['1','2','3+','Never'].map(k=>k+': '+fr([p[k],d.ppeN])).join(' · '):'no data']]})}
+ R.unknowns=unknowns(sessions);R.A=A;return R;
+}
+function reportMD(){
+ const R=report($('scope').value),tb=(cols,rows)=>'| '+cols.join(' | ')+' |\n|'+cols.map(()=>'---').join('|')+'|\n'+rows.map(r=>'| '+r.map(c=>c===''?' ':c).join(' | ')+' |').join('\n')+'\n';
+ let s='# THE LAB · Scramble tagging report\n\n## 1. Header\n'+R.header.map(([k,val])=>'- '+k+': '+(val||'not set')).join('\n')+'\n\n## 2. Tag tables\n';
+ if(!R.tables.length)s+='No lines logged.\n';for(const t of R.tables)s+='\n### '+t.title+'\n'+tb(t.cols,t.rows);
+ s+='\n## 3. Numbers\n'+R.scopeNote+'\n';
+ for(const n of R.numbers){s+='\n### '+n.title+'\n'+n.notes.map(x=>'**'+x+'**\n').join('')+n.rows.map(([k,val])=>'- '+k+': '+val).join('\n')+'\n'}
+ if(R.splits.length){s+='\n### Splits\n'+R.splitNote+'\n';for(const t of R.splits)s+='\n#### '+t.title+'\n'+tb(t.cols,t.rows)}
+ if(R.grid)s+='\n## 4. Ready grid\n'+tb(R.grid.cols,R.grid.rows);
+ s+='\n## 5. Calls for the coach to settle\n'+(R.unknowns.length?R.unknowns.map(u=>'- '+u.text).join('\n'):'None.')+'\n';
+ return s;
+}
+
+/* ---------- rendering: panels ---------- */
+const TABS=['Header','Tags','Numbers','Overlay','Export'];let tab='Header';
+function drawTabs(){$('tabs').innerHTML=TABS.map(t=>'<button class="'+(t===tab?'on':'')+'" data-t="'+t+'">'+t+(t==='Tags'?' ('+S.lines.length+')':'')+'</button>').join('');document.querySelectorAll('.tab').forEach(el=>el.classList.toggle('on',el.dataset.tab===tab))}
+$('tabs').onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;renderAll()}};
+function field(obj,[key,label,kind],attr){const val=obj[key];let inp;
+ if(Array.isArray(kind))inp='<select '+attr+'="'+key+'">'+kind.map(o=>'<option'+(String(val)===o?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select>';
+ else if(kind==='check')return'<label style="display:block;margin:6px 0"><input type="checkbox" '+attr+'="'+key+'"'+(val?' checked':'')+'> '+esc(label)+'</label>';
+ else inp='<input '+attr+'="'+key+'" type="'+(kind==='num'?'number':kind)+'" value="'+esc(val)+'"'+(kind==='num'?' min="1" max="20" step="0.5"':'')+'>';
+ return'<label>'+esc(label)+(key==='rc'?' · '+band(val):'')+inp+'</label>'}
+function drawHeader(){
+ $('hform').innerHTML=HEAD.map(f=>field(S.header,f,'data-h')).join('');
+ const all=Object.values(store.sessions).sort((a,b)=>b.created-a.created);
+ $('lib').innerHTML=all.length?'<div class="scroll"><table>'+all.map(s=>'<tr><td>'+esc(s.header.clipName||'untitled')+(s.id===S.id?' <span class="chip">open</span>':'')+'</td><td class="muted">'+esc(s.header.format)+' · '+band(s.header.rc)+' · '+s.lines.length+' lines</td><td>'+(s.id===S.id?'':'<button data-open="'+s.id+'">Open</button> ')+'<button data-del="'+s.id+'">Delete</button></td></tr>').join('')+'</table></div><div class="row"><button id="newc">New blank clip</button></div>':'<p class="muted">Nothing saved yet.</p>';
+}
+$('hform').onchange=e=>{const k=e.target.dataset.h;if(!k)return;S.header[k]=e.target.value;save();renderAll()};
+$('lib').onclick=e=>{const d=e.target.dataset;
+ if(d.open){save();S=store.sessions[d.open];store.current=S.id;detach();save();renderAll();say('Opened tags for '+(S.header.clipName||'clip')+'. Choose its video to watch it.')}
+ else if(d.del){if(!confirm('Delete the tags for this clip?'))return;delete store.sessions[d.del];if(d.del===S.id){S=blank();detach()}save();renderAll()}
+ else if(e.target.id==='newc'){save();S=blank();detach();save();renderAll()}};
+function detach(){hasVideo=false;v.removeAttribute('src');v.load();$('drop').hidden=false;$('winrow').hidden=true;$('seek').max=S.dur||MAXLEN;$('seek').value=0}
+function drawTags(){
+ let h='';
+ for(const type of ORDER){const L=linesOf(type);if(!L.length)continue;
+  h+='<h3>'+DEF[type].name+' lines ('+L.length+')</h3><div class="scroll"><table><tr>'+lineCols(type).map(c=>'<th>'+esc(c)+'</th>').join('')+'<th></th></tr>';
+  L.forEach((l,i)=>{h+='<tr><td><input class="t" type="number" step="0.1" min="0" data-id="'+l.id+'" data-k="t" value="'+l.t+'"></td>';
+   if(type==='D')h+='<td>'+(i%10+1)+'</td>';
+   for(const f of DEF[type].fields){const val=l[f[0]];
+    if(f[2]==='text')h+='<td><input class="sc" data-id="'+l.id+'" data-k="'+f[0]+'" value="'+esc(val)+'"></td>';
+    else{const o=Object.values(optsOf(type,f[0]));if(known(val)&&!o.includes(val))o.push(val);h+='<td><select class="'+(known(val)?'':'unk')+'" data-id="'+l.id+'" data-k="'+f[0]+'">'+['','?',...o].map(x=>'<option'+(x===val?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select></td>'}}
+   if(type==='S')h+='<td><input class="t" type="number" step="0.1" min="0" data-id="'+l.id+'" data-k="off" value="'+(l.off??'')+'" placeholder="'+offTime(l).toFixed(1)+'"></td>';
+   h+='<td><button data-go="'+l.t+'" title="Jump to this moment">▶</button> <button data-rm="'+l.id+'" title="Delete line">✕</button></td></tr>'});
+  h+='</table></div>'}
+ $('tags').innerHTML=h||'<p class="muted">No lines yet. Load a clip, fill in the Header, then press a line key while you watch.</p>';
+}
+$('tags').onchange=e=>{const d=e.target.dataset;if(!d.id)return;const l=S.lines.find(x=>x.id===d.id);
+ if(d.k==='t')l.t=Math.max(0,+e.target.value||0);else if(d.k==='off')l.off=e.target.value===''?null:+e.target.value;else l[d.k]=e.target.value;
+ save();renderAll()};
+$('tags').onclick=e=>{const d=e.target.dataset;if(d.go)seekTo(+d.go);else if(d.rm){S.lines=S.lines.filter(x=>x.id!==d.rm);save();renderAll()}};
+const htb=(cols,rows)=>'<div class="scroll"><table><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</table></div>';
+function drawNums(){
+ const R=report($('scope').value);let h='<p class="muted">'+esc(R.scopeNote)+'</p>';
+ if(!R.numbers.length)h+='<p class="muted">Numbers appear once lines are logged.</p>';
+ for(const n of R.numbers){h+='<h3>'+esc(n.title)+'</h3>'+n.notes.map(x=>'<div class="warn">'+esc(x)+'</div>').join('')+'<table class="nums">'+n.rows.map(([k,val])=>'<tr><td>'+esc(k)+'</td><td style="white-space:normal">'+esc(val)+'</td></tr>').join('')+'</table>'}
+ if(R.splits.length){h+='<h3>Splits</h3><p class="muted">'+esc(R.splitNote)+'</p>';for(const t of R.splits)h+='<h2>'+esc(t.title)+'</h2>'+htb(t.cols,t.rows)}
+ if(R.grid)h+='<h3>Ready grid</h3>'+htb(R.grid.cols,R.grid.rows);
+ h+='<h3>Calls for the coach to settle ('+R.unknowns.length+')</h3>'+(R.unknowns.length?'<table>'+R.unknowns.map(u=>'<tr><td class="unk">'+esc(u.text)+'</td><td>'+(u.sess===S?'<button data-go="'+u.line.t+'">▶</button>':'')+'</td></tr>').join('')+'</table>':'<p class="muted">None.</p>');
+ $('nums').innerHTML=h;
+}
+$('nums').onclick=e=>{if(e.target.dataset.go)seekTo(+e.target.dataset.go)};
+$('scope').onchange=drawNums;
+function drawOverlayTab(){
+ $('oform').innerHTML='<div>'+OVR.slice(0,4).map(f=>field(S.overlay,f,'data-o')).join('')+'</div><div class="form" style="margin-top:8px">'+OVR.slice(4).map(f=>field(S.overlay,f,'data-o')).join('')+'</div><div class="row"><button id="pend">Preview end card</button></div>';
+ const L=linesOf('S');
+ $('otext').innerHTML=L.length?L.map(l=>'<div class="row"><button data-go="'+l.t+'">'+ft(l.t)+'</button><input style="flex:1" data-c="'+l.id+'" value="'+esc(S.overlay.custom[l.id]||'')+'" placeholder="'+esc(lowerText(l)[0])+'"></div>').join(''):'<p class="muted">Scramble lines show up here so you can reword what the lower-third says.</p>';
+}
+$('oform').onchange=e=>{const k=e.target.dataset.o;if(!k)return;const kind=OVR.find(f=>f[0]===k)[2];S.overlay[k]=kind==='check'?e.target.checked:kind==='num'?Math.max(1,+e.target.value||1):e.target.value;save()};
+$('oform').oninput=e=>{if(e.target.dataset.o==='accent'||e.target.dataset.o==='title')S.overlay[e.target.dataset.o]=e.target.value};
+let endPreview=0;
+$('oform').onclick=e=>{if(e.target.id==='pend')endPreview=performance.now()+3500};
+$('otext').oninput=e=>{const id=e.target.dataset.c;if(id){S.overlay.custom[id]=e.target.value;save()}};
+$('otext').onclick=e=>{if(e.target.dataset.go)seekTo(+e.target.dataset.go)};
+function renderAll(){drawTabs();if(tab==='Header')drawHeader();if(tab==='Tags')drawTags();if(tab==='Numbers')drawNums();if(tab==='Overlay')drawOverlayTab()}
+
+/* ---------- overlay drawing (preview and export share this) ---------- */
+function rr(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r)}
+function lowerText(l){const n=names();const who=l.type==='S'?(known(l.player)?l.player:'Our pair'):'';
+ if(l.type==='S')return[[who,known(l.phase)?l.phase:null,known(l.cause)?(l.cause==='Self'?'Self-inflicted':'Forced'):null].filter(Boolean).join(' · '),[known(l.state)?'State '+l.state:null,known(l.first)?'First ball '+l.first:null,known(l.cts)?'Stabilize '+l.cts:null,known(l.result)?(l.result==='W'?'Stolen':'Lost'):null].filter(Boolean).join('   ')];
+ if(l.type==='R')return[n[0],[l.feet,known(l.paddle)?'Paddle '+l.paddle:null,known(l.face)?'Face '+l.face:null,l.reach==='Y'?'Reach':null,l.ball].filter(known).join('   ')];
+ return['Feed '+(linesOf('D').indexOf(l)%10+1),[known(l.pitch)?'Pitch '+l.pitch:null,known(l.catch)&&l.catch!=='n/a'?'Catch '+l.catch:null,known(l.entry)?'Entry '+l.entry:null].filter(Boolean).join('   ')]}
+function endRows(){const R=report('clip'),rows=[];for(const n of R.numbers)for(const r of n.rows){if(/no data|none logged/.test(r[1])||/^Points played/.test(r[0]))continue;rows.push([r[0],r[1].split(' · ')[0]])}
+ return{rows:rows.slice(0,9),small:R.A.S.length>0&&R.A.S.length<30}}
+function drawOverlay(c,w,h,t,end){
+ const o=S.overlay,u=h/720,pad=28*u,font=(px,wt)=>{c.font=(wt||600)+' '+px*u+'px system-ui,sans-serif'};
+ c.textBaseline='middle';c.textAlign='left';
+ const SL=linesOf('S'),on=SL.find(l=>t>=l.t&&t<offTime(l));
+ if(o.flag){
+  font(22,800);const label=on?'SCRAMBLE':'STABLE',tw=c.measureText(label).width,bw=tw+58*u,bh=44*u;
+  c.fillStyle=on?'#e5383b':'rgba(13,17,21,.78)';rr(c,pad,pad,bw,bh,bh/2);c.fill();
+  c.fillStyle=on?'#fff':o.accent;c.beginPath();c.arc(pad+22*u,pad+bh/2,7*u,0,7);c.fill();
+  c.fillStyle='#fff';c.fillText(label,pad+38*u,pad+bh/2+1*u);
+  if(o.title){font(13,700);c.fillStyle='rgba(255,255,255,.85)';c.fillText(o.title.toUpperCase(),pad+bw+12*u,pad+bh/2)}
+  const them=linesOf('T').find(l=>t>=l.t&&t<l.t+2.5);
+  if(them){font(16,700);const tx='THEM SCRAMBLING'+(known(them.cause)?' · '+(them.cause==='WeForced'?'WE FORCED IT':'THEY DID IT'):''),w2=c.measureText(tx).width+28*u;
+   c.fillStyle='rgba(13,17,21,.82)';rr(c,pad,pad+bh+8*u,w2,32*u,16*u);c.fill();c.fillStyle=o.accent;c.fillText(tx,pad+14*u,pad+bh+24*u)}
+ }
+ if(o.tally&&(SL.length||linesOf('T').length)){
+  const sc=SL.filter(l=>l.t<=t),items=[['SCRAMBLES',sc.length],['STOLEN',sc.filter(l=>l.result==='W'&&t>=offTime(l)).length],['FORCED',linesOf('T').filter(l=>l.t<=t&&l.cause==='WeForced').length]];
+  const cw=108*u,bw=cw*items.length,bh=62*u,x=w-pad-bw;c.fillStyle='rgba(13,17,21,.78)';rr(c,x,pad,bw,bh,12*u);c.fill();c.textAlign='center';
+  items.forEach(([k,n],i)=>{font(26,800);c.fillStyle='#fff';c.fillText(n,x+cw*(i+.5),pad+24*u);font(11,700);c.fillStyle=o.accent;c.fillText(k,x+cw*(i+.5),pad+48*u)});c.textAlign='left';
+ }
+ if(o.lower&&!end){
+  const cand=S.lines.filter(l=>'SRD'.includes(l.type)).sort(byT).filter(l=>t>=l.t&&t<l.t+(l.type==='S'?o.lowerSecs:1.6)).pop();
+  if(cand){const len=cand.type==='S'?o.lowerSecs:1.6,a=Math.min(1,(t-cand.t)/.25,(cand.t+len-t)/.25);let[a1,a2]=lowerText(cand);if(cand.type==='S'&&S.overlay.custom[cand.id])a1=S.overlay.custom[cand.id];
+   c.globalAlpha=Math.max(0,a);font(30,800);const w1=c.measureText(a1).width;font(18,600);const w2=c.measureText(a2).width;
+   const bw=Math.min(w-2*pad,Math.max(w1,w2)+44*u),bh=(a2?92:60)*u,y=h-pad-bh-(1-a)*14*u;
+   c.fillStyle='rgba(13,17,21,.86)';rr(c,pad,y,bw,bh,10*u);c.fill();c.fillStyle=cand.type==='S'?'#e5383b':o.accent;rr(c,pad,y,7*u,bh,[10*u,0,0,10*u]);c.fill();
+   c.fillStyle='#fff';font(30,800);c.fillText(a1,pad+24*u,y+(a2?32:30)*u,bw-36*u);if(a2){font(18,600);c.fillStyle='#c9d5dd';c.fillText(a2,pad+24*u,y+68*u,bw-36*u)}
+   c.globalAlpha=1}
+ }
+ if(end&&o.end){
+  const E=endRows(),hd=S.header,rows=E.rows,bw=Math.min(w-2*pad,760*u),rh=40*u,bh=(150+rows.length*40+(E.small?34:0))*u,x=(w-bw)/2,y=(h-bh)/2;
+  c.fillStyle='rgba(6,9,12,.72)';c.fillRect(0,0,w,h);c.fillStyle='rgba(21,28,35,.96)';rr(c,x,y,bw,bh,18*u);c.fill();
+  font(14,700);c.fillStyle=o.accent;c.fillText((o.title||'THE LAB').toUpperCase()+' · SCRAMBLE REPORT',x+32*u,y+38*u);
+  font(30,800);c.fillStyle='#fff';c.fillText(names().filter((_,i)=>i===0||hd.p2).join(' and '),x+32*u,y+76*u,bw-64*u);
+  font(15,500);c.fillStyle='#9caab4';c.fillText([hd.format,'Challenge '+band(hd.rc),hd.side+' side',hd.venue].filter(Boolean).join(' · '),x+32*u,y+108*u,bw-64*u);
+  rows.forEach(([k,val],i)=>{const ry=y+150*u+i*rh;c.fillStyle='#29343e';c.fillRect(x+32*u,ry-rh/2,bw-64*u,1*u);font(18,500);c.fillStyle='#c9d5dd';c.textAlign='left';c.fillText(k,x+32*u,ry,bw*.5);font(19,800);c.fillStyle='#fff';c.textAlign='right';c.fillText(val,x+bw-32*u,ry,bw*.42);c.textAlign='left'});
+  if(E.small){font(14,700);c.fillStyle='#ffd98a';c.fillText('SMALL SAMPLE, DO NOT COMPARE',x+32*u,y+bh-26*u)}
+ }
+}
+function frame(){
+ const t=T();
+ if(!exporting){
+  if(hasVideo&&!v.paused&&t>=S.dur-.02)v.pause();
+  if(hasVideo&&document.activeElement!==$('seek'))$('seek').value=t;
+  $('clock').textContent=ft(t)+' / '+ft(S.dur);$('play').textContent=hasVideo&&!v.paused?'❚❚':'▶';
+  if(!ov.width||!hasVideo){ov.width=1280;ov.height=720}
+  ctx.clearRect(0,0,ov.width,ov.height);
+  if(S.overlay.bg==='Green screen'){ctx.fillStyle='#00b140';ctx.fillRect(0,0,ov.width,ov.height)}
+  drawOverlay(ctx,ov.width,ov.height,t,performance.now()<endPreview||(hasVideo&&v.paused&&t>=S.dur-.05&&S.lines.length>0));
+ }
+ requestAnimationFrame(frame);
+}
+
+/* ---------- export ---------- */
+let exporting=false,cancelX=false;
+function dl(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+const baseName=()=>(S.header.clipName||'clip').replace(/\.[^.]+$/,'').replace(/[^\w-]+/g,'_');
+$('xvid').onclick=async()=>{
+ if(!hasVideo){say('Load the clip first.');return}
+ if(!window.MediaRecorder){say('This browser cannot record video. Use Chrome, Edge or Safari.');return}
+ const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(m=>MediaRecorder.isTypeSupported(m));
+ const scale=Math.min(1,1920/v.videoWidth),cv=document.createElement('canvas');cv.width=Math.round(v.videoWidth*scale/2)*2;cv.height=Math.round(v.videoHeight*scale/2)*2;const c=cv.getContext('2d');
+ const stream=cv.captureStream(30);
+ try{const vs=(v.captureStream||v.mozCaptureStream).call(v);vs.getAudioTracks().forEach(tr=>stream.addTrack(tr))}catch(e){}
+ const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8e6}),chunks=[];rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+ const done=new Promise(r=>rec.onstop=r);
+ exporting=true;cancelX=false;$('xvid').disabled=true;$('xcancel').hidden=false;v.pause();v.playbackRate=1;
+ const green=S.overlay.bg==='Green screen';
+ const paint=(t,end)=>{if(green){c.fillStyle='#00b140';c.fillRect(0,0,cv.width,cv.height)}else c.drawImage(v,0,0,cv.width,cv.height);drawOverlay(c,cv.width,cv.height,t,end);ctx.clearRect(0,0,ov.width,ov.height);ctx.drawImage(cv,0,0,ov.width,ov.height)};
+ await new Promise(r=>{v.addEventListener('seeked',r,{once:true});v.currentTime=S.winStart});
+ paint(0,false);rec.start(500);await v.play();
+ await new Promise(r=>{const tick=()=>{const t=T();paint(t,false);say('Rendering '+ft(t)+' of '+ft(S.dur));if(cancelX||v.ended||t>=S.dur-.03){v.pause();r()}else requestAnimationFrame(tick)};tick()});
+ if(S.overlay.end&&!cancelX){const t0=performance.now(),len=S.overlay.endSecs*1000;await new Promise(r=>{const tick=()=>{paint(S.dur,true);say('Rendering end card');if(cancelX||performance.now()-t0>=len)r();else requestAnimationFrame(tick)};tick()})}
+ rec.stop();await done;stream.getTracks().forEach(tr=>tr.stop());
+ exporting=false;$('xvid').disabled=false;$('xcancel').hidden=true;v.playbackRate=+$('speed').value;
+ if(cancelX){say('Render cancelled.');return}
+ const ext=mime.startsWith('video/mp4')?'mp4':'webm';dl(baseName()+'_overlay.'+ext,new Blob(chunks,{type:mime.split(';')[0]}));say('Saved '+baseName()+'_overlay.'+ext);
+};
+$('xcancel').onclick=()=>{cancelX=true};
+$('xmd').onclick=()=>dl(baseName()+'_report.md',new Blob([reportMD()],{type:'text/markdown'}));
+$('xcopy').onclick=async()=>{try{await navigator.clipboard.writeText(reportMD());say('Report copied.')}catch(e){say('Copy was blocked. Use the .md download.')}};
+$('xjson').onclick=()=>dl(baseName()+'_tags.json',new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));
+$('xcsv').onclick=()=>{const q=x=>'"'+String(x??'').replace(/"/g,'""')+'"';const keys=['player','phase','state','cause','first','cts','result','off','made','game','score','side','won','feet','paddle','face','reach','ball','pitch','wait','catch','entry','together'];
+ const rows=[['clip','line','time_s',...keys].join(',')];for(const type of ORDER)for(const l of linesOf(type))rows.push([S.header.clipName,DEF[type].name,l.t,...keys.map(k=>l[k])].map(q).join(','));
+ dl(baseName()+'_tags.csv',new Blob([rows.join('\n')],{type:'text/csv'}))};
+$('ijson').onclick=()=>$('jfile').click();
+$('jfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.lines)||!d.header)throw 0;const b=blank();save();S=Object.assign(b,d,{id:store.sessions[d.id]?uid():d.id||uid(),header:Object.assign(b.header,d.header),overlay:Object.assign(b.overlay,d.overlay)});detach();save();renderAll();say('Imported '+S.lines.length+' lines.')}catch(err){say('That file is not a tagger export.')}};
+
+$('seek').max=S.dur||MAXLEN;renderAll();drawPrompt();requestAnimationFrame(frame);
+</script>
+</html>

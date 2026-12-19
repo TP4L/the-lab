@@ -67,3 +67,18 @@ Invoke it with `/lab-coach`, or just describe a rep and let it trigger.
 rung it belongs to. Where a note reads as a mechanical gloss of the call itself,
 it's an inference from the framework's structure, not doctrine. Correct those in
 place; the calls and the situations they fit are the durable part.
+
+## Film tagger
+
+`public/film-tagger.html` is a browser tool for tagging clips against the
+Scramble Tagging Spec (v6). Load a clip of up to two minutes, fill in the header,
+then log Scramble, Them, Serve point, Score log, Ready and Drill lines by keyboard
+while you watch. It computes the numbers as counts first, lists every "?" call,
+draws the overlay (flag indicator, lower-thirds, running tally, end card) on the
+clip, and renders a video with the overlay burned in or on green screen.
+
+Video stays on the device. Tags are saved in the browser and export as Markdown,
+CSV or JSON.
+
+`cardputer/film-tagger-keypad` is optional firmware that makes an M5Stack
+Cardputer the tagging keypad.
