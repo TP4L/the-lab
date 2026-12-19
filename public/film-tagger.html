@@ -63,6 +63,7 @@ select.unk{border-color:var(--red);border-width:2px}
 .tile .sub{font-size:12px;color:var(--muted);font-weight:600}
 .tile.hi{background:var(--ink);color:var(--bone)}.tile.hi .sub{color:var(--lime)}
 #status{min-height:22px;font-size:13px;font-weight:700}
+body.watch header{display:none}body.watch .grid{grid-template-columns:1fr}body.watch .grid>section:last-child{display:none}body.watch #stage{max-height:68vh;margin:auto}
 @media(max-width:1000px){.grid{grid-template-columns:1fr}}
 </style>
 <main>
@@ -115,6 +116,9 @@ select.unk{border-color:var(--red);border-width:2px}
     <p class="muted">Plays the clip once in real time and records it. Keep this tab in front until it finishes. Set Background to green screen on the Overlay tab to get the graphics alone for your editor.</p>
     <h3>Report and data</h3>
     <div class="row"><button id="xmd">Report (.md)</button><button id="xcopy">Copy report</button><button id="xcsv">Tags (.csv)</button><button id="xjson">Tags (.json)</button><button id="ijson">Import .json</button><input type="file" id="jfile" accept=".json,application/json" hidden></div>
+    <h3>Device log (Cardputer or Tab5)</h3>
+    <div class="row"><button id="idev">Import device log (.csv)</button><label class="muted">Shift times by <input id="devoff" type="number" step="0.1" value="0" style="width:80px"> s</label><input type="file" id="dfile" accept=".csv,.txt" hidden></div>
+    <p class="muted">Press the sync button on the device the moment you press play on the clip. Then times match with no shift. Rows are added to the clip that is open now.</p>
     <p id="status" role="status"></p>
   </div>
 </section>
@@ -230,7 +234,7 @@ function drawPrompt(){
  const cur=f[2]!=='text'&&pr.line[f[0]]?' <span class="muted">(Enter keeps '+esc(pr.line[f[0]])+')</span>':'';
  el.innerHTML='<div class="ttl" style="color:var(--teal)">'+esc(d.name.toUpperCase())+' LINE · '+ft(pr.line.t)+' · '+(pr.i+1)+' of '+d.fields.length+'</div><div>'+chips+'</div><div class="q">'+esc(f[1])+cur+'</div><div>'+body+'</div><div class="muted" style="font-size:12px;margin-top:6px"><kbd>Enter</kbd> skip · <kbd>⌫</kbd> back · <kbd>Esc</kbd> or <kbd>`</kbd> cancel</div>';
 }
-$('legend').innerHTML='<b>Lines</b> <kbd>S</kbd> Scramble <kbd>X</kbd> flag off <kbd>H</kbd> Hands light <kbd>J</kbd> light off <kbd>T</kbd> Them <kbd>V</kbd> Serve point <kbd>P</kbd> Point (score log) <kbd>W</kbd>/<kbd>L</kbd> point won/lost <kbd>R</kbd> Ready <kbd>D</kbd> Drill feed <kbd>Z</kbd> undo · <b>Shift</b> + a line key marks the moment now and you fill it in later<br><b>Clip</b> <kbd>Space</kbd> play/pause <kbd>,</kbd> <kbd>.</kbd> one second <kbd>;</kbd> <kbd>\'</kbd> one frame <kbd>-</kbd> <kbd>=</kbd> speed';
+$('legend').innerHTML='<b>Lines</b> <kbd>S</kbd> Scramble <kbd>X</kbd> flag off <kbd>H</kbd> Hands light <kbd>J</kbd> light off <kbd>T</kbd> Them <kbd>V</kbd> Serve point <kbd>P</kbd> Point (score log) <kbd>W</kbd>/<kbd>L</kbd> point won/lost <kbd>R</kbd> Ready <kbd>D</kbd> Drill feed <kbd>Z</kbd> undo · <b>Shift</b> + a line key marks the moment now and you fill it in later<br><b>Clip</b> <kbd>Space</kbd> play/pause <kbd>B</kbd> replay last 3 s at half speed <kbd>F</kbd> watch mode <kbd>,</kbd> <kbd>.</kbd> one second <kbd>;</kbd> <kbd>\'</kbd> one frame <kbd>-</kbd> <kbd>=</kbd> speed';
 document.addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey)return;
  const tag=e.target.tagName;
@@ -247,12 +251,16 @@ document.addEventListener('keydown',e=>{
  else if(k==='=')stepSpeed(1);
  else if(k==='x')flagOff();
  else if(k==='j')lightOff();
+ else if(k==='b')replay();
+ else if(k==='f')document.body.classList.toggle('watch');
  else if(k==='w'||k==='l')pointResult(k==='w'?'Won':'Lost');
  else if(k==='z')undo();
  else if(DEF[type]&&k.length===1){e.preventDefault();if(e.shiftKey)quickLog(type);else startLine(type)}
 });
 function quickLog(type){if(exporting)return;if(type==='V'&&S.header.feeds==='Yes'){say('Rallies start from feeds, so Serve points are skipped.');return}const l=newLine(type);S.lines.push(l);save();renderAll();say(DEF[type].name+' marked at '+ft(l.t)+'. Fill it in later on the Tags tab, blanks show in red.')}
 function flagOff(){const t=T();const open=linesOf('S').filter(l=>l.t<t).pop();if(!open){say('No scramble before this moment.');return}open.off=Math.round(t*10)/10;save();renderAll();say('Flag off at '+ft(open.off)+' for the scramble at '+ft(open.t))}
+let rp=null;
+function replay(){if(!hasVideo||exporting)return;const t=T();rp={end:t,speed:v.playbackRate};v.playbackRate=.5;seekTo(Math.max(0,t-3));v.play();say('Replaying the last 3 seconds at half speed')}
 function lightOff(){const t=T();const open=linesOf('H').filter(l=>l.t<t).pop();if(!open){say('No Hands line before this moment.');return}open.off=Math.round(t*10)/10;save();renderAll();say('Hands light off at '+ft(open.off))}
 function pointResult(r){const p=pointOf({t:T()});if(!p){say('Log a Point line first (P).');return}p.won=r;save();renderAll();say('Point at '+ft(p.t)+' marked '+r)}
 function undo(){if(!S.lines.length)return;let m=S.lines[0];for(const l of S.lines)if(l.seq>m.seq)m=l;S.lines=S.lines.filter(l=>l!==m);save();renderAll();say('Removed the '+DEF[m.type].name+' line at '+ft(m.t))}
@@ -520,6 +528,7 @@ function frame(){
  const t=T();
  if(!exporting){
   if(hasVideo&&!v.paused&&t>=S.dur-.02)v.pause();
+  if(rp&&(t>=rp.end||v.paused)){v.pause();v.playbackRate=rp.speed;rp=null}
   if(hasVideo&&document.activeElement!==$('seek'))$('seek').value=t;
   drawTL(t);$('clock').textContent=ft(t)+' / '+ft(S.dur);$('play').textContent=hasVideo&&!v.paused?'❚❚':'▶';
   if(!ov.width||!hasVideo){ov.width=1280;ov.height=720}
@@ -565,6 +574,19 @@ $('xjson').onclick=()=>dl(baseName()+'_tags.json',new Blob([JSON.stringify(S,nul
 $('xcsv').onclick=()=>{const q=x=>'"'+String(x??'').replace(/"/g,'""')+'"';const keys=['player','phase','state','trigger','blows','flagOn','ended','cause','first','cts','result','off','made','game','score','side','won','feet','paddle','face','reach','ball','pitch','wait','catch','entry','together'];
  const rows=[['clip','line','time_s',...keys].join(',')];for(const type of ORDER)for(const l of linesOf(type))rows.push([S.header.clipName,DEF[type].name,l.t,...keys.map(k=>l[k])].map(q).join(','));
  dl(baseName()+'_tags.csv',new Blob([rows.join('\n')],{type:'text/csv'}))};
+function importDevice(text,off){
+ let n=0;const rows=text.split(/\r?\n/).map(r=>r.trim()).filter(r=>r&&r[0]!=='#');
+ for(const r of rows){const c=r.split(',');const t=Math.max(0,Math.round(((parseFloat(c[0])||0)+off)*10)/10),ty=(c[1]||'').toUpperCase();
+  if(DEF[ty]){const l={id:uid(),type:ty,t,seq:++S.seq};DEF[ty].fields.forEach((f,i)=>{const a=c[i+2]??'';let val='';
+    if(a==='/')val='?';else if(a!==''){if(f[2]==='text')val=a;else if(f[2]==='player')val=names()[a==='2'?1:0];else{const o=f[2];val=o[a.toLowerCase()]??''}}
+    l[f[0]]=val});S.lines.push(l);n++}
+  else if(ty==='X'){const o=linesOf('S').filter(l=>l.t<t).pop();if(o){o.off=t;n++}}
+  else if(ty==='J'){const o=linesOf('H').filter(l=>l.t<t).pop();if(o){o.off=t;n++}}
+  else if(ty==='W'||ty==='L'){const p=pointOf({t});if(p){p.won=ty==='W'?'Won':'Lost';n++}}
+  else if(ty==='Z'){let m=null;for(const l of S.lines)if(!m||l.seq>m.seq)m=l;if(m){S.lines=S.lines.filter(x=>x!==m);n--}}}
+ save();renderAll();say('Imported '+n+' device rows.')}
+$('idev').onclick=()=>$('dfile').click();
+$('dfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)importDevice(await f.text(),parseFloat($('devoff').value)||0)};
 $('ijson').onclick=()=>$('jfile').click();
 $('jfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.lines)||!d.header)throw 0;const b=blank();save();S=Object.assign(b,d,{id:store.sessions[d.id]?uid():d.id||uid(),header:Object.assign(b.header,d.header),overlay:Object.assign(b.overlay,d.overlay)});detach();save();renderAll();say('Imported '+S.lines.length+' lines.')}catch(err){say('That file is not a tagger export.')}};
 

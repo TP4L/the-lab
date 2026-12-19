@@ -83,3 +83,9 @@ CSV or JSON.
 
 `cardputer/film-tagger-keypad` is optional firmware that makes an M5Stack
 Cardputer the tagging keypad.
+
+### Standalone loggers
+
+`cardputer/film-tagger-logger` and `tab5/film-tagger-logger` log tags on the device (SD card) while
+the film plays elsewhere. Tap or press the sync key when you press play, then import the file in the
+tagger's Export tab. Both share the tested engine in `shared/lab_core.h`.
