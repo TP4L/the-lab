@@ -10,10 +10,10 @@
 USBHIDKeyboard Keyboard;
 
 static const char *PAGES[2][7] = {
-    {"S scramble   X flag off", "T them       V serve pt", "P point      W/L result",
-     "R ready      D drill feed", "Z undo       / = ?", "Enter skip   Del back", "` cancel line"},
+    {"S scramble   X flag off", "H hands      J light off", "T them       V serve pt",
+     "P point      W/L result", "R ready      D drill feed", "Z undo       / = ?", "Enter skip   Del back"},
     {"Space  play / pause", ",  .   back / fwd 1 s", ";  '   back / fwd frame",
-     "-  =   slower / faster", "", "Answer each prompt with", "the letter on screen."}};
+     "-  =   slower / faster", "`      cancel a line", "Answer each prompt with", "the letter on screen."}};
 static int page = 0;
 
 static void drawPage() {

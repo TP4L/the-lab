@@ -72,10 +72,11 @@ place; the calls and the situations they fit are the durable part.
 
 `public/film-tagger.html` is a browser tool for tagging clips against the
 Scramble Tagging Spec (v6). Load a clip of up to two minutes, fill in the header,
-then log Scramble, Them, Serve point, Score log, Ready and Drill lines by keyboard
+then log Scramble, Hands, Them, Serve point, Score log, Ready and Drill lines by keyboard
 while you watch. It computes the numbers as counts first, lists every "?" call,
-draws the overlay (flag indicator, lower-thirds, running tally, end card) on the
-clip, and renders a video with the overlay burned in or on green screen.
+draws the overlay (Scramble and Hands lights, lower-thirds, running tally, end
+card) on the clip, and renders a video with the overlay burned in or on green
+screen, freezing on each scramble and hands line.
 
 Video stays on the device. Tags are saved in the browser and export as Markdown,
 CSV or JSON.

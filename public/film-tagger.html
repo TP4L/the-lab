@@ -40,7 +40,7 @@ td button{padding:2px 8px}
 @media(max-width:1000px){.grid{grid-template-columns:1fr}}
 </style>
 <main>
-<header><a href="/">← Decision engine</a><p class="eyebrow">THE LAB / COACH TOOLS / 03 · SCRAMBLE TAGGING SPEC v6</p><h1>Film tagger.</h1></header>
+<header><a href="/">← Decision engine</a><p class="eyebrow">THE LAB / COACH TOOLS / 03 · SCRAMBLE TAGGING SPEC</p><h1>Film tagger.</h1></header>
 <div class="grid">
 <section class="panel">
   <div id="stage">
@@ -78,7 +78,7 @@ td button{padding:2px 8px}
   <div class="tab" data-tab="Overlay">
     <p class="muted" style="margin-top:0">Edits show on the video straight away. Scrub to check each one.</p>
     <div id="oform"></div>
-    <h3>Lower-third text per scramble</h3><div id="otext"></div>
+    <h3>Lower-third text per scramble and hands line</h3><div id="otext"></div>
   </div>
 
   <div class="tab" data-tab="Export">
@@ -97,16 +97,17 @@ td button{padding:2px 8px}
 /* ---------- definitions ---------- */
 const YN={y:'Y',n:'N'};
 const DEF={
- S:{name:'Scramble',fields:[['player','Player','player'],['phase','Phase',{o:'Opening',t:'Transition',k:'Kitchen',h:'Hands'}],['state','State',{d:'D',n:'N',o:'O'}],['cause','Cause',{s:'Self',f:'Forced'}],['first','First ball',{m:'Miss',f:'Float',u:'Up'}],['cts','Contacts to Stabilize',{1:'1',2:'2',3:'3+',n:'Never'}],['result','Result',{w:'W',l:'L'}]]},
+ S:{name:'Scramble',fields:[['player','Player','player'],['side','Side',{s:'S',r:'R'}],['phase','Phase',{o:'Opening',t:'Transition',k:'Kitchen',h:'Hands'}],['state','State',{d:'D',n:'N',o:'O'}],['trigger','Trigger',{b:'Balance',l:'Line',s:'Shape'}],['cause','Cause',{s:'Self',f:'Forced'}],['first','First ball',{m:'Miss',f:'Float',u:'Up'}],['cts','Contacts to Stabilize',{1:'1',2:'2',3:'3+',n:'Never'}],['result','Result',{w:'W',l:'L'}]]},
+ H:{name:'Hands',fields:[['blows','Blows traded (count every contact)','text'],['flagOn','Flag on during it',YN],['ended','Ended',{r:'Reset',e:'Early reset',p:'Point over'}],['result','Result',{w:'W',l:'L'}]]},
  T:{name:'Them',fields:[['cause','Cause',{w:'WeForced',t:'TheyDid'}],['result','Result',{w:'W',l:'L'}]]},
  V:{name:'Serve point',fields:[['made','Made the line',YN]]},
  P:{name:'Score log',fields:[['game','Game number',{1:'1',2:'2',3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9'}],['score','Score before (us-them)','text'],['side','Side',{s:'S',r:'R'}],['won','Won/Lost',{w:'Won',l:'Lost'}]]},
  R:{name:'Ready',fields:[['feet','Feet',{s:'Set',t:'Timed',c:'Caught'}],['paddle','Paddle',{r:'Ready',d:'Down'}],['face','Face',{h:'Held',l:'Loose'}],['reach','Reach',YN],['ball','Ball',{s:'Solid',f:'Float',m:'Miss'}]]},
  D:{name:'Drill',fields:[['pitch','Pitch',{d:'Dead',f:'Float',m:'Miss'}],['wait','Wait',{y:'Y',n:'N',x:'n/a'}],['catch','Catch',{s:'Set',t:'Timed',c:'Caught',m:'Miss',x:'n/a'}],['entry','Entry',{b:'Balanced',r:'Rushed',n:'None'}],['together','Together',{y:'Y',n:'N',x:'n/a'}]]}
 };
-const ORDER=['P','S','T','V','R','D'];
-const HEAD=[['clipName','Clip','text'],['type','Clip type',['Match','Drill']],['format','Format',['Drill','Open play','League','Tournament']],['rc','Relative Challenge',['-3','-2','-1','0','+1','+2','+3']],['p1','Tracked player','text'],['p2','Partner','text'],['side','Court side',['Left','Right']],['venue','Venue','text'],['ball','Ball','text'],['gameTo','Games to',['11','15','21']]];
-const OVR=[['flag','Flag on/off indicator','check'],['lower','Lower-third per line','check'],['tally','Running tally','check'],['end','End card','check'],['title','Title','text'],['accent','Accent colour','color'],['lowerSecs','Lower-third seconds','num'],['endSecs','End card seconds','num'],['bg','Background',['Clip','Green screen']]];
+const ORDER=['P','S','H','T','V','R','D'];
+const HEAD=[['clipName','Clip','text'],['type','Clip type',['Match','Drill']],['format','Format',['Drill','Open play','League','Tournament']],['rc','Relative Challenge',['-3','-2','-1','0','+1','+2','+3']],['mode','Mode',['Doubles','Singles']],['feeds','Rallies start from feeds',['No','Yes']],['p1','Tracked player','text'],['p2','Partner','text'],['side','Court side',['Left','Right']],['venue','Venue','text'],['ball','Ball','text'],['gameTo','Games to',['11','15','21']],['handsGap','Hands light: gap (s)','text'],['handsMin','Hands light: minimum contacts','text']];
+const OVR=[['flag','Flag on/off indicator','check'],['lower','Lower-third per line','check'],['tally','Running tally','check'],['end','End card','check'],['title','Title','text'],['accent','Accent colour','color'],['lowerSecs','Lower-third seconds','num'],['endSecs','End card seconds','num'],['freezeSecs','Freeze on each scramble and hands line, seconds (0 = off)','num'],['bg','Background',['Clip','Green screen']]];
 const MAXLEN=120;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -120,12 +121,14 @@ const KEY='lab.tagger.v1';
 let store={current:null,sessions:{}};
 try{store=JSON.parse(localStorage.getItem(KEY))||store}catch(e){}
 function blank(name){return{id:uid(),created:Date.now(),seq:0,winStart:0,dur:0,
- header:{clipName:name||'',type:'Match',format:'Open play',rc:'0',p1:'',p2:'',side:'Left',venue:'',ball:'',gameTo:'11'},
- lines:[],overlay:{flag:true,lower:true,tally:true,end:true,title:'THE LAB',accent:'#75dbcc',lowerSecs:4,endSecs:5,bg:'Clip',custom:{}}}}
-let S=store.sessions[store.current]||blank();
+ header:{clipName:name||'',type:'Match',format:'Open play',rc:'0',mode:'Doubles',feeds:'No',p1:'',p2:'',side:'Left',venue:'',ball:'',gameTo:'11',handsGap:'0.7',handsMin:'3'},
+ lines:[],overlay:{flag:true,lower:true,tally:true,end:true,title:'THE LAB',accent:'#c8f031',lowerSecs:4,endSecs:5,freezeSecs:2,bg:'Clip',custom:{}}}}
+function norm(x){const b=blank();x.header=Object.assign(b.header,x.header);x.overlay=Object.assign(b.overlay,x.overlay);if(x.overlay.accent==='#75dbcc')x.overlay.accent='#c8f031';return x}
+let S=norm(store.sessions[store.current]||blank());
 function save(){syncResults();store.sessions[S.id]=S;store.current=S.id;try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}}
 function names(s){s=s||S;return[s.header.p1||'Player 1',s.header.p2||'Partner']}
-function optsOf(type,key){const f=DEF[type].fields.find(f=>f[0]===key)[2];if(f==='player'){const n=names();return{1:n[0],2:n[1]}}return f}
+function optsOf(type,key){const f=DEF[type].fields.find(f=>f[0]===key)[2];if(f==='player'){const n=names();return{1:n[0],2:n[1]}}if(key==='trigger'&&S.header.mode==='Singles')return{b:'Balance',l:'Line'};return f}
+function fieldsOf(type){const h=S.header;return DEF[type].fields.filter(f=>!(type==='S'&&f[0]==='player'&&h.mode==='Singles')&&!(type!=='P'&&f[0]==='side'&&h.feeds==='Yes'))}
 
 /* ---------- video ---------- */
 const v=$('v'),ov=$('ov'),ctx=ov.getContext('2d');
@@ -163,20 +166,23 @@ function stepSpeed(d){const s=$('speed');s.selectedIndex=Math.max(0,Math.min(s.o
 const byT=(a,b)=>a.t-b.t||a.seq-b.seq;
 const linesOf=(type,s)=>(s||S).lines.filter(l=>l.type===type).sort(byT);
 function pointOf(line,s){let p=null;for(const q of linesOf('P',s))if(q.t<=line.t+.001)p=q;return p}
-function syncResults(){for(const l of S.lines)if((l.type==='S'||l.type==='T')&&l.result===''){const p=pointOf(l);if(p&&known(p.won))l.result=p.won==='Won'?'W':'L'}}
+function syncResults(){for(const l of S.lines)if('SHT'.includes(l.type)&&l.result===''){const p=pointOf(l);if(p&&known(p.won))l.result=p.won==='Won'?'W':'L'}}
 function offTime(l,s){s=s||S;if(l.off!=null&&l.off>l.t)return l.off;
+ if(l.type==='H')return l.t+Math.max(parseInt(s.header.handsMin)||3,parseInt(l.blows)||0)*(parseFloat(s.header.handsGap)||.7);
  if(l.cts==='Never'){const nx=linesOf('P',s).find(p=>p.t>l.t+.001);return nx?nx.t:(s.dur||MAXLEN)}
  return l.t+3}
 function newLine(type){const l={id:uid(),type,t:Math.round(T()*10)/10,seq:++S.seq};for(const f of DEF[type].fields)l[f[0]]='';
- if(type==='P'){const P=linesOf('P');const last=P[P.length-1];l.game=last?last.game:'1'}return l}
+ if(type==='P'){const P=linesOf('P');const last=P[P.length-1];l.game=last?last.game:'1'}
+ if(type==='S'){if(S.header.mode==='Singles')l.player=names()[0];const p=pointOf(l);if(p&&known(p.side)&&S.header.feeds!=='Yes')l.side=p.side}
+ if(type==='H'&&linesOf('S').some(x=>l.t>=x.t&&l.t<offTime(x)))l.flagOn='Y';return l}
 
 /* ---------- tagging prompt ---------- */
 let pr=null; // {line,i,buf,resume}
-function startLine(type){if(exporting)return;const resume=hasVideo&&!v.paused;if(hasVideo)v.pause();pr={line:newLine(type),i:0,buf:'',resume};drawPrompt()}
+function startLine(type){if(exporting)return;if(type==='V'&&S.header.feeds==='Yes'){say('Rallies start from feeds, so Serve points are skipped.');return}const resume=hasVideo&&!v.paused;if(hasVideo)v.pause();pr={line:newLine(type),i:0,buf:'',resume};drawPrompt()}
 function finish(keep){const p=pr;pr=null;if(keep){S.lines.push(p.line);save();renderAll();drawPrompt();say(DEF[p.line.type].name+' line logged at '+ft(p.line.t))}else drawPrompt();if(p.resume&&hasVideo)v.play()}
-function answer(val){const f=DEF[pr.line.type].fields[pr.i];if(val!==undefined)pr.line[f[0]]=val;pr.i++;pr.buf='';if(pr.i>=DEF[pr.line.type].fields.length)finish(true);else drawPrompt()}
+function answer(val){const f=fieldsOf(pr.line.type)[pr.i];if(val!==undefined)pr.line[f[0]]=val;pr.i++;pr.buf='';if(pr.i>=fieldsOf(pr.line.type).length)finish(true);else drawPrompt()}
 function promptKey(e){
- const k=e.key,f=DEF[pr.line.type].fields[pr.i];
+ const k=e.key,f=fieldsOf(pr.line.type)[pr.i];
  if(k==='Escape'||k==='`'){finish(false);return}
  if(k==='Backspace'){if(f[2]==='text'&&pr.buf){pr.buf=pr.buf.slice(0,-1)}else if(pr.i>0){pr.i--;pr.buf=''}drawPrompt();return}
  if(k==='Enter'){answer(f[2]==='text'&&pr.buf?pr.buf:undefined);return}
@@ -188,7 +194,7 @@ function promptKey(e){
 function drawPrompt(){
  const el=$('prompt');el.classList.toggle('active',!!pr);
  if(!pr){el.innerHTML='<div class="ttl muted">READY TO TAG</div><div class="muted" style="margin-top:6px">Press a line key at the moment it happens. The clip pauses while you answer.</div>';return}
- const d=DEF[pr.line.type],f=d.fields[pr.i];
+ const d={name:DEF[pr.line.type].name,fields:fieldsOf(pr.line.type)},f=d.fields[pr.i];
  let chips='';for(let j=0;j<pr.i;j++){const val=pr.line[d.fields[j][0]];chips+='<span class="chip">'+esc(d.fields[j][1])+': <b>'+esc(val===''?'blank':val)+'</b></span>'}
  let body;
  if(f[2]==='text')body='<span class="opt">type it: <b>'+esc(pr.buf||pr.line[f[0]])+'</b>▌</span>';
@@ -196,7 +202,7 @@ function drawPrompt(){
  const cur=f[2]!=='text'&&pr.line[f[0]]?' <span class="muted">(Enter keeps '+esc(pr.line[f[0]])+')</span>':'';
  el.innerHTML='<div class="ttl" style="color:var(--teal)">'+esc(d.name.toUpperCase())+' LINE · '+ft(pr.line.t)+' · '+(pr.i+1)+' of '+d.fields.length+'</div><div>'+chips+'</div><div class="q">'+esc(f[1])+cur+'</div><div>'+body+'</div><div class="muted" style="font-size:12px;margin-top:6px"><kbd>Enter</kbd> skip · <kbd>⌫</kbd> back · <kbd>Esc</kbd> or <kbd>`</kbd> cancel</div>';
 }
-$('legend').innerHTML='<b>Lines</b> <kbd>S</kbd> Scramble <kbd>X</kbd> flag off <kbd>T</kbd> Them <kbd>V</kbd> Serve point <kbd>P</kbd> Point (score log) <kbd>W</kbd>/<kbd>L</kbd> point won/lost <kbd>R</kbd> Ready <kbd>D</kbd> Drill feed <kbd>Z</kbd> undo<br><b>Clip</b> <kbd>Space</kbd> play/pause <kbd>,</kbd> <kbd>.</kbd> one second <kbd>;</kbd> <kbd>\'</kbd> one frame <kbd>-</kbd> <kbd>=</kbd> speed';
+$('legend').innerHTML='<b>Lines</b> <kbd>S</kbd> Scramble <kbd>X</kbd> flag off <kbd>H</kbd> Hands light <kbd>J</kbd> light off <kbd>T</kbd> Them <kbd>V</kbd> Serve point <kbd>P</kbd> Point (score log) <kbd>W</kbd>/<kbd>L</kbd> point won/lost <kbd>R</kbd> Ready <kbd>D</kbd> Drill feed <kbd>Z</kbd> undo<br><b>Clip</b> <kbd>Space</kbd> play/pause <kbd>,</kbd> <kbd>.</kbd> one second <kbd>;</kbd> <kbd>\'</kbd> one frame <kbd>-</kbd> <kbd>=</kbd> speed';
 document.addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey)return;
  const tag=e.target.tagName;
@@ -212,18 +218,20 @@ document.addEventListener('keydown',e=>{
  else if(k==='-')stepSpeed(-1);
  else if(k==='=')stepSpeed(1);
  else if(k==='x')flagOff();
+ else if(k==='j')lightOff();
  else if(k==='w'||k==='l')pointResult(k==='w'?'Won':'Lost');
  else if(k==='z')undo();
  else if(DEF[type]&&k.length===1){e.preventDefault();startLine(type)}
 });
 function flagOff(){const t=T();const open=linesOf('S').filter(l=>l.t<t).pop();if(!open){say('No scramble before this moment.');return}open.off=Math.round(t*10)/10;save();renderAll();say('Flag off at '+ft(open.off)+' for the scramble at '+ft(open.t))}
+function lightOff(){const t=T();const open=linesOf('H').filter(l=>l.t<t).pop();if(!open){say('No Hands line before this moment.');return}open.off=Math.round(t*10)/10;save();renderAll();say('Hands light off at '+ft(open.off))}
 function pointResult(r){const p=pointOf({t:T()});if(!p){say('Log a Point line first (P).');return}p.won=r;save();renderAll();say('Point at '+ft(p.t)+' marked '+r)}
 function undo(){if(!S.lines.length)return;let m=S.lines[0];for(const l of S.lines)if(l.seq>m.seq)m=l;S.lines=S.lines.filter(l=>l!==m);save();renderAll();say('Removed the '+DEF[m.type].name+' line at '+ft(m.t))}
 function say(t){$('status').textContent=t;const el=$('prompt');if(!pr)el.innerHTML='<div class="ttl muted">READY TO TAG</div><div style="margin-top:6px;color:var(--teal)">'+esc(t)+'</div>'}
 
 /* ---------- analysis ---------- */
 function analyse(sessions){
- const A={P:[],S:[],T:[],V:[],R:[],D:[],sessions};
+ const A={P:[],S:[],H:[],T:[],V:[],R:[],D:[],sessions};
  for(const s of sessions){
   const P=linesOf('P',s),g=parseInt(s.header.gameTo)||11;let prev=null;
   const pts=P.map(p=>{const m=/(\d+)\D+(\d+)/.exec(p.score||'');const c={line:p,sess:s,side:p.side||'unlogged',game:known(p.game)?'Game '+p.game:'unlogged',court:s.header.side,stage:'unlogged',margin:'unlogged',hasS:false,lostS:false,carry:prev&&prev.lostS?'Carry':'Not carry'};
@@ -231,7 +239,7 @@ function analyse(sessions){
    prev=c;return c});
   A.P.push(...pts);
   const ptOf=l=>{let c=null;for(const q of pts)if(q.line.t<=l.t+.001)c=q;return c};
-  for(const type of['S','T','V','R','D'])for(const l of linesOf(type,s)){const pt=ptOf(l);A[type].push({line:l,pt,sess:s});if(type==='S'&&pt){pt.hasS=true;if(l.result==='L')pt.lostS=true}}
+  for(const type of['S','H','T','V','R','D'])for(const l of linesOf(type,s)){const pt=ptOf(l);A[type].push({line:l,pt,sess:s});if(type==='S'&&pt){pt.hasS=true;if(l.result==='L')pt.lostS=true}}
   // carry depends on lostS of previous point, which is only known after scrambles are attached
   pts.forEach((c,i)=>{c.carry=i>0&&pts[i-1].lostS?'Carry':'Not carry'});
  }
@@ -239,7 +247,7 @@ function analyse(sessions){
 }
 const cnt=(arr,key,vals)=>arr.filter(x=>vals.includes(x.line[key])).length;
 const kn=(arr,key)=>arr.filter(x=>known(x.line[key])).length;
-function matchNums(Sx,Tx,Vx,Px){
+function matchNums(Sx,Tx,Vx,Px,Hx=[]){const RS=['Reset','Early reset'],HF=Hx.filter(x=>x.line.flagOn==='Y'&&known(x.line.ended));
  return{
   entry:[Px.filter(p=>p.hasS).length,Px.length],
   self:[cnt(Sx,'cause',['Self']),kn(Sx,'cause')],
@@ -249,10 +257,11 @@ function matchNums(Sx,Tx,Vx,Px){
   steal:[cnt(Sx,'result',['W']),kn(Sx,'result')],
   forced:[cnt(Tx,'cause',['WeForced']),Px.length],
   cash:[cnt(Tx,'result',['W']),kn(Tx,'result')],
-  tcr:[cnt(Vx,'made',['Y']),kn(Vx,'made')]};
+  tcr:[cnt(Vx,'made',['Y']),kn(Vx,'made')],
+  fire:[Hx.length,Px.length],reset:[cnt(Hx,'ended',RS),kn(Hx,'ended')],fight:[cnt(HF,'ended',RS),HF.length]};
 }
 const fr=(r,pct=true)=>!r||!r[1]?'no data':r[0]+' of '+r[1]+(pct?' ('+Math.round(100*r[0]/r[1])+'%)':'');
-const MN=[['entry','Scramble Entry Rate'],['self','Self-Inflicted Share'],['survive','Survive Rate'],['recover','Recover Rate'],['steal','Steal Rate'],['forced','Scrambles Forced'],['cash','Cash Rate'],['tcr','Transition Completion Rate']];
+const MN=[['entry','Scramble Entry Rate'],['self','Self-Inflicted Share'],['survive','Survive Rate'],['recover','Recover Rate'],['steal','Steal Rate'],['forced','Scrambles Forced'],['cash','Cash Rate'],['tcr','Transition Completion Rate'],['fire','Firefights'],['reset','Reset Rate'],['fight','Fight Through Rate']];
 function readyNums(A){
  const R=A.R,o={n:R.length};
  o.notSet=[cnt(R,'feet',['Timed','Caught']),kn(R,'feet')];
@@ -291,12 +300,13 @@ const DIMS=[['Side',p=>p.side,null],['Phase',null,'phase'],['State',null,'state'
 function splits(A){
  const out=[];
  for(const[name,pf,lk]of DIMS){
-  const sv=x=>lk?(known(x.line[lk])?x.line[lk]:'unlogged'):x.pt?pf(x.pt):(name==='Court side'?x.sess.header.side:'unlogged');
+  const sv=x=>name==='Side'&&known(x.line.side)?x.line.side:lk?(known(x.line[lk])?x.line[lk]:'unlogged'):x.pt?pf(x.pt):(name==='Court side'?x.sess.header.side:'unlogged');
   const vals=[...new Set([...A.S.map(sv),...(lk?[]:A.P.map(pf))])].filter(x=>x!=='unlogged').sort();
   if(vals.length<2)continue;
   const rows=vals.map(val=>{const Sx=A.S.filter(x=>sv(x)===val);const pin=x=>x.pt&&pf(x.pt)===val;
-   const m=matchNums(Sx,lk?[]:A.T.filter(pin),lk?[]:A.V.filter(pin),lk?[]:A.P.filter(p=>pf(p)===val));const pct=Sx.length>=10;
-   return[val,Sx.length+(pct?'':' (count only)'),...MN.map(([k])=>lk&&['entry','forced','cash','tcr'].includes(k)?'n/a':fr(m[k],pct))]});
+   const m=matchNums(Sx,lk?[]:A.T.filter(pin),lk?[]:A.V.filter(pin),lk?[]:A.P.filter(p=>pf(p)===val),lk?[]:A.H.filter(pin));const pct=Sx.length>=10;
+   if(lk)m.entry=[new Set(Sx.filter(x=>x.pt).map(x=>x.pt)).size,A.P.length];
+   return[val,Sx.length+(pct?'':' (count only)'),...MN.map(([k])=>lk&&['forced','cash','tcr','fire','reset','fight'].includes(k)?'n/a':fr(m[k],pct))]});
   out.push({title:'Split by '+name,cols:[name,'Scrambles',...MN.map(x=>x[1])],rows});
  }
  return out;
@@ -306,19 +316,21 @@ function poolFor(scope){if(scope!=='pool')return[S];const all=Object.values(stor
 function lineRow(type,l,i,s){const n=names(s);const base=[ft(l.t)];
  if(type==='D')base.push(String(i%10+1));
  for(const f of DEF[type].fields)base.push(l[f[0]]===''?'':l[f[0]]);
- if(type==='S')base.push(l.off!=null?ft(l.off):'');return base}
-function lineCols(type){const c=['Time'];if(type==='D')c.push('Feed #');for(const f of DEF[type].fields)c.push(f[1]);if(type==='S')c.push('Flag off');return c}
+ if('SH'.includes(type))base.push(l.off!=null?ft(l.off):'');return base}
+function lineCols(type){const c=['Time'];if(type==='D')c.push('Feed #');for(const f of DEF[type].fields)c.push(f[1]);if(type==='S')c.push('Flag off');if(type==='H')c.push('Light off');return c}
 function report(scope){
  const sessions=poolFor(scope),A=analyse(sessions),h=S.header,n=names();
  const R={scopeNote:sessions.length>1?'Pool of '+sessions.length+' clips · Format '+h.format+' · Challenge '+band(h.rc):'This clip only'};
- R.header=[['Clip',h.clipName+(S.dur?' ('+ft(S.dur)+')':'')],['Format',h.format],['Relative Challenge',h.rc+' ('+band(h.rc)+')'],['Partner',h.p2],['Court side',h.side],['Venue and ball',[h.venue,h.ball].filter(Boolean).join(' · ')],['Tracked pair or player',h.p2?n[0]+' and '+n[1]:n[0]]];
+ R.header=[['Tags',S.confirmed?'Confirmed by the coach':'PROPOSED, not yet confirmed by the coach'],['Mode',h.mode+(h.mode==='Singles'?' (Shape does not apply)':'')+(h.feeds==='Yes'?' · rallies start from feeds, Side and Serve points skipped':'')],['Clip',h.clipName+(S.dur?' ('+ft(S.dur)+')':'')],['Format',h.format],['Relative Challenge',h.rc+' ('+band(h.rc)+')'],['Partner',h.p2],['Court side',h.side],['Venue and ball',[h.venue,h.ball].filter(Boolean).join(' · ')],['Tracked pair or player',h.p2?n[0]+' and '+n[1]:n[0]]];
  R.tables=ORDER.filter(t=>linesOf(t).length).map(t=>({title:DEF[t].name+' lines',cols:lineCols(t),rows:linesOf(t).map((l,i)=>lineRow(t,l,i))}));
  R.numbers=[];R.splits=[];R.grid=null;
- if(A.S.length||A.T.length||A.V.length||A.P.length){
-  const m=matchNums(A.S,A.T,A.V,A.P),rows=[['Scrambles logged',String(A.S.length)],['Points played (score log)',A.P.length?String(A.P.length):'none logged, entry and forced rates need the score log']];
+ if(A.S.length||A.T.length||A.V.length||A.P.length||A.H.length){
+  const m=matchNums(A.S,A.T,A.V,A.P,A.H),rows=[['Scrambles logged',String(A.S.length)],['Hands lines logged',String(A.H.length)],['Points played (score log)',A.P.length?String(A.P.length):'none logged, entry, forced and firefight rates need the score log']];
+  if(A.P.length&&h.feeds!=='Yes')rows.push(['Points served · returned',A.P.filter(p=>p.side==='S').length+' · '+A.P.filter(p=>p.side==='R').length]);
   for(const[k,label]of MN)rows.push([label,fr(m[k])]);
   rows.push(['Contacts to Stabilize',m.cts[0][2]?m.cts.map(c=>c[0]+': '+fr([c[1],c[2]])).join(' · '):'no data']);
   const notes=[];if(A.S.length<30)notes.push('Small sample, do not compare ('+A.S.length+' scrambles).');
+  if(A.H.length){const ov=A.H.filter(x=>x.line.flagOn==='Y');notes.push('Hands light: '+(parseInt(h.handsMin)||3)+' or more contacts, each within '+(parseFloat(h.handsGap)||.7)+' s. Overlaps with the Scramble flag: '+(ov.length?ov.map(x=>ft(x.line.t)).join(', '):'none')+'.')}
   R.numbers.push({title:'Match numbers',notes,rows});
   R.splits=splits(A);
   R.splitNote=A.S.length>=100?'The pool has 100 or more scrambles, so two-way splits are allowed. This tool only builds one-way splits.':'One split at a time. Two-way splits stay locked until the pool holds 100 scrambles (now '+A.S.length+'). A gap between two values is a lead, not a finding, until it repeats in a second batch.';
@@ -350,7 +362,7 @@ $('tabs').onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;renderAll()}
 function field(obj,[key,label,kind],attr){const val=obj[key];let inp;
  if(Array.isArray(kind))inp='<select '+attr+'="'+key+'">'+kind.map(o=>'<option'+(String(val)===o?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select>';
  else if(kind==='check')return'<label style="display:block;margin:6px 0"><input type="checkbox" '+attr+'="'+key+'"'+(val?' checked':'')+'> '+esc(label)+'</label>';
- else inp='<input '+attr+'="'+key+'" type="'+(kind==='num'?'number':kind)+'" value="'+esc(val)+'"'+(kind==='num'?' min="1" max="20" step="0.5"':'')+'>';
+ else inp='<input '+attr+'="'+key+'" type="'+(kind==='num'?'number':kind)+'" value="'+esc(val)+'"'+(kind==='num'?' min="0" max="20" step="0.5"':'')+'>';
  return'<label>'+esc(label)+(key==='rc'?' · '+band(val):'')+inp+'</label>'}
 function drawHeader(){
  $('hform').innerHTML=HEAD.map(f=>field(S.header,f,'data-h')).join('');
@@ -359,25 +371,26 @@ function drawHeader(){
 }
 $('hform').onchange=e=>{const k=e.target.dataset.h;if(!k)return;S.header[k]=e.target.value;save();renderAll()};
 $('lib').onclick=e=>{const d=e.target.dataset;
- if(d.open){save();S=store.sessions[d.open];store.current=S.id;detach();save();renderAll();say('Opened tags for '+(S.header.clipName||'clip')+'. Choose its video to watch it.')}
+ if(d.open){save();S=norm(store.sessions[d.open]);store.current=S.id;detach();save();renderAll();say('Opened tags for '+(S.header.clipName||'clip')+'. Choose its video to watch it.')}
  else if(d.del){if(!confirm('Delete the tags for this clip?'))return;delete store.sessions[d.del];if(d.del===S.id){S=blank();detach()}save();renderAll()}
  else if(e.target.id==='newc'){save();S=blank();detach();save();renderAll()}};
 function detach(){hasVideo=false;v.removeAttribute('src');v.load();$('drop').hidden=false;$('winrow').hidden=true;$('seek').max=S.dur||MAXLEN;$('seek').value=0}
 function drawTags(){
  let h='';
  for(const type of ORDER){const L=linesOf(type);if(!L.length)continue;
+  if(!h)h='<label class="warn" style="display:block"><input type="checkbox" id="conf"'+(S.confirmed?' checked':'')+'> All tags are proposed until the coach confirms them. Tick when confirmed.</label>';
   h+='<h3>'+DEF[type].name+' lines ('+L.length+')</h3><div class="scroll"><table><tr>'+lineCols(type).map(c=>'<th>'+esc(c)+'</th>').join('')+'<th></th></tr>';
   L.forEach((l,i)=>{h+='<tr><td><input class="t" type="number" step="0.1" min="0" data-id="'+l.id+'" data-k="t" value="'+l.t+'"></td>';
    if(type==='D')h+='<td>'+(i%10+1)+'</td>';
    for(const f of DEF[type].fields){const val=l[f[0]];
     if(f[2]==='text')h+='<td><input class="sc" data-id="'+l.id+'" data-k="'+f[0]+'" value="'+esc(val)+'"></td>';
     else{const o=Object.values(optsOf(type,f[0]));if(known(val)&&!o.includes(val))o.push(val);h+='<td><select class="'+(known(val)?'':'unk')+'" data-id="'+l.id+'" data-k="'+f[0]+'">'+['','?',...o].map(x=>'<option'+(x===val?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select></td>'}}
-   if(type==='S')h+='<td><input class="t" type="number" step="0.1" min="0" data-id="'+l.id+'" data-k="off" value="'+(l.off??'')+'" placeholder="'+offTime(l).toFixed(1)+'"></td>';
+   if('SH'.includes(type))h+='<td><input class="t" type="number" step="0.1" min="0" data-id="'+l.id+'" data-k="off" value="'+(l.off??'')+'" placeholder="'+offTime(l).toFixed(1)+'"></td>';
    h+='<td><button data-go="'+l.t+'" title="Jump to this moment">▶</button> <button data-rm="'+l.id+'" title="Delete line">✕</button></td></tr>'});
   h+='</table></div>'}
  $('tags').innerHTML=h||'<p class="muted">No lines yet. Load a clip, fill in the Header, then press a line key while you watch.</p>';
 }
-$('tags').onchange=e=>{const d=e.target.dataset;if(!d.id)return;const l=S.lines.find(x=>x.id===d.id);
+$('tags').onchange=e=>{const d=e.target.dataset;if(e.target.id==='conf'){S.confirmed=e.target.checked;save();return}if(!d.id)return;const l=S.lines.find(x=>x.id===d.id);
  if(d.k==='t')l.t=Math.max(0,+e.target.value||0);else if(d.k==='off')l.off=e.target.value===''?null:+e.target.value;else l[d.k]=e.target.value;
  save();renderAll()};
 $('tags').onclick=e=>{const d=e.target.dataset;if(d.go)seekTo(+d.go);else if(d.rm){S.lines=S.lines.filter(x=>x.id!==d.rm);save();renderAll()}};
@@ -395,10 +408,10 @@ $('nums').onclick=e=>{if(e.target.dataset.go)seekTo(+e.target.dataset.go)};
 $('scope').onchange=drawNums;
 function drawOverlayTab(){
  $('oform').innerHTML='<div>'+OVR.slice(0,4).map(f=>field(S.overlay,f,'data-o')).join('')+'</div><div class="form" style="margin-top:8px">'+OVR.slice(4).map(f=>field(S.overlay,f,'data-o')).join('')+'</div><div class="row"><button id="pend">Preview end card</button></div>';
- const L=linesOf('S');
+ const L=S.lines.filter(l=>'SH'.includes(l.type)).sort(byT);
  $('otext').innerHTML=L.length?L.map(l=>'<div class="row"><button data-go="'+l.t+'">'+ft(l.t)+'</button><input style="flex:1" data-c="'+l.id+'" value="'+esc(S.overlay.custom[l.id]||'')+'" placeholder="'+esc(lowerText(l)[0])+'"></div>').join(''):'<p class="muted">Scramble lines show up here so you can reword what the lower-third says.</p>';
 }
-$('oform').onchange=e=>{const k=e.target.dataset.o;if(!k)return;const kind=OVR.find(f=>f[0]===k)[2];S.overlay[k]=kind==='check'?e.target.checked:kind==='num'?Math.max(1,+e.target.value||1):e.target.value;save()};
+$('oform').onchange=e=>{const k=e.target.dataset.o;if(!k)return;const kind=OVR.find(f=>f[0]===k)[2];S.overlay[k]=kind==='check'?e.target.checked:kind==='num'?Math.max(0,+e.target.value||0):e.target.value;save()};
 $('oform').oninput=e=>{if(e.target.dataset.o==='accent'||e.target.dataset.o==='title')S.overlay[e.target.dataset.o]=e.target.value};
 let endPreview=0;
 $('oform').onclick=e=>{if(e.target.id==='pend')endPreview=performance.now()+3500};
@@ -408,48 +421,54 @@ function renderAll(){drawTabs();if(tab==='Header')drawHeader();if(tab==='Tags')d
 
 /* ---------- overlay drawing (preview and export share this) ---------- */
 function rr(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r)}
-function lowerText(l){const n=names();const who=l.type==='S'?(known(l.player)?l.player:'Our pair'):'';
- if(l.type==='S')return[[who,known(l.phase)?l.phase:null,known(l.cause)?(l.cause==='Self'?'Self-inflicted':'Forced'):null].filter(Boolean).join(' · '),[known(l.state)?'State '+l.state:null,known(l.first)?'First ball '+l.first:null,known(l.cts)?'Stabilize '+l.cts:null,known(l.result)?(l.result==='W'?'Stolen':'Lost'):null].filter(Boolean).join('   ')];
- if(l.type==='R')return[n[0],[l.feet,known(l.paddle)?'Paddle '+l.paddle:null,known(l.face)?'Face '+l.face:null,l.reach==='Y'?'Reach':null,l.ball].filter(known).join('   ')];
- return['Feed '+(linesOf('D').indexOf(l)%10+1),[known(l.pitch)?'Pitch '+l.pitch:null,known(l.catch)&&l.catch!=='n/a'?'Catch '+l.catch:null,known(l.entry)?'Entry '+l.entry:null].filter(Boolean).join('   ')]}
-function endRows(){const R=report('clip'),rows=[];for(const n of R.numbers)for(const r of n.rows){if(/no data|none logged/.test(r[1])||/^Points played/.test(r[0]))continue;rows.push([r[0],r[1].split(' · ')[0]])}
- return{rows:rows.slice(0,9),small:R.A.S.length>0&&R.A.S.length<30}}
-function drawOverlay(c,w,h,t,end){
+const CHAR='rgba(30,32,34,.88)',INK='#1e2022',BONE='#ece5d3',DIM='rgba(236,229,211,.6)';
+function lowerText(l){const n=names(),j=a=>a.filter(Boolean).join('   ');
+ if(l.type==='S')return[[known(l.player)?l.player:'Our pair',known(l.phase)?l.phase:null,known(l.cause)?(l.cause==='Self'?'Self-inflicted':'Forced'):null].filter(Boolean).join(' · '),j([known(l.trigger)?l.trigger:null,known(l.state)?'State '+l.state:null,known(l.first)?'First ball '+l.first:null,known(l.cts)?'Stabilize '+l.cts:null,known(l.result)?(l.result==='W'?'Stolen':'Lost'):null])];
+ if(l.type==='H')return[['Firefight',known(l.blows)?l.blows+' blows':null,known(l.ended)?l.ended:null].filter(Boolean).join(' · '),j([l.flagOn==='Y'?'Scramble flag on':null,known(l.result)?(l.result==='W'?'Won':'Lost'):null])];
+ if(l.type==='R')return[n[0],j([l.feet,known(l.paddle)?'Paddle '+l.paddle:null,known(l.face)?'Face '+l.face:null,l.reach==='Y'?'Reach':null,l.ball].map(x=>known(x)?x:null))];
+ return['Feed '+(linesOf('D').indexOf(l)%10+1),j([known(l.pitch)?'Pitch '+l.pitch:null,known(l.catch)&&l.catch!=='n/a'?'Catch '+l.catch:null,known(l.entry)?'Entry '+l.entry:null])]}
+function endRows(){const R=report('clip'),rows=[];for(const n of R.numbers)for(const r of n.rows){if(/no data|none logged/.test(r[1])||/^(Points|Hands lines)/.test(r[0]))continue;rows.push([r[0],r[1].split(' · ')[0]])}
+ return{rows:rows.slice(0,10),small:R.A.S.length>0&&R.A.S.length<30}}
+function drawOverlay(c,w,h,t,end,hold){
  const o=S.overlay,u=h/720,pad=28*u,font=(px,wt)=>{c.font=(wt||600)+' '+px*u+'px system-ui,sans-serif'};
  c.textBaseline='middle';c.textAlign='left';
- const SL=linesOf('S'),on=SL.find(l=>t>=l.t&&t<offTime(l));
+ const SL=linesOf('S'),HL=linesOf('H'),on=SL.find(l=>t>=l.t&&t<offTime(l)),hands=HL.find(l=>t>=l.t&&t<offTime(l));
  if(o.flag){
-  font(22,800);const label=on?'SCRAMBLE':'STABLE',tw=c.measureText(label).width,bw=tw+58*u,bh=44*u;
-  c.fillStyle=on?'#e5383b':'rgba(13,17,21,.78)';rr(c,pad,pad,bw,bh,bh/2);c.fill();
-  c.fillStyle=on?'#fff':o.accent;c.beginPath();c.arc(pad+22*u,pad+bh/2,7*u,0,7);c.fill();
-  c.fillStyle='#fff';c.fillText(label,pad+38*u,pad+bh/2+1*u);
-  if(o.title){font(13,700);c.fillStyle='rgba(255,255,255,.85)';c.fillText(o.title.toUpperCase(),pad+bw+12*u,pad+bh/2)}
+  const bh=44*u;let y=pad;
+  const light=(label,lit,extra)=>{font(22,800);const bw=c.measureText(label).width+58*u;
+   c.fillStyle=lit?o.accent:CHAR;rr(c,pad,y,bw,bh,bh/2);c.fill();
+   c.fillStyle=lit?INK:DIM;c.beginPath();c.arc(pad+22*u,y+bh/2,7*u,0,7);c.fill();c.fillText(label,pad+38*u,y+bh/2+1*u);
+   if(extra){font(13,700);c.fillStyle=BONE;c.fillText(extra,pad+bw+12*u,y+bh/2)}y+=bh+8*u};
+  light('SCRAMBLE',!!on,(o.title||'').toUpperCase());
+  if(HL.length)light('HANDS',!!hands,hands&&known(hands.blows)?hands.blows+' BLOWS':'');
   const them=linesOf('T').find(l=>t>=l.t&&t<l.t+2.5);
   if(them){font(16,700);const tx='THEM SCRAMBLING'+(known(them.cause)?' · '+(them.cause==='WeForced'?'WE FORCED IT':'THEY DID IT'):''),w2=c.measureText(tx).width+28*u;
-   c.fillStyle='rgba(13,17,21,.82)';rr(c,pad,pad+bh+8*u,w2,32*u,16*u);c.fill();c.fillStyle=o.accent;c.fillText(tx,pad+14*u,pad+bh+24*u)}
+   c.fillStyle=CHAR;rr(c,pad,y,w2,32*u,16*u);c.fill();c.fillStyle=o.accent;c.fillText(tx,pad+14*u,y+16*u)}
  }
- if(o.tally&&(SL.length||linesOf('T').length)){
+ if(o.tally&&(SL.length||HL.length||linesOf('T').length)){
   const sc=SL.filter(l=>l.t<=t),items=[['SCRAMBLES',sc.length],['STOLEN',sc.filter(l=>l.result==='W'&&t>=offTime(l)).length],['FORCED',linesOf('T').filter(l=>l.t<=t&&l.cause==='WeForced').length]];
-  const cw=108*u,bw=cw*items.length,bh=62*u,x=w-pad-bw;c.fillStyle='rgba(13,17,21,.78)';rr(c,x,pad,bw,bh,12*u);c.fill();c.textAlign='center';
-  items.forEach(([k,n],i)=>{font(26,800);c.fillStyle='#fff';c.fillText(n,x+cw*(i+.5),pad+24*u);font(11,700);c.fillStyle=o.accent;c.fillText(k,x+cw*(i+.5),pad+48*u)});c.textAlign='left';
+  if(HL.length)items.push(['FIREFIGHTS',HL.filter(l=>l.t<=t).length]);
+  const cw=108*u,bw=cw*items.length,bh=62*u,x=w-pad-bw;c.fillStyle=CHAR;rr(c,x,pad,bw,bh,12*u);c.fill();c.textAlign='center';
+  items.forEach(([k,n],i)=>{font(26,800);c.fillStyle=BONE;c.fillText(n,x+cw*(i+.5),pad+24*u);font(11,700);c.fillStyle=o.accent;c.fillText(k,x+cw*(i+.5),pad+48*u)});c.textAlign='left';
  }
  if(o.lower&&!end){
-  const cand=S.lines.filter(l=>'SRD'.includes(l.type)).sort(byT).filter(l=>t>=l.t&&t<l.t+(l.type==='S'?o.lowerSecs:1.6)).pop();
-  if(cand){const len=cand.type==='S'?o.lowerSecs:1.6,a=Math.min(1,(t-cand.t)/.25,(cand.t+len-t)/.25);let[a1,a2]=lowerText(cand);if(cand.type==='S'&&S.overlay.custom[cand.id])a1=S.overlay.custom[cand.id];
+  const len=l=>'SH'.includes(l.type)?o.lowerSecs:1.6;
+  const cand=hold||S.lines.filter(l=>'SHRD'.includes(l.type)).sort(byT).filter(l=>t>=l.t&&t<l.t+len(l)).pop();
+  if(cand){const a=hold?1:Math.min(1,(t-cand.t)/.25,(cand.t+len(cand)-t)/.25);let[a1,a2]=lowerText(cand);if(o.custom[cand.id])a1=o.custom[cand.id];
    c.globalAlpha=Math.max(0,a);font(30,800);const w1=c.measureText(a1).width;font(18,600);const w2=c.measureText(a2).width;
    const bw=Math.min(w-2*pad,Math.max(w1,w2)+44*u),bh=(a2?92:60)*u,y=h-pad-bh-(1-a)*14*u;
-   c.fillStyle='rgba(13,17,21,.86)';rr(c,pad,y,bw,bh,10*u);c.fill();c.fillStyle=cand.type==='S'?'#e5383b':o.accent;rr(c,pad,y,7*u,bh,[10*u,0,0,10*u]);c.fill();
-   c.fillStyle='#fff';font(30,800);c.fillText(a1,pad+24*u,y+(a2?32:30)*u,bw-36*u);if(a2){font(18,600);c.fillStyle='#c9d5dd';c.fillText(a2,pad+24*u,y+68*u,bw-36*u)}
+   c.fillStyle=CHAR;rr(c,pad,y,bw,bh,10*u);c.fill();c.fillStyle=o.accent;rr(c,pad,y,7*u,bh,[10*u,0,0,10*u]);c.fill();
+   c.fillStyle=BONE;font(30,800);c.fillText(a1,pad+24*u,y+(a2?32:30)*u,bw-36*u);if(a2){font(18,600);c.fillStyle=DIM;c.fillText(a2,pad+24*u,y+68*u,bw-36*u)}
    c.globalAlpha=1}
  }
  if(end&&o.end){
-  const E=endRows(),hd=S.header,rows=E.rows,bw=Math.min(w-2*pad,760*u),rh=40*u,bh=(150+rows.length*40+(E.small?34:0))*u,x=(w-bw)/2,y=(h-bh)/2;
-  c.fillStyle='rgba(6,9,12,.72)';c.fillRect(0,0,w,h);c.fillStyle='rgba(21,28,35,.96)';rr(c,x,y,bw,bh,18*u);c.fill();
-  font(14,700);c.fillStyle=o.accent;c.fillText((o.title||'THE LAB').toUpperCase()+' · SCRAMBLE REPORT',x+32*u,y+38*u);
-  font(30,800);c.fillStyle='#fff';c.fillText(names().filter((_,i)=>i===0||hd.p2).join(' and '),x+32*u,y+76*u,bw-64*u);
-  font(15,500);c.fillStyle='#9caab4';c.fillText([hd.format,'Challenge '+band(hd.rc),hd.side+' side',hd.venue].filter(Boolean).join(' · '),x+32*u,y+108*u,bw-64*u);
-  rows.forEach(([k,val],i)=>{const ry=y+150*u+i*rh;c.fillStyle='#29343e';c.fillRect(x+32*u,ry-rh/2,bw-64*u,1*u);font(18,500);c.fillStyle='#c9d5dd';c.textAlign='left';c.fillText(k,x+32*u,ry,bw*.5);font(19,800);c.fillStyle='#fff';c.textAlign='right';c.fillText(val,x+bw-32*u,ry,bw*.42);c.textAlign='left'});
-  if(E.small){font(14,700);c.fillStyle='#ffd98a';c.fillText('SMALL SAMPLE, DO NOT COMPARE',x+32*u,y+bh-26*u)}
+  const E=endRows(),hd=S.header,rows=E.rows,bw=Math.min(w-2*pad,760*u),rh=40*u,bh=(150+rows.length*40+34)*u,x=(w-bw)/2,y=(h-bh)/2;
+  c.fillStyle='rgba(12,13,14,.72)';c.fillRect(0,0,w,h);c.fillStyle='rgba(30,32,34,.97)';rr(c,x,y,bw,bh,18*u);c.fill();
+  font(14,700);c.fillStyle=o.accent;c.fillText('FROM '+(o.title||'THE LAB').toUpperCase()+' · SCRAMBLE REPORT',x+32*u,y+38*u);
+  font(30,800);c.fillStyle=BONE;c.fillText(names().filter((_,i)=>i===0||(hd.p2&&hd.mode!=='Singles')).join(' and '),x+32*u,y+76*u,bw-64*u);
+  font(15,500);c.fillStyle=DIM;c.fillText([hd.format,'Challenge '+band(hd.rc),hd.mode==='Singles'?'Singles':hd.side+' side',hd.venue].filter(Boolean).join(' · '),x+32*u,y+108*u,bw-64*u);
+  rows.forEach(([k,val],i)=>{const ry=y+150*u+i*rh;c.fillStyle='rgba(236,229,211,.15)';c.fillRect(x+32*u,ry-rh/2,bw-64*u,1*u);font(18,500);c.fillStyle=DIM;c.textAlign='left';c.fillText(k,x+32*u,ry,bw*.5);font(19,800);c.fillStyle=BONE;c.textAlign='right';c.fillText(val,x+bw-32*u,ry,bw*.42);c.textAlign='left'});
+  font(14,700);c.fillStyle=o.accent;c.fillText([E.small?'SMALL SAMPLE, DO NOT COMPARE':'',S.confirmed?'':'TAGS PROPOSED, NOT YET CONFIRMED'].filter(Boolean).join(' · '),x+32*u,y+bh-26*u,bw-64*u);
  }
 }
 function frame(){
@@ -481,10 +500,13 @@ $('xvid').onclick=async()=>{
  const done=new Promise(r=>rec.onstop=r);
  exporting=true;cancelX=false;$('xvid').disabled=true;$('xcancel').hidden=false;v.pause();v.playbackRate=1;
  const green=S.overlay.bg==='Green screen';
- const paint=(t,end)=>{if(green){c.fillStyle='#00b140';c.fillRect(0,0,cv.width,cv.height)}else c.drawImage(v,0,0,cv.width,cv.height);drawOverlay(c,cv.width,cv.height,t,end);ctx.clearRect(0,0,ov.width,ov.height);ctx.drawImage(cv,0,0,ov.width,ov.height)};
+ const paint=(t,end,hold)=>{if(green){c.fillStyle='#00b140';c.fillRect(0,0,cv.width,cv.height)}else c.drawImage(v,0,0,cv.width,cv.height);drawOverlay(c,cv.width,cv.height,t,end,hold);ctx.clearRect(0,0,ov.width,ov.height);ctx.drawImage(cv,0,0,ov.width,ov.height)};
  await new Promise(r=>{v.addEventListener('seeked',r,{once:true});v.currentTime=S.winStart});
  paint(0,false);rec.start(500);await v.play();
- await new Promise(r=>{const tick=()=>{const t=T();paint(t,false);say('Rendering '+ft(t)+' of '+ft(S.dur));if(cancelX||v.ended||t>=S.dur-.03){v.pause();r()}else requestAnimationFrame(tick)};tick()});
+ const fz=S.overlay.freezeSecs*1000,stops=fz>0?S.lines.filter(l=>'SH'.includes(l.type)).sort(byT):[];let si=0;
+ await new Promise(r=>{const tick=()=>{const t=T();
+  if(!cancelX&&si<stops.length&&t>=stops[si].t+.3){const L=stops[si++],t0=performance.now();v.pause();const hold=()=>{paint(t,false,L);say('Rendering freeze at '+ft(L.t));if(cancelX||performance.now()-t0>=fz){if(!cancelX)v.play();requestAnimationFrame(tick)}else requestAnimationFrame(hold)};hold();return}
+  paint(t,false);say('Rendering '+ft(t)+' of '+ft(S.dur));if(cancelX||v.ended||t>=S.dur-.03){v.pause();r()}else requestAnimationFrame(tick)};tick()});
  if(S.overlay.end&&!cancelX){const t0=performance.now(),len=S.overlay.endSecs*1000;await new Promise(r=>{const tick=()=>{paint(S.dur,true);say('Rendering end card');if(cancelX||performance.now()-t0>=len)r();else requestAnimationFrame(tick)};tick()})}
  rec.stop();await done;stream.getTracks().forEach(tr=>tr.stop());
  exporting=false;$('xvid').disabled=false;$('xcancel').hidden=true;v.playbackRate=+$('speed').value;
@@ -495,7 +517,7 @@ $('xcancel').onclick=()=>{cancelX=true};
 $('xmd').onclick=()=>dl(baseName()+'_report.md',new Blob([reportMD()],{type:'text/markdown'}));
 $('xcopy').onclick=async()=>{try{await navigator.clipboard.writeText(reportMD());say('Report copied.')}catch(e){say('Copy was blocked. Use the .md download.')}};
 $('xjson').onclick=()=>dl(baseName()+'_tags.json',new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));
-$('xcsv').onclick=()=>{const q=x=>'"'+String(x??'').replace(/"/g,'""')+'"';const keys=['player','phase','state','cause','first','cts','result','off','made','game','score','side','won','feet','paddle','face','reach','ball','pitch','wait','catch','entry','together'];
+$('xcsv').onclick=()=>{const q=x=>'"'+String(x??'').replace(/"/g,'""')+'"';const keys=['player','phase','state','trigger','blows','flagOn','ended','cause','first','cts','result','off','made','game','score','side','won','feet','paddle','face','reach','ball','pitch','wait','catch','entry','together'];
  const rows=[['clip','line','time_s',...keys].join(',')];for(const type of ORDER)for(const l of linesOf(type))rows.push([S.header.clipName,DEF[type].name,l.t,...keys.map(k=>l[k])].map(q).join(','));
  dl(baseName()+'_tags.csv',new Blob([rows.join('\n')],{type:'text/csv'}))};
 $('ijson').onclick=()=>$('jfile').click();
