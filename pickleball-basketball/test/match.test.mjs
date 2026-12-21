@@ -1,0 +1,158 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { allowed, dispatch, fresh, lineupProblems, outlook, parseCommand, replay, shuffleLineup, tiePair, totals, view, winner } from '../public/engine.js';
+import { createApp } from '../src/server.mjs';
+import { memoryStore, pgStore } from '../src/store.mjs';
+
+const locked = team => {
+  const data = structuredClone(fresh().teams[team]);
+  data.players.forEach((p, i) => { p.rating = String(3 + i / 10); });
+  data.captain = data.players[0].name;
+  return { type: 'team', team, data, lock: true };
+};
+const run = (actions, events = []) => actions.reduce((ev, a) => dispatch(ev, a)[0], events);
+const ready = () => run([locked(0), locked(1)]);
+const game = (a, b) => [{ type: 'start', team: 0 }, { type: 'final', scores: [a, b] }];
+
+test('doubles side-out: opening serve, second server, side out, point', () => {
+  let ev = run([{ type: 'start', team: 0 }], ready());
+  const rally = team => { ev = run([{ type: 'rally', team }], ev); const g = replay(ev).games[0]; return [g.scores.join('-'), g.serving, g.server]; };
+  assert.deepEqual(rally(0), ['1-0', 0, 2]);
+  assert.deepEqual(rally(1), ['1-0', 1, 1]); // opening team gets one server only
+  assert.deepEqual(rally(1), ['1-1', 1, 1]);
+  assert.deepEqual(rally(0), ['1-1', 1, 2]);
+  assert.deepEqual(rally(0), ['1-1', 0, 1]);
+});
+
+test('a won game blocks more rallies until confirmed, and undo reverses it', () => {
+  let ev = run([{ type: 'start', team: 0 }, ...Array(11).fill({ type: 'rally', team: 0 })], ready());
+  assert.throws(() => dispatch(ev, { type: 'rally', team: 0 }), /Confirm the final/);
+  ev = run([{ type: 'end' }], ev);
+  assert.deepEqual(totals(replay(ev)).total, [16, 0]);
+  ev = run([{ type: 'undo' }], ev);
+  assert.equal(replay(ev).games[0].done, false);
+  assert.throws(() => dispatch(ready(), { type: 'undo' }), /Nothing to undo/);
+});
+
+test('rulebook aggregate example: 62-56', () => {
+  const s = replay(run([[11, 8], [6, 11], [11, 9], [8, 11], [11, 7]].flatMap(([a, b]) => game(a, b)), ready()));
+  assert.deepEqual(totals(s).total, [62, 56]);
+  assert.equal(winner(s), 0);
+  assert.equal(outlook(s).clinched, true);
+});
+
+test('rulebook tie example goes to a rotating Showdown', () => {
+  let ev = run([[11, 9], [6, 11], [11, 9], [5, 11], [11, 9]].flatMap(([a, b]) => game(a, b)), ready());
+  assert.deepEqual(totals(replay(ev)).total, [59, 59]);
+  assert.equal(winner(replay(ev)), null);
+  ev = run([{ type: 'tieStart', team: 0 }], ev);
+  assert.deepEqual(tiePair(replay(ev)), ['Dave', 'Julie']);
+  ev = run(Array(3).fill({ type: 'tieRally', team: 0 }), ev);
+  assert.deepEqual(tiePair(replay(ev)), ['Pri', 'Sean']);
+  ev = run([...Array(8).fill({ type: 'tieRally', team: 0 }), { type: 'tieEnd' }], ev);
+  assert.equal(winner(replay(ev)), 0);
+});
+
+test('substitutions and timeouts follow the limits', () => {
+  let ev = run([{ type: 'start', team: 0 }], ready());
+  const sub = { type: 'sub', team: 0, out: 'Pri', in: 'Dave' };
+  assert.throws(() => dispatch(ev, sub), /reaches 6/);
+  assert.doesNotThrow(() => dispatch(ev, { ...sub, injury: true }));
+  ev = run(Array(6).fill({ type: 'rally', team: 0 }), ev);
+  const back = { type: 'sub', team: 0, out: 'Dave', in: 'Pri' };
+  ev = run([sub, back, sub], ev);
+  assert.throws(() => dispatch(ev, back), /all 3/);
+  ev = run([{ type: 'timeout', team: 1 }, { type: 'timeout', team: 1 }], ev);
+  assert.throws(() => dispatch(ev, { type: 'timeout', team: 1 }), /no timeouts/);
+});
+
+test('lineups: rules, shuffle, secrecy and permissions', () => {
+  const bad = locked(0);
+  bad.data.lineups[0] = ['Pri', 'Pri'];
+  assert.throws(() => dispatch([], bad));
+  const team = locked(0).data;
+  for (let i = 0; i < 50; i++) assert.deepEqual(lineupProblems({ ...team, lineups: shuffleLineup(team.players.map(p => p.name)) }), []);
+  const s = replay(ready());
+  assert.deepEqual(view(s, 'red').teams[0].lineups[0], ['', '']);
+  assert.equal(view(s, 'public').teams[1].players[0].rating, '');
+  assert.equal(view(s, 'red').teams[1].players[0].rating, '3');
+  assert.equal(allowed('blue', locked(1)), false);
+  assert.equal(allowed('blue', { type: 'rally', team: 0 }), false);
+  assert.throws(() => dispatch(run([{ type: 'start', team: 0 }], ready()), locked(0)), /frozen/);
+});
+
+test('command grammar', () => {
+  const s = fresh();
+  assert.deepEqual(parseCommand('Red wins 11–7', s), { type: 'final', scores: [7, 11] });
+  assert.deepEqual(parseCommand('blue rally', s), { type: 'rally', team: 0 });
+  assert.equal(parseCommand('delete database', s), null);
+});
+
+async function serve(store) {
+  const origin = 'http://lab.test', secret = 'x'.repeat(32);
+  const app = await createApp({ store, origin, secret });
+  await new Promise(done => app.server.listen(0, '127.0.0.1', done));
+  const base = `http://127.0.0.1:${app.server.address().port}`;
+  const client = () => {
+    let cookie = '';
+    return async (path, data, from = origin) => {
+      const r = await fetch(base + path, {
+        method: data ? 'POST' : 'GET', headers: { cookie, origin: from, 'content-type': 'application/json' }, body: data && JSON.stringify(data),
+      });
+      cookie = r.headers.get('set-cookie')?.split(';')[0] ?? cookie;
+      return [r.status, await r.json()];
+    };
+  };
+  return { app, client, secret };
+}
+
+async function fullFlow(store) {
+  const { app, client, secret } = await serve(store);
+  const host = client(), blue = client(), fan = client();
+  try {
+    assert.equal((await host('/api/match'))[0], 401);
+    assert.equal((await host('/api/login', { code: 'wrong' }))[0], 403);
+    assert.equal((await host('/api/login', { code: secret }, 'http://evil.test'))[0], 403);
+    assert.equal((await host('/api/login', { code: secret }))[0], 200);
+    let [, m] = await host('/api/match');
+    assert.equal(m.role, 'owner');
+
+    const [, invite] = await host('/api/invite', { role: 'blue' });
+    const token = invite.url.split('#invite=')[1];
+    assert.equal((await blue('/api/login', { invite: token }))[0], 200);
+    assert.equal((await client()('/api/login', { invite: token }))[0], 403, 'invites are single use');
+    assert.equal((await blue('/api/action', { action: locked(1), rev: m.rev }))[0], 403);
+    assert.equal((await blue('/api/action', { action: locked(0), rev: m.rev }))[0], 200);
+    [, m] = await host('/api/match');
+    [, m] = await host('/api/action', { action: locked(1), rev: m.rev });
+    [, m] = await host('/api/action', { action: { type: 'start', team: 0 }, rev: m.rev });
+    const rally = { action: { type: 'rally', team: 0 }, rev: m.rev, id: 'abc' };
+    [, m] = await host('/api/action', rally);
+    const [again, retry] = await host('/api/action', rally);
+    assert.equal(again, 200);
+    assert.deepEqual(retry.state.games[0].scores, [1, 0], 'a retried rally scores once');
+    assert.equal((await host('/api/action', { ...rally, id: 'def' }))[0], 409, 'stale scorer is rejected');
+
+    assert.equal((await fan('/api/match'))[0], 401);
+    [, m] = await host('/api/action', { action: { type: 'settings', public: true }, rev: m.rev });
+    const [open, seen] = await fan('/api/match');
+    assert.equal(open, 200);
+    assert.equal(seen.state.teams[0].players[0].rating, '');
+    assert.equal((await fan('/api/action', { action: { type: 'undo' }, rev: m.rev }))[0], 401);
+
+    const [, backup] = await host('/api/backup', {});
+    [, m] = await host('/api/action', { action: { type: 'reset' }, rev: m.rev });
+    const [restored, after] = await host('/api/restore', backup);
+    assert.equal(restored, 200);
+    assert.deepEqual(after.state.games[0].scores, [1, 0]);
+
+    await host('/api/revoke', { role: 'blue' });
+    const [, revoked] = await blue('/api/match');
+    assert.equal(revoked.role, 'public', 'revoked captain loses the role');
+  } finally {
+    await app.close();
+  }
+}
+
+test('server flow (memory store)', () => fullFlow(memoryStore()));
+test('server flow (PostgreSQL)', { skip: !process.env.TEST_DATABASE_URL }, () => fullFlow(pgStore(process.env.TEST_DATABASE_URL)));

@@ -1,0 +1,1180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07090f">
+<meta name="description" content="Live scoring, captain lineups and scoreboard for Pickleball Basketball">
+<title>THE LAB · Pickleball Basketball</title>
+<style>
+:root{color-scheme:dark;--bg:#07090f;--panel:#121724;--panel2:#1a2132;--line:#283248;--text:#f4f6fb;--muted:#97a3bb;--blue:#4d8dff;--red:#ff5d57;--lime:#d4ff3f;--ink:#111503;--r:18px;--num:"Bahnschrift","DIN Alternate","Roboto Condensed","Avenir Next Condensed","Arial Narrow",system-ui,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 0 -10%,#14295a 0,transparent 60%),radial-gradient(900px 500px at 100% -10%,#4a1620 0,transparent 60%),var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.35;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+h1,h2,h3{line-height:1.15;margin:0 0 10px}
+h1{font-size:clamp(28px,5vw,44px);letter-spacing:-1px}
+h2{font-size:20px}
+h3{font-size:15px}
+p{margin:6px 0 14px;color:var(--muted)}
+a{color:var(--lime)}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40}
+header{position:sticky;top:0;z-index:10;background:#07090fe6;backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.bar,nav,main{max-width:1100px;margin:auto;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.bar{display:flex;align-items:center;gap:10px;padding-top:10px;padding-bottom:6px}
+.brand{font:900 22px/1 var(--num);letter-spacing:.5px;text-decoration:none;color:var(--text);margin-right:auto}
+.brand i{color:var(--lime);font-style:normal}
+.brand small{display:block;font:700 9px system-ui;letter-spacing:2.6px;text-transform:uppercase;color:var(--muted);margin-top:3px}
+.conn{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.conn::before{content:"";width:8px;height:8px;border-radius:50%;background:#e8a33d}
+.conn.on::before{background:var(--lime);box-shadow:0 0 8px var(--lime)}
+.icon{border:1px solid var(--line);background:var(--panel);border-radius:10px;width:38px;height:36px}
+nav{display:flex;gap:4px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+nav a{white-space:nowrap;text-decoration:none;color:var(--muted);font-weight:700;font-size:14px;padding:7px 14px;border-radius:99px}
+nav a[aria-current]{background:var(--lime);color:var(--ink)}
+main{padding-top:18px;padding-bottom:80px}
+.boot{text-align:center;padding:80px 0}
+
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:14px;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.grid>.card{margin:0}
+.grid{margin-bottom:14px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{border:1px solid var(--line);background:var(--panel2);border-radius:12px;padding:10px 16px;font-weight:750}
+.btn:hover:not(:disabled){border-color:#4a5a7d}
+.btn.primary{background:var(--lime);border-color:var(--lime);color:var(--ink)}
+.btn.ghost{background:transparent;padding:7px 12px;font-size:13px}
+.btn.big{font-size:18px;padding:16px 22px;flex:1}
+.btn.blue{background:#1d3b7a;border-color:var(--blue);color:#fff}
+.btn.red{background:#7a2420;border-color:var(--red);color:#fff}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:2px 10px;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.tag.live{background:var(--red);border-color:var(--red);color:#fff;animation:pulse 1.4s infinite}
+.tag.ok{color:var(--lime);border-color:var(--lime)}
+.blue-t{color:var(--blue)}
+.red-t{color:var(--red)}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.callout{border-left:4px solid var(--lime);background:#1d2613;border-radius:10px;padding:11px 14px;margin:12px 0;color:#e4f3bc;font-weight:600}
+.callout.warn{border-color:#ffb020;background:#2c2210;color:#ffe0a8}
+
+/* Scoreboard */
+.board{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:stretch;border:1px solid var(--line);border-radius:24px;overflow:hidden;background:var(--panel);margin-bottom:14px}
+.side{padding:16px 10px 14px;text-align:center;min-width:0}
+.side.s0{background:linear-gradient(135deg,#12398a,#0f1a35 75%)}
+.side.s1{background:linear-gradient(225deg,#8a1f1f,#331319 75%)}
+.side .name{font:800 13px system-ui;letter-spacing:2px;text-transform:uppercase}
+.num{font:800 clamp(72px,17vw,150px)/.95 var(--num);font-variant-numeric:tabular-nums;letter-spacing:-2px;text-shadow:0 6px 30px #0008}
+.num.pop{animation:pop .45s cubic-bezier(.2,2,.4,1)}
+.pair{font-weight:750;overflow-wrap:anywhere}
+.mid{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;padding:10px 6px;background:var(--bg);min-width:84px;text-align:center}
+.mid strong{font:800 22px var(--num)}
+.ball{display:inline-block;width:13px;height:13px;border-radius:50%;background:var(--lime);box-shadow:0 0 12px var(--lime);vertical-align:-1px;margin-right:6px;animation:bounce .9s infinite alternate}
+.serving{min-height:22px;font-size:12px;font-weight:800;color:var(--lime);letter-spacing:1px;text-transform:uppercase}
+.call{font:800 34px var(--num);letter-spacing:2px}
+.banner{text-align:center;font:900 clamp(20px,4vw,30px)/1.1 var(--num);letter-spacing:4px;text-transform:uppercase;color:var(--ink);background:var(--lime);border-radius:12px;padding:10px;margin-bottom:14px;animation:pulse 1.2s infinite}
+
+.rally{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px}
+.rally button{min-height:124px;border-radius:22px;border:2px solid;font:900 24px/1.1 var(--num);letter-spacing:1px;text-transform:uppercase;color:#fff;transition:transform .08s}
+.rally button:active:not(:disabled){transform:scale(.96)}
+.rally button span{display:block;font:700 12px system-ui;letter-spacing:.5px;opacity:.85;margin-top:6px;text-transform:none}
+.rally .r0{background:linear-gradient(160deg,#2a6cf0,#143a8f);border-color:#7fadff}
+.rally .r1{background:linear-gradient(160deg,#f0443d,#8f1a18);border-color:#ff9a95}
+
+.strip{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:14px}
+.cell{border:1px solid var(--line);border-radius:12px;background:var(--panel);text-align:center;padding:8px 2px;font-size:11px;color:var(--muted)}
+.cell b{display:block;font:800 21px var(--num);color:var(--text)}
+.cell.now{border-color:var(--lime);box-shadow:0 0 0 1px var(--lime) inset}
+.cell.w0{background:#12275a}
+.cell.w1{background:#4a1718}
+
+input,select{width:100%;min-width:0;background:#0b0f19;border:1px solid var(--line);border-radius:10px;padding:10px 11px}
+label{display:block;font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);margin:10px 0 5px}
+.check{display:flex;gap:9px;align-items:center;text-transform:none;font-size:14px;letter-spacing:0}
+.check input{width:20px;height:20px}
+.roster{display:grid;grid-template-columns:1.3fr .7fr 1fr;gap:6px;margin-bottom:6px}
+.lineup{display:grid;grid-template-columns:42px 1fr 1fr;gap:6px;align-items:center;margin-bottom:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:13px;background:#0b0f19}
+.chip.ok{border-color:var(--lime)}
+.chip.bad{border-color:#ffb020;color:#ffd48a}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted)}
+td,th{padding:9px 6px;border-bottom:1px solid var(--line)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.log{max-height:280px;overflow:auto;margin:0;padding:0;list-style:none}
+.log li{padding:7px 0 7px 12px;border-left:3px solid var(--line);margin-bottom:4px;font-size:14px}
+.log li.t0{border-color:var(--blue)}
+.log li.t1{border-color:var(--red)}
+.chart{width:100%;height:auto;display:block}
+.chart text{fill:var(--muted);font:11px system-ui}
+
+#toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,160%);visibility:hidden;max-width:92vw;background:var(--text);color:#0b0f19;font-weight:700;border-radius:12px;padding:12px 18px;z-index:50;transition:.25s}
+#toast.show{transform:translate(-50%,0);visibility:visible}
+#splash{position:fixed;inset:0;z-index:45;display:grid;place-items:center;pointer-events:none;font:900 clamp(44px,12vw,130px)/1 var(--num);text-align:center;text-transform:uppercase;text-shadow:0 8px 40px #000;padding:20px}
+#splash span{animation:splash 1.5s forwards}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:var(--r);width:min(440px,92vw);padding:20px}
+dialog::backdrop{background:#000b}
+
+body.tv header{display:none}
+body.tv main{max-width:none;padding:2vw}
+body.tv .num{font-size:min(24vw,46vh)}
+body.tv .side .name{font-size:2vw}
+body.tv .pair{font-size:2.4vw}
+body.tv .call{font-size:4vw}
+body.tv .cell b{font-size:2.6vw}
+
+@media(max-width:700px){.grid{grid-template-columns:minmax(0,1fr)}.mid{min-width:58px}.mid strong{font-size:18px}.strip{gap:5px}.card{padding:14px}.roster{grid-template-columns:1fr 70px}.roster input:nth-child(3){grid-column:span 2;margin-bottom:6px}}
+@keyframes pop{0%{transform:scale(1.35);color:var(--lime)}100%{transform:none}}
+@keyframes pulse{50%{opacity:.7}}
+@keyframes bounce{to{transform:translateY(-4px)}}
+@keyframes splash{0%{opacity:0;transform:scale(.4)}18%{opacity:1;transform:scale(1.06)}30%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-30px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#fx{display:none}}
+</style>
+</head>
+<body>
+<canvas id="fx" aria-hidden="true"></canvas>
+<header>
+  <div class="bar">
+    <a class="brand" href="#live">THE LAB<i>.</i><small>Pickleball Basketball</small></a>
+    <span id="conn" class="conn" role="status">Connecting</span>
+    <button id="sound" class="icon" data-do="sound" aria-label="Toggle sound"></button>
+    <button id="who" class="btn ghost" data-do="account" hidden></button>
+  </div>
+  <nav id="nav" aria-label="Sections"></nav>
+</header>
+<main id="main"><p class="boot">Warming up the court…</p></main>
+<div id="toast" role="alert"></div>
+<div id="splash" aria-live="assertive"></div>
+<dialog id="dialog"></dialog>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script type="module">
+window.LAB_DEMO = true;
+// Pure rules engine. The server and the browser both run this file.
+// Match state is always replay(events), so undo is just "drop the last event".
+
+const TEAMS = ['Team Blue', 'Team Red'];
+const BONUS = 5;
+const MAX_SUBS = 3;
+const MAX_TIMEOUTS = 2;
+const ROSTERS = [['Pri', 'Jayson', 'Zuni', 'Rehman', 'Dave'], ['Sean', 'Brad', 'Josh', 'Carla', 'Julie']];
+const PAIRS = [[0, 1], [2, 3], [4, 0], [1, 2], [3, 4]];
+const RANK_LABELS = ['Highest', 'Lowest', '2nd highest', '2nd lowest', 'Middle'];
+const PLAY = ['start', 'rally', 'adjust', 'serve', 'timeout', 'sub', 'end', 'final', 'tieStart', 'tieEnd'];
+
+function fresh() {
+  return {
+    title: 'Pickleball Basketball', date: '', public: false,
+    teams: ROSTERS.map(names => ({
+      captain: '', locked: false, rank: [],
+      players: names.map(name => ({ name, rating: '', duprId: '' })),
+      lineups: PAIRS.map(p => p.map(i => names[i])),
+    })),
+    games: Array.from({ length: 5 }, () => ({
+      scores: [0, 0], started: false, done: false, active: [[], []],
+      serving: 0, server: 2, subs: [], timeouts: [], sideOut: false,
+    })),
+    tie: { scores: [0, 0], started: false, done: false, serving: 0 },
+    log: [], timeline: [], players: [{}, {}],
+  };
+}
+
+const fail = msg => { throw new Error(msg); };
+const isTeam = t => t === 0 || t === 1;
+const str = (v, n) => String(v ?? '').trim().slice(0, n);
+
+const isFinal = ([a, b]) => {
+  const hi = Math.max(a, b), lo = Math.min(a, b);
+  return hi >= 11 && hi - lo >= 2 && (hi === 11 || hi - lo === 2);
+};
+const started = s => s.games.some(g => g.started);
+const liveIndex = s => s.games.findIndex(g => g.started && !g.done);
+const nextIndex = s => s.games.findIndex(g => !g.done);
+
+function totals(s) {
+  const points = [0, 0], wins = [0, 0];
+  let completed = 0;
+  for (const g of s.games) {
+    points[0] += g.scores[0];
+    points[1] += g.scores[1];
+    if (g.done) { completed++; wins[g.scores[0] > g.scores[1] ? 0 : 1]++; }
+  }
+  return { points, wins, completed, total: points.map((p, t) => p + wins[t] * BONUS) };
+}
+
+const tieNeeded = s => {
+  const t = totals(s);
+  return t.completed === 5 && t.total[0] === t.total[1];
+};
+
+function winner(s) {
+  const t = totals(s);
+  if (t.completed < 5) return null;
+  if (t.total[0] !== t.total[1]) return t.total[0] > t.total[1] ? 0 : 1;
+  return s.tie.done ? (s.tie.scores[0] > s.tie.scores[1] ? 0 : 1) : null;
+}
+
+// Largest swing left in one game: 11-0 plus the win bonus.
+function outlook(s) {
+  const t = totals(s), left = 5 - t.completed, diff = t.total[0] - t.total[1];
+  const lead = diff === 0 ? null : diff > 0 ? 0 : 1;
+  if (left === 0) return { lead, margin: Math.abs(diff), left, clinched: lead !== null };
+  return { lead, margin: Math.abs(diff), left, clinched: lead !== null && Math.abs(diff) > left * (11 + BONUS) };
+}
+
+const tieRound = s => Math.floor((s.tie.scores[0] + s.tie.scores[1]) / 3);
+const tiePair = s => s.teams.map(t => t.rank[tieRound(s) % 5] || '');
+
+function rankPlayers(team) {
+  const a = [...team.players].sort((x, y) => Number(y.rating) - Number(x.rating) || x.name.localeCompare(y.name));
+  return [a[0], a[4], a[1], a[3], a[2]].map(p => p.name);
+}
+
+function startCounts(team) {
+  const c = Object.fromEntries(team.players.map(p => [p.name, 0]));
+  team.lineups.flat().forEach(n => { if (n in c) c[n]++; });
+  return c;
+}
+
+function lineupProblems(team) {
+  const out = [];
+  const names = team.players.map(p => p.name.toLowerCase());
+  if (names.some(n => !n) || new Set(names).size !== 5) out.push('Give all five players unique names.');
+  if (team.players.some(p => !(Number(p.rating) > 0 && Number(p.rating) <= 10))) out.push('Enter a rating for every player.');
+  if (!team.captain) out.push('Choose a captain.');
+  if (team.lineups.some(l => l[0] === l[1])) out.push('A player cannot partner with themselves.');
+  if (Object.values(startCounts(team)).some(n => n !== 2)) out.push('Every player must start exactly twice.');
+  return out;
+}
+
+// A random legal schedule: each player starts twice, no pair repeats.
+function shuffleLineup(names, random = Math.random) {
+  const order = [...names];
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return PAIRS.map(p => p.map(i => order[i]));
+}
+
+const canSubNow = (g, injury) => injury || Math.max(...g.scores) >= 6;
+const subsUsed = (s, t) => s.games.reduce((n, g) => n + g.subs.filter(x => x.team === t && !x.injury).length, 0);
+const timeoutsUsed = (s, t) => s.games.reduce((n, g) => n + g.timeouts.filter(x => x === t).length, 0);
+
+function cleanTeam(input, lock) {
+  if (!input || !Array.isArray(input.players) || input.players.length !== 5) fail('Exactly five players are required.');
+  if (!Array.isArray(input.lineups) || input.lineups.length !== 5) fail('Exactly five lineups are required.');
+  const players = input.players.map(p => ({ name: str(p?.name, 40), rating: str(p?.rating, 8), duprId: str(p?.duprId, 40) }));
+  const names = players.map(p => p.name);
+  if (names.some(n => !n) || new Set(names.map(n => n.toLowerCase())).size !== 5) fail('All five names must be filled and unique.');
+  if (players.some(p => p.rating !== '' && !(Number(p.rating) > 0 && Number(p.rating) <= 10))) fail('Ratings must be between 0 and 10.');
+  const lineups = input.lineups.map(pair => {
+    if (!Array.isArray(pair) || pair.length !== 2 || pair.some(n => !names.includes(n))) fail('Lineup contains an unknown player.');
+    return [pair[0], pair[1]];
+  });
+  const team = { players, lineups, captain: names.includes(input.captain) ? input.captain : '', locked: false, rank: [] };
+  if (lock) {
+    const problems = lineupProblems(team);
+    if (problems.length) fail(problems[0]);
+    team.locked = true;
+    team.rank = rankPlayers(team);
+  }
+  return team;
+}
+
+const note = (s, at, text, team = null) => { s.log.unshift({ at, text, team }); if (s.log.length > 150) s.log.pop(); };
+
+function credit(s, game, team, delta) {
+  const g = s.games[game];
+  for (const t of [0, 1]) {
+    for (const name of g.active[t]) {
+      const p = s.players[t][name] ||= { won: 0, lost: 0 };
+      if (t === team) p.won += delta; else p.lost += delta;
+    }
+  }
+}
+
+function mark(s, game) {
+  const t = totals(s);
+  s.timeline.push({ game, margin: t.total[0] - t.total[1] });
+}
+
+function liveGame(s) {
+  const i = liveIndex(s);
+  if (i < 0) fail('No game is live.');
+  return [s.games[i], i];
+}
+
+function finish(s, at, g, i) {
+  if (!isFinal(g.scores)) fail('A game ends at 11, win by two.');
+  g.done = true;
+  mark(s, i);
+  const w = g.scores[0] > g.scores[1] ? 0 : 1;
+  note(s, at, `Game ${i + 1} to ${TEAMS[w]}, ${g.scores[0]}–${g.scores[1]} (+${BONUS} bonus)`, w);
+}
+
+// Mutates a state with one event, throwing if the rules do not allow it.
+function apply(s, ev) {
+  const at = ev.at || 0, t = ev.team;
+  switch (ev.type) {
+    case 'settings': {
+      if ('title' in ev) s.title = str(ev.title, 80) || 'Pickleball Basketball';
+      if ('date' in ev) s.date = /^\d{4}-\d{2}-\d{2}$/.test(ev.date) ? ev.date : '';
+      if ('public' in ev) s.public = !!ev.public;
+      break;
+    }
+    case 'team': {
+      if (!isTeam(t)) fail('Unknown team.');
+      if (started(s)) fail('Rosters are frozen once play starts.');
+      const was = s.teams[t].locked;
+      s.teams[t] = cleanTeam(ev.data, !!ev.lock);
+      if (s.teams[t].locked !== was) note(s, at, `${TEAMS[t]} ${was ? 'reopened' : 'locked'} their lineup`, t);
+      break;
+    }
+    case 'start': {
+      const i = nextIndex(s);
+      if (i < 0) fail('All five games are final.');
+      if (liveIndex(s) >= 0) fail('A game is already live.');
+      if (!s.teams.every(x => x.locked)) fail('Both captains must lock their lineups first.');
+      if (!isTeam(t)) fail('Choose who serves first.');
+      const g = s.games[i];
+      Object.assign(g, { started: true, serving: t, server: 2, sideOut: true, active: s.teams.map(x => [...x.lineups[i]]) });
+      note(s, at, `Game ${i + 1} started · ${TEAMS[t]} serves`, t);
+      break;
+    }
+    case 'rally': {
+      if (!isTeam(t)) fail('Unknown team.');
+      const [g, i] = liveGame(s);
+      if (isFinal(g.scores)) fail('Game point is reached. Confirm the final or undo.');
+      g.sideOut = false;
+      if (g.serving === t) {
+        g.scores[t]++;
+        credit(s, i, t, 1);
+        mark(s, i);
+      } else if (g.server === 1) {
+        g.server = 2;
+      } else {
+        g.serving = t;
+        g.server = 1;
+        g.sideOut = true;
+      }
+      break;
+    }
+    case 'adjust': {
+      if (!isTeam(t) || ![1, -1].includes(ev.delta)) fail('Invalid correction.');
+      const [g, i] = liveGame(s);
+      if (g.scores[t] + ev.delta < 0) fail('Score cannot go below zero.');
+      g.scores[t] += ev.delta;
+      credit(s, i, t, ev.delta);
+      mark(s, i);
+      note(s, at, `Correction: ${TEAMS[t]} ${ev.delta > 0 ? '+1' : '−1'}`, t);
+      break;
+    }
+    case 'serve': {
+      const [g] = liveGame(s);
+      if (!isTeam(t) || ![1, 2].includes(ev.server)) fail('Invalid server.');
+      Object.assign(g, { serving: t, server: ev.server });
+      break;
+    }
+    case 'timeout': {
+      const [g] = liveGame(s);
+      if (!isTeam(t)) fail('Unknown team.');
+      if (timeoutsUsed(s, t) >= MAX_TIMEOUTS) fail(`${TEAMS[t]} has no timeouts left.`);
+      g.timeouts.push(t);
+      g.sideOut = true;
+      note(s, at, `${TEAMS[t]} timeout`, t);
+      break;
+    }
+    case 'sub': {
+      const [g] = liveGame(s);
+      if (!isTeam(t)) fail('Unknown team.');
+      const injury = !!ev.injury;
+      if (!canSubNow(g, injury)) fail('Starters stay in until a team reaches 6.');
+      if (!injury && subsUsed(s, t) >= MAX_SUBS) fail(`${TEAMS[t]} has used all ${MAX_SUBS} substitutions.`);
+      const slot = g.active[t].indexOf(ev.out);
+      if (slot < 0 || g.active[t].includes(ev.in) || !s.teams[t].players.some(p => p.name === ev.in)) fail('That substitution is not possible.');
+      g.active[t][slot] = ev.in;
+      g.subs.push({ team: t, out: ev.out, in: ev.in, injury });
+      note(s, at, `${TEAMS[t]}: ${ev.in} in for ${ev.out}${injury ? ' (injury)' : ''}`, t);
+      break;
+    }
+    case 'end': {
+      const [g, i] = liveGame(s);
+      finish(s, at, g, i);
+      break;
+    }
+    case 'final': {
+      const [g, i] = liveGame(s);
+      const scores = ev.scores;
+      if (!Array.isArray(scores) || scores.length !== 2 || !scores.every(n => Number.isInteger(n) && n >= 0 && n < 100)) fail('Invalid score.');
+      if (!isFinal(scores)) fail('A game ends at 11, win by two.');
+      for (const k of [0, 1]) credit(s, i, k, scores[k] - g.scores[k]);
+      g.scores = [...scores];
+      finish(s, at, g, i);
+      break;
+    }
+    case 'tieStart': {
+      if (!tieNeeded(s)) fail('The Showdown needs five finished games and level totals.');
+      if (s.tie.started) fail('The Showdown has already started.');
+      if (!isTeam(t)) fail('Choose who serves first.');
+      Object.assign(s.tie, { started: true, serving: t });
+      note(s, at, 'Singles Showdown started', t);
+      break;
+    }
+    case 'tieRally': {
+      if (!isTeam(t)) fail('Unknown team.');
+      if (!s.tie.started || s.tie.done) fail('The Showdown is not live.');
+      if (isFinal(s.tie.scores)) fail('Match point is reached. Confirm the result or undo.');
+      if (s.tie.serving === t) s.tie.scores[t]++; else s.tie.serving = t;
+      break;
+    }
+    case 'tieEnd': {
+      if (!s.tie.started || s.tie.done || !isFinal(s.tie.scores)) fail('The Showdown ends at 11, win by two.');
+      s.tie.done = true;
+      const w = winner(s);
+      note(s, at, `${TEAMS[w]} wins the Showdown ${s.tie.scores[0]}–${s.tie.scores[1]}`, w);
+      break;
+    }
+    default: fail('Unknown action.');
+  }
+  return s;
+}
+
+const replay = events => events.reduce(apply, fresh());
+
+const UNDOABLE = new Set([...PLAY, 'tieRally']);
+const canUndo = events => UNDOABLE.has(events.at(-1)?.type);
+
+// Returns [newEvents, newState]; never mutates the input list.
+function dispatch(events, action) {
+  if (action.type === 'undo') {
+    if (!canUndo(events)) fail('Nothing to undo.');
+    const next = events.slice(0, -1);
+    return [next, replay(next)];
+  }
+  if (action.type === 'reset') return [[], fresh()];
+  if (events.length >= 4000) fail('Match history is full. Export a backup and reset.');
+  const state = apply(replay(events), action);
+  return [[...events, action], state];
+}
+
+function allowed(role, action) {
+  if (role === 'owner' || role === 'admin') return true;
+  const t = role === 'blue' ? 0 : role === 'red' ? 1 : null;
+  return t !== null && action.type === 'team' && action.team === t;
+}
+
+// What each audience may see. Opposing lineups stay secret until the first serve.
+function view(s, role) {
+  if (role === 'owner' || role === 'admin') return s;
+  const own = role === 'blue' ? 0 : role === 'red' ? 1 : null;
+  const out = structuredClone(s);
+  out.teams = out.teams.map((team, t) => {
+    if (t === own) return team;
+    const players = team.players.map(p => ({ name: p.name, rating: '', duprId: '' }));
+    return started(s)
+      ? { ...team, players }
+      : { captain: '', locked: team.locked, rank: [], players, lineups: team.lineups.map(() => ['', '']) };
+  });
+  return out;
+}
+
+// Small deterministic command grammar. Returns an action, {type:'show'} or null.
+function parseCommand(input, s) {
+  const x = String(input).trim().replace(/[–—]/g, '-').replace(/\s+/g, ' ');
+  const side = w => (w.toLowerCase() === 'blue' ? 0 : 1);
+  let m;
+  if (/^(show |what'?s |what is )?(the )?(score|scores|standings)\??$/i.test(x)) return { type: 'show' };
+  if (/^undo$/i.test(x)) return { type: 'undo' };
+  if ((m = x.match(/^(blue|red) wins? (\d{1,2}) ?[-:] ?(\d{1,2})$/i))) {
+    const scores = side(m[1]) === 0 ? [+m[2], +m[3]] : [+m[3], +m[2]];
+    return +m[2] > +m[3] ? { type: 'final', scores } : null;
+  }
+  if ((m = x.match(/^(blue|red) (wins? )?(the )?rally$/i))) return { type: 'rally', team: side(m[1]) };
+  if ((m = x.match(/^(blue|red) ?\+ ?1$/i))) return { type: 'adjust', team: side(m[1]), delta: 1 };
+  if ((m = x.match(/^(blue|red) timeout$/i))) return { type: 'timeout', team: side(m[1]) };
+  if ((m = x.match(/^start (game )?.*?(blue|red) serves?$/i))) return { type: 'start', team: side(m[2]) };
+  if ((m = x.match(/^sub(stitute)? (.+?) for (.+)$/i))) {
+    const i = liveIndex(s);
+    if (i < 0) return null;
+    const find = (list, n) => list.find(v => v.toLowerCase() === n.toLowerCase());
+    for (const t of [0, 1]) {
+      const out = find(s.games[i].active[t], m[3]);
+      const inn = find(s.teams[t].players.map(p => p.name), m[2]);
+      if (out && inn) return { type: 'sub', team: t, out, in: inn };
+    }
+  }
+  return null;
+}
+
+
+
+const $ = sel => document.querySelector(sel);
+const main = $('#main');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const side = t => (t ? 'red' : 'blue');
+const isHost = () => S.role === 'owner' || S.role === 'admin';
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode or sandbox */ } },
+};
+
+const S = { state: fresh(), rev: -1, role: null, canUndo: false };
+let demo = !!window.LAB_DEMO, events = [];
+let queue = Promise.resolve(), failures = 0, lastRally = 0;
+let capTab = 0, draft = null, sound = store.get('lab-sound') !== 'off';
+
+/* ---------- data ---------- */
+
+async function api(path, data) {
+  const r = await fetch(path, data === undefined ? { cache: 'no-store' }
+    : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  const out = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(out.error || 'Request failed.'), { status: r.status });
+  return out;
+}
+
+function accept(next) {
+  const before = S.rev < 0 ? null : S.state;
+  Object.assign(S, next);
+  celebrate(before, S.state);
+  render();
+}
+
+const localView = () => ({ rev: S.rev + 1, role: 'owner', state: view(replay(events), 'owner'), canUndo: canUndo(events) });
+
+async function refresh() {
+  if (demo) return;
+  try {
+    const out = await api('api/match');
+    setConn(true);
+    if (out.rev !== S.rev || out.role !== S.role) accept(out);
+  } catch (err) {
+    if (err.status === 401) { Object.assign(S, { role: null, rev: -1 }); render(); } else setConn(false);
+  }
+}
+
+// Actions save one at a time, in order. If one fails, those queued behind it are dropped.
+function act(action) {
+  const seen = failures;
+  const result = queue.then(() => seen === failures && send(action));
+  queue = result;
+  return result;
+}
+
+async function send(action) {
+  try {
+    if (demo) {
+      [events] = dispatch(events, { ...action, at: Date.now() });
+      store.set('lab-demo-events', JSON.stringify(events));
+      accept(localView());
+    } else {
+      const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      const request = { action, rev: S.rev, id };
+      let out;
+      try {
+        out = await api('api/action', request);
+      } catch (err) {
+        if (err.status) throw err;
+        out = await api('api/action', request); // one retry; the id makes it safe
+      }
+      setConn(true);
+      accept(out);
+    }
+    return true;
+  } catch (err) {
+    failures++;
+    toast(err.status || demo ? err.message : 'Not saved. Check the connection.');
+    if (err.status === 409) refresh();
+    return false;
+  }
+}
+
+function listen() {
+  const es = new EventSource('api/stream');
+  es.onopen = () => setConn(true);
+  es.onmessage = e => { if (Number(e.data) !== S.rev) refresh(); };
+  es.onerror = () => setConn(false);
+}
+
+async function boot() {
+  const invite = location.hash.startsWith('#invite=') && location.hash.slice(8);
+  if (invite) history.replaceState(null, '', location.pathname);
+  if (!demo) {
+    try {
+      if (invite) await api('api/login', { invite });
+      accept(await api('api/match'));
+      setConn(true);
+      listen();
+    } catch (err) {
+      if (err.status === 401 || err.status === 403 || err.status === 429) { render(); if (invite) toast(err.message); }
+      else demo = true; // opened as a file or on a static host
+    }
+  }
+  if (demo) {
+    try {
+      events = JSON.parse(store.get('lab-demo-events') || '[]');
+      replay(events);
+    } catch { events = []; }
+    accept(localView());
+    setConn(true);
+  } else {
+    setInterval(refresh, 15000);
+  }
+}
+
+/* ---------- feedback ---------- */
+
+function setConn(ok) {
+  const el = $('#conn');
+  el.className = `conn${ok ? ' on' : ''}`;
+  el.textContent = demo ? 'This device only' : ok ? 'Live' : 'Reconnecting';
+}
+
+let toastTimer;
+function toast(text) {
+  const el = $('#toast');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+let audio;
+function tones(notes) {
+  if (!sound) return;
+  try {
+    audio ||= new AudioContext();
+    audio.resume();
+    notes.forEach((freq, i) => {
+      const o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime + i * 0.11;
+      o.type = 'triangle';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.18, at);
+      g.gain.exponentialRampToValueAtTime(0.001, at + 0.2);
+      o.connect(g).connect(audio.destination);
+      o.start(at);
+      o.stop(at + 0.22);
+    });
+  } catch { /* audio unavailable */ }
+}
+
+function say(text) {
+  if (!sound || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text), { rate: 1.05 }));
+}
+
+function splash(text, color) {
+  const el = $('#splash'), span = document.createElement('span');
+  span.textContent = text;
+  if (color) span.style.color = color;
+  el.replaceChildren(span);
+  setTimeout(() => span.remove(), 1600);
+}
+
+function confetti(colors) {
+  const c = $('#fx'), x = c.getContext('2d');
+  c.width = innerWidth;
+  c.height = innerHeight;
+  const bits = Array.from({ length: 220 }, () => ({
+    x: Math.random() * c.width, y: -Math.random() * c.height, vx: Math.random() * 4 - 2, vy: 2 + Math.random() * 4,
+    s: 5 + Math.random() * 8, a: Math.random() * 6, c: colors[Math.floor(Math.random() * colors.length)],
+  }));
+  const end = performance.now() + 4500;
+  (function frame(now) {
+    x.clearRect(0, 0, c.width, c.height);
+    if (now > end) return;
+    for (const b of bits) {
+      b.x += b.vx; b.y += b.vy; b.a += 0.12;
+      x.fillStyle = b.c;
+      x.fillRect(b.x, b.y, b.s, b.s * Math.abs(Math.cos(b.a)));
+    }
+    requestAnimationFrame(frame);
+  })(performance.now());
+}
+
+const HEX = ['#4d8dff', '#ff5d57'];
+function celebrate(a, b) {
+  if (!a) return;
+  const champion = winner(b);
+  if (champion !== null && winner(a) === null) {
+    splash(`${TEAMS[champion]} wins!`, HEX[champion]);
+    confetti([HEX[champion], '#d4ff3f', '#ffffff']);
+    tones([523, 659, 784, 1047, 784, 1047]);
+    return say(`${TEAMS[champion]} wins the match`);
+  }
+  const done = b.games.findIndex((g, i) => g.done && !a.games[i].done);
+  if (done >= 0) {
+    const g = b.games[done], w = g.scores[0] > g.scores[1] ? 0 : 1;
+    splash(tieNeeded(b) ? 'Showdown!' : `${TEAMS[w]} takes game ${done + 1}`, tieNeeded(b) ? '#d4ff3f' : HEX[w]);
+    confetti([HEX[w], '#ffffff']);
+    return tones([523, 659, 784]);
+  }
+  if (b.tie.started && !b.tie.done) {
+    if (tieRound(b) > tieRound(a)) { splash('Rotate!'); tones([880, 880]); }
+    else if (b.tie.scores.join() !== a.tie.scores.join()) tones([740]);
+    return;
+  }
+  const i = liveIndex(b);
+  if (i < 0 || !a.games[i].started) return;
+  const g = b.games[i], was = a.games[i];
+  const call = `${g.scores[g.serving]}, ${g.scores[1 - g.serving]}, ${g.server}`;
+  if (g.scores[0] + g.scores[1] > was.scores[0] + was.scores[1]) { tones([660, 990]); say(call); }
+  else if (g.serving !== was.serving) { splash('Side out'); tones([330, 247]); say(`Side out. ${call}`); }
+  else if (g.server !== was.server) { tones([392]); say(`Second server. ${call}`); }
+}
+
+/* ---------- shared pieces ---------- */
+
+function banner(s) {
+  if (winner(s) !== null) return `<div class="banner">${TEAMS[winner(s)]} wins the match</div>`;
+  if (s.tie.started) return isFinal(s.tie.scores) ? '<div class="banner">Confirm the Showdown result</div>' : '';
+  if (tieNeeded(s)) return '<div class="banner">Level totals · Singles Showdown</div>';
+  const i = liveIndex(s);
+  if (i < 0) return '';
+  const g = s.games[i];
+  if (isFinal(g.scores)) return `<div class="banner">Game ${i + 1} is won · confirm the final</div>`;
+  const t = g.serving;
+  if (g.scores[t] >= 10 && g.scores[t] > g.scores[1 - t]) {
+    return `<div class="banner">${i === 4 ? 'Final game point' : 'Game point'} · ${TEAMS[t]}</div>`;
+  }
+  return '';
+}
+
+function board(s) {
+  const t = totals(s), i = liveIndex(s);
+  if (s.tie.started) {
+    const pair = tiePair(s);
+    return `<section class="board">${[0, 1].map(k => `<div class="side s${k}" style="order:${k * 2}">
+      <div class="name">${TEAMS[k]}</div><div class="num" data-score="tie${k}">${s.tie.scores[k]}</div>
+      <div class="pair">${esc(pair[k])}</div><div class="serving">${s.tie.serving === k && !s.tie.done ? '<i class="ball"></i>Serving' : ''}</div></div>`).join('')}
+      <div class="mid" style="order:1"><span class="tag${s.tie.done ? '' : ' live'}">${s.tie.done ? 'Final' : 'Showdown'}</span>
+      <strong>${s.tie.done ? '✓' : 3 - (s.tie.scores[0] + s.tie.scores[1]) % 3}</strong><span class="small muted">${s.tie.done ? '' : 'pts to rotate'}</span></div></section>`;
+  }
+  const g = i >= 0 ? s.games[i] : null;
+  return `<section class="board">${[0, 1].map(k => `<div class="side s${k}" style="order:${k * 2}">
+    <div class="name">${TEAMS[k]}</div>
+    <div class="num" data-score="g${k}">${g ? g.scores[k] : t.total[k]}</div>
+    <div class="pair">${g ? esc(g.active[k].join(' · ')) : `${t.wins[k]} game${t.wins[k] === 1 ? '' : 's'} won`}</div>
+    <div class="serving">${g && g.serving === k ? `<i class="ball"></i>Server ${g.server}` : ''}</div></div>`).join('')}
+    <div class="mid" style="order:1">${g
+    ? `<span class="tag live">Game ${i + 1}</span><span class="call">${g.scores[g.serving]}-${g.scores[1 - g.serving]}-${g.server}</span><strong><span class="blue-t">${t.total[0]}</span> : <span class="red-t">${t.total[1]}</span></strong><span class="small muted">team total</span>`
+    : `<span class="tag">${t.completed === 5 ? 'Final' : t.completed ? `${t.completed} of 5` : 'Pre-match'}</span><strong>VS</strong><span class="small muted">team total</span>`}</div></section>`;
+}
+
+function strip(s) {
+  const current = nextIndex(s);
+  return `<div class="strip">${s.games.map((g, i) => `<div class="cell ${g.done ? `w${g.scores[0] > g.scores[1] ? 0 : 1}` : i === current ? 'now' : ''}">
+    Game ${i + 1}<b>${g.started ? g.scores.join('–') : '·'}</b></div>`).join('')}</div>`;
+}
+
+function story(s) {
+  const o = outlook(s);
+  if (winner(s) !== null) return '';
+  if (!started(s)) return 'Five games. Every point counts, plus 5 for each game won.';
+  if (o.lead === null) return 'All square.';
+  if (o.clinched) return `${TEAMS[o.lead]} has clinched on totals. All five games are still played.`;
+  return `${TEAMS[o.lead]} leads by ${o.margin}${o.left ? ` with ${o.left} game${o.left === 1 ? '' : 's'} to finish` : ''}.`;
+}
+
+function chart(s) {
+  if (s.timeline.length < 2) return '<p>The momentum line appears once points are on the board.</p>';
+  const pts = [{ game: s.timeline[0].game, margin: 0 }, ...s.timeline];
+  const max = Math.max(5, ...pts.map(p => Math.abs(p.margin)));
+  const W = 600, H = 180, x = i => (i / (pts.length - 1)) * W, y = m => H / 2 - (m / max) * (H / 2 - 16);
+  const line = pts.map((p, i) => `${x(i).toFixed(1)},${y(p.margin).toFixed(1)}`).join(' ');
+  const marks = pts.map((p, i) => (i && p.game !== pts[i - 1].game ? `<line x1="${x(i)}" x2="${x(i)}" y1="0" y2="${H}" stroke="#283248"/>` : '')).join('');
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Lead over time">
+    <defs><linearGradient id="mg" x1="0" x2="0" y1="0" y2="${H}" gradientUnits="userSpaceOnUse"><stop offset=".5" stop-color="#4d8dff"/><stop offset=".5" stop-color="#ff5d57"/></linearGradient></defs>
+    ${marks}<line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="#4a5a7d" stroke-dasharray="4 4"/>
+    <polygon points="0,${H / 2} ${line} ${W},${H / 2}" fill="url(#mg)" opacity=".3"/>
+    <polyline points="${line}" fill="none" stroke="url(#mg)" stroke-width="3" stroke-linejoin="round"/>
+    <text x="4" y="12">Blue ahead</text><text x="4" y="${H - 4}">Red ahead</text></svg>`;
+}
+
+function leaders(s) {
+  const rows = [0, 1].flatMap(t => Object.entries(s.players[t]).map(([name, p]) => ({ name, t, ...p, diff: p.won - p.lost })))
+    .sort((a, b) => b.diff - a.diff || b.won - a.won);
+  if (!rows.length) return '<p>Player plus/minus builds as rallies are scored.</p>';
+  return `<table><thead><tr><th>Player</th><th class="n">For</th><th class="n">Against</th><th class="n">+/−</th></tr></thead><tbody>
+    ${rows.map((r, i) => `<tr><td><span class="${side(r.t)}-t">●</span> ${esc(r.name)}${i === 0 && r.diff > 0 ? ' ⭐' : ''}</td>
+    <td class="n">${r.won}</td><td class="n">${r.lost}</td><td class="n"><b>${r.diff > 0 ? '+' : ''}${r.diff}</b></td></tr>`).join('')}</tbody></table>
+    <p class="small">Team points scored and conceded while on court.</p>`;
+}
+
+const feed = s => (s.log.length
+  ? `<ul class="log">${s.log.map(x => `<li class="t${x.team}">${esc(x.text)}</li>`).join('')}</ul>`
+  : '<p>Nothing yet.</p>');
+
+function schedule(s) {
+  const show = (t, i) => esc(s.teams[t].lineups[i].filter(Boolean).join(' / ') || 'Hidden until first serve');
+  return `<div class="scroll"><table><thead><tr><th>Game</th><th>Blue</th><th>Red</th></tr></thead><tbody>
+    ${s.games.map((g, i) => `<tr><td><b>${i + 1}</b></td><td class="blue-t">${show(0, i)}</td><td class="red-t">${show(1, i)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ---------- views ---------- */
+
+function liveView() {
+  const s = S.state;
+  return `${banner(s)}${board(s)}${strip(s)}<p>${esc(story(s))}</p>
+    <div class="grid"><div class="card"><h2>Momentum</h2>${chart(s)}</div><div class="card"><h2>Impact players</h2>${leaders(s)}</div></div>
+    <div class="grid"><div class="card"><h2>Matchups</h2>${schedule(s)}</div><div class="card"><h2>Play by play</h2>${feed(s)}</div></div>
+    <div class="actions"><button class="btn" data-do="tv">📺 Big screen mode</button><button class="btn" data-do="share">Share the score</button></div>`;
+}
+
+function tvView() {
+  const s = S.state;
+  return `${banner(s)}${board(s)}${strip(s)}<div class="row"><h2>${esc(s.title)}</h2><button class="btn ghost" data-do="tv">Exit big screen</button></div>`;
+}
+
+const serveButtons = (action, label) => `<div class="actions">${[0, 1].map(t =>
+  `<button class="btn big ${side(t)}" data-do="${action}" data-t="${t}">${label}: ${TEAMS[t]} serves</button>`).join('')}</div>`;
+
+const undoButton = () => `<button class="btn" data-do="undo"${S.canUndo ? '' : ' disabled'}>↶ Undo</button>`;
+
+function scoreView() {
+  const s = S.state;
+  if (!isHost()) return '<div class="card"><p>Scoring is for hosts.</p></div>';
+  if (tieNeeded(s)) return showdownView();
+  const i = liveIndex(s), n = nextIndex(s);
+  if (i < 0) {
+    if (n < 0) return `${banner(s)}${board(s)}${strip(s)}<div class="actions">${undoButton()}</div>`;
+    const ready = s.teams.every(t => t.locked);
+    return `${board(s)}${strip(s)}<div class="card"><h2>Game ${n + 1}</h2>
+      <p><b class="blue-t">${esc(s.teams[0].lineups[n].join(' & '))}</b> vs <b class="red-t">${esc(s.teams[1].lineups[n].join(' & '))}</b></p>
+      ${ready ? `<p>Coin toss done? Pick who serves first.</p>${serveButtons('start', 'Start')}`
+    : `<div class="callout warn">Waiting on ${s.teams.map((t, k) => (t.locked ? null : TEAMS[k])).filter(Boolean).join(' and ')} to lock a lineup.</div><a class="btn primary" href="#teams">Go to lineups</a>`}
+      <div class="actions">${undoButton()}</div></div>`;
+  }
+  const g = s.games[i], over = isFinal(g.scores);
+  return `${banner(s)}${board(s)}
+    ${over ? `<div class="actions"><button class="btn primary big" data-do="end">✓ Confirm final ${g.scores.join('–')}</button>${undoButton()}</div>` : `
+    <p class="small">Tap whoever <b>won the rally</b>. Points, second server and side-outs are handled for you.</p>
+    <div class="rally">${[0, 1].map(t => `<button class="r${t}" data-do="rally" data-t="${t}">${TEAMS[t]}<span>${g.serving === t ? 'Point' : g.server === 1 ? 'To second server' : 'Side out'} · press ${t ? 'R' : 'B'}</span></button>`).join('')}</div>
+    <div class="actions" style="margin:0 0 14px">${undoButton()}</div>`}
+    <div class="grid">${[0, 1].map(t => bench(s, g, t)).join('')}</div>
+    <details class="card"><summary><b>Fix the score or server</b></summary>
+      <div class="actions">${[0, 1].map(t => `<button class="btn" data-do="adjust" data-t="${t}" data-d="1">${TEAMS[t]} +1</button><button class="btn" data-do="adjust" data-t="${t}" data-d="-1">${TEAMS[t]} −1</button>`).join('')}</div>
+      <div class="actions">${[0, 1].flatMap(t => [1, 2].map(n2 => `<button class="btn ghost" data-do="serve" data-t="${t}" data-n="${n2}">${TEAMS[t]} server ${n2}</button>`)).join('')}</div>
+    </details>
+    ${strip(s)}${commandCard()}`;
+}
+
+function bench(s, g, t) {
+  const off = s.teams[t].players.map(p => p.name).filter(p => !g.active[t].includes(p));
+  const opts = list => list.map(n => `<option>${esc(n)}</option>`).join('');
+  return `<div class="card"><h3 class="${side(t)}-t">${TEAMS[t]} bench</h3>
+    <div class="row small"><span>Subs ${subsUsed(s, t)}/${MAX_SUBS}</span><span>Timeouts ${timeoutsUsed(s, t)}/${MAX_TIMEOUTS}</span></div>
+    <label>Out → in</label><div class="lineup" style="grid-template-columns:1fr 1fr"><select id="out${t}">${opts(g.active[t])}</select><select id="in${t}">${opts(off)}</select></div>
+    <label class="check"><input type="checkbox" id="injury${t}"> Injury (no count, any score)</label>
+    <div class="actions"><button class="btn" data-do="sub" data-t="${t}">Substitute</button>
+    <button class="btn" data-do="timeout" data-t="${t}"${timeoutsUsed(s, t) >= MAX_TIMEOUTS ? ' disabled' : ''}>⏱ Timeout 30s</button></div>
+    ${canSubNow(g, false) ? (g.sideOut ? '' : '<p class="small">Tactical subs go in at a side-out or timeout.</p>') : '<p class="small">Tactical subs open when a team reaches 6.</p>'}</div>`;
+}
+
+function commandCard() {
+  return `<details class="card"><summary><b>Type a command</b></summary>
+    <form data-form="command"><label for="command">Command</label><input id="command" placeholder="Blue wins 11-7" autocomplete="off">
+    <p class="small">Try: score · Blue rally · Red timeout · Substitute Dave for Pri · Blue wins 11-7 · undo</p><button class="btn">Run</button></form></details>`;
+}
+
+function showdownView() {
+  const s = S.state, pair = tiePair(s);
+  const order = `<div class="card"><h2>Rotation order</h2><table><thead><tr><th>Rotation</th><th>Blue</th><th>Red</th></tr></thead><tbody>
+    ${RANK_LABELS.map((r, i) => `<tr><td>${tieRound(s) % 5 === i && s.tie.started ? '▶ ' : ''}${r}</td><td class="blue-t">${esc(s.teams[0].rank[i])}</td><td class="red-t">${esc(s.teams[1].rank[i])}</td></tr>`).join('')}</tbody></table></div>`;
+  if (!s.tie.started) {
+    return `${banner(s)}${board(s)}<div class="card"><h2>Singles Showdown</h2><p>One game to 11, win by two. Players rotate every three points.</p>${serveButtons('tieStart', 'Start')}<div class="actions">${undoButton()}</div></div>${order}`;
+  }
+  const over = isFinal(s.tie.scores);
+  return `${banner(s)}${board(s)}${s.tie.done ? '' : over
+    ? '<div class="actions"><button class="btn primary big" data-do="tieEnd">✓ Confirm result</button></div>'
+    : `<div class="rally">${[0, 1].map(t => `<button class="r${t}" data-do="tieRally" data-t="${t}">${esc(pair[t])}<span>${s.tie.serving === t ? 'Point' : 'Takes the serve'}</span></button>`).join('')}</div>`}
+    <div class="actions" style="margin:0 0 14px">${undoButton()}</div>${order}`;
+}
+
+const draftFor = t => (draft && draft.t === t ? draft.data : structuredClone(S.state.teams[t]));
+
+function teamsView() {
+  const s = S.state;
+  if (S.role === 'public') return '<div class="card"><p>Lineups are managed by the captains.</p></div>';
+  const mine = S.role === 'blue' ? 0 : S.role === 'red' ? 1 : null;
+  const t = mine ?? capTab;
+  const data = draftFor(t), frozen = started(s), off = data.locked || frozen ? ' disabled' : '';
+  const names = data.players.map(p => p.name);
+  const problems = lineupProblems(data);
+  const options = selected => `<option value="">Pick…</option>${names.map(n => `<option${n === selected ? ' selected' : ''}>${esc(n)}</option>`).join('')}`;
+  const tabs = mine === null ? `<div class="actions" style="margin:0 0 14px">${[0, 1].map(k =>
+    `<button class="btn ${k === t ? side(k) : ''}" data-do="tab" data-t="${k}">${TEAMS[k]} ${s.teams[k].locked ? '🔒' : ''}</button>`).join('')}</div>` : '';
+  return `<h1 class="${side(t)}-t">${TEAMS[t]}</h1>${tabs}
+    ${frozen ? '<div class="callout">Play has started. Rosters are frozen.</div>' : data.locked ? '<div class="callout">Locked in. Your lineup stays hidden from the other captain until the first serve.</div>' : ''}
+    <div class="grid"><div class="card"><h2>Roster</h2><label>Name · rating · DUPR ID</label>
+      ${data.players.map((p, i) => `<div class="roster">
+        <input aria-label="Player ${i + 1} name" value="${esc(p.name)}" id="name${i}" data-field="name" data-i="${i}"${off}>
+        <input aria-label="${esc(p.name)} rating" value="${esc(p.rating)}" type="number" inputmode="decimal" min="0.1" max="10" step="0.001" placeholder="Rating" id="rating${i}" data-field="rating" data-i="${i}"${off}>
+        <input aria-label="${esc(p.name)} DUPR ID" value="${esc(p.duprId)}" placeholder="DUPR ID" id="duprId${i}" data-field="duprId" data-i="${i}"${off}></div>`).join('')}
+      <label for="captain">Captain</label><select id="captain" data-field="captain"${off}>${options(data.captain)}</select>
+      ${data.players.every(p => Number(p.rating) > 0) ? `<label>Showdown order</label><div class="chips">${rankPlayers(data).map((n, i) => `<span class="chip">${i + 1}. ${esc(n)}</span>`).join('')}</div>` : ''}
+    </div>
+    <div class="card"><div class="row"><h2>Starting pairs</h2><button class="btn ghost" data-do="shuffle"${off}>🎲 Shuffle</button></div>
+      ${data.lineups.map((pair, i) => `<div class="lineup"><b>G${i + 1}</b>${pair.map((n, j) => `<select aria-label="Game ${i + 1} player ${j + 1}" id="line${i}-${j}" data-field="lineup" data-i="${i}" data-j="${j}"${off}>${options(n)}</select>`).join('')}</div>`).join('')}
+      <label>Starts</label><div class="chips">${Object.entries(startCounts(data)).map(([n, c]) => `<span class="chip ${c === 2 ? 'ok' : 'bad'}">${esc(n)} ${c}/2</span>`).join('')}</div>
+      ${frozen ? '' : data.locked
+    ? '<div class="actions"><button class="btn" data-do="unlock">Reopen lineup</button></div>'
+    : `${problems.length ? `<div class="callout warn">${esc(problems[0])}</div>` : '<div class="callout">Ready to lock.</div>'}
+      <div class="actions"><button class="btn primary big" data-do="lock"${problems.length ? ' disabled' : ''}>🔒 Lock lineup</button></div>`}
+    </div></div>`;
+}
+
+function setupView() {
+  const s = S.state;
+  if (!isHost()) return '<div class="card"><p>Setup is for hosts.</p></div>';
+  const invites = S.role === 'owner' && !demo ? `<div class="card"><h2>Invite links</h2><p>Single use, valid 48 hours. Send each one privately.</p>
+    ${[['blue', 'Blue captain'], ['red', 'Red captain'], ['admin', 'Co-host']].map(([r, l]) => `<div class="row" style="margin-bottom:8px"><b>${l}</b>
+    <span><button class="btn" data-do="invite" data-r="${r}">Create link</button> <button class="btn ghost" data-do="revoke" data-r="${r}">Revoke access</button></span></div>`).join('')}</div>` : '';
+  return `<h1>Setup</h1><div class="grid"><div class="card"><h2>Event</h2>
+    <label for="title">Name</label><input id="title" value="${esc(s.title)}" data-setting="title">
+    <label for="date">Date</label><input id="date" type="date" value="${esc(s.date)}" data-setting="date">
+    ${demo ? '' : `<label class="check"><input type="checkbox" data-setting="public"${s.public ? ' checked' : ''}> Anyone with the address can watch the scoreboard</label>
+    <p class="small">Spectators see names and scores, never ratings or DUPR IDs.</p>`}</div>
+    <div class="card"><h2>Match file</h2><p>Download a backup after the match.</p><div class="actions">
+    <button class="btn" data-do="export">Download backup</button><button class="btn" data-do="import">Restore backup</button>
+    <button class="btn" data-do="reset">Reset match</button></div></div></div>${invites}`;
+}
+
+function rulesView() {
+  const card = (h, items) => `<div class="card"><h2>${h}</h2><ul>${items.map(x => `<li>${x}</li>`).join('')}</ul></div>`;
+  return `<h1>How it works</h1><div class="grid">
+    ${card('Five doubles games', ['Five players a side, two on court.', 'Every player starts exactly twice.', 'To 11, win by two, side-out scoring.', 'All five games are always played.'])}
+    ${card('One team total', [`Every point counts, plus ${BONUS} for each game won.`, 'Higher total wins the match.', 'Level totals go to the Singles Showdown.'])}
+    ${card('Subs and timeouts', [`${MAX_SUBS} tactical subs per team per match.`, 'Starters stay until a team reaches 6, injury excepted.', 'Sub at a side-out or timeout.', `${MAX_TIMEOUTS} timeouts of 30 seconds per team.`])}
+    ${card('Singles Showdown', ['One game to 11, win by two.', 'Order: highest, lowest, 2nd highest, 2nd lowest, middle.', 'Rotate every three combined points.', 'Serve carries through each rotation.'])}</div>`;
+}
+
+function signInView() {
+  return `<div class="card" style="max-width:440px;margin:30px auto"><h1>Sign in</h1><p>Captains: open the invite link you were sent. Hosts: enter the host code.</p>
+    <form data-form="login"><label for="code">Host code</label><input id="code" type="password" autocomplete="current-password">
+    <div class="actions"><button class="btn primary big">Sign in</button></div></form></div>`;
+}
+
+const VIEWS = { live: liveView, score: scoreView, teams: teamsView, setup: setupView, rules: rulesView, tv: tvView, signin: signInView };
+
+function currentView() {
+  const v = location.hash.slice(1);
+  if (!S.role) return v === 'rules' ? 'rules' : 'signin';
+  return VIEWS[v] && v !== 'signin' ? v : S.role === 'blue' || S.role === 'red' ? 'teams' : 'live';
+}
+
+let shownScores = {};
+function render() {
+  const v = currentView();
+  const links = !S.role ? [] : [['live', 'Live'], ...(isHost() ? [['score', 'Score']] : []), ...(S.role !== 'public' ? [['teams', 'Lineups']] : []), ...(isHost() ? [['setup', 'Setup']] : []), ['rules', 'Rules']];
+  $('#nav').innerHTML = links.map(([k, l]) => `<a href="#${k}"${k === v ? ' aria-current="page"' : ''}>${l}</a>`).join('');
+  $('#who').hidden = demo || !S.role;
+  $('#who').textContent = S.role === 'public' ? 'Sign in' : 'Sign out';
+  $('#sound').textContent = sound ? '🔊' : '🔇';
+  document.body.classList.toggle('tv', v === 'tv');
+  // Keep what the user has open or typed across a live update.
+  const open = [...main.querySelectorAll('details')].map(d => d.open);
+  const focus = document.activeElement?.id, typed = focus && document.activeElement.value;
+  main.innerHTML = VIEWS[v]();
+  main.querySelectorAll('details').forEach((d, i) => { d.open = !!open[i]; });
+  if (focus && $(`#${focus}`)) { const el = $(`#${focus}`); if (el.type !== 'checkbox' && typed) el.value = typed; el.focus(); }
+  main.querySelectorAll('[data-score]').forEach(el => {
+    const key = el.dataset.score;
+    if (key in shownScores && shownScores[key] !== el.textContent) el.classList.add('pop');
+    shownScores[key] = el.textContent;
+  });
+  keepAwake(v === 'score' || v === 'tv');
+}
+
+let wake = null;
+async function keepAwake(on) {
+  try {
+    if (on && !wake && navigator.wakeLock && document.visibilityState === 'visible') {
+      wake = await navigator.wakeLock.request('screen');
+      wake.addEventListener('release', () => { wake = null; });
+    } else if (!on && wake) await wake.release();
+  } catch { /* not supported */ }
+}
+
+/* ---------- input ---------- */
+
+function ask(title, body, okLabel = 'Confirm') {
+  const d = $('#dialog');
+  d.innerHTML = `<h2>${esc(title)}</h2>${body}<form method="dialog" class="actions"><button class="btn primary" value="ok">${esc(okLabel)}</button><button class="btn" value="no">Cancel</button></form>`;
+  d.returnValue = 'no';
+  d.showModal();
+  return new Promise(res => d.addEventListener('close', () => res(d.returnValue === 'ok'), { once: true }));
+}
+
+async function saveTeam(data, lock) {
+  const t = S.role === 'blue' ? 0 : S.role === 'red' ? 1 : capTab;
+  const sent = draft = { t, data };
+  // Keep newer edits if the user typed more while this one was saving.
+  if (await act({ type: 'team', team: t, data: structuredClone(data), lock }) && draft === sent) draft = null;
+  render();
+}
+
+function download(data, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// No two rallies end within a third of a second, so this only swallows double taps.
+function rally(type, team) {
+  if (Date.now() - lastRally < 350) return;
+  lastRally = Date.now();
+  navigator.vibrate?.(20);
+  act({ type, team });
+}
+
+const HANDLERS = {
+  rally: d => rally('rally', +d.t),
+  tieRally: d => rally('tieRally', +d.t),
+  start: d => act({ type: 'start', team: +d.t }),
+  tieStart: d => act({ type: 'tieStart', team: +d.t }),
+  tieEnd: () => act({ type: 'tieEnd' }),
+  end: () => act({ type: 'end' }),
+  undo: () => act({ type: 'undo' }),
+  timeout: d => act({ type: 'timeout', team: +d.t }),
+  adjust: d => act({ type: 'adjust', team: +d.t, delta: +d.d }),
+  serve: d => act({ type: 'serve', team: +d.t, server: +d.n }),
+  sub: d => act({ type: 'sub', team: +d.t, out: $(`#out${d.t}`).value, in: $(`#in${d.t}`).value, injury: $(`#injury${d.t}`).checked }),
+  tab: d => { capTab = +d.t; draft = null; render(); },
+  lock: () => { const t = S.role === 'blue' ? 0 : S.role === 'red' ? 1 : capTab; saveTeam(draftFor(t), true); },
+  unlock: () => { const t = S.role === 'blue' ? 0 : S.role === 'red' ? 1 : capTab; saveTeam(draftFor(t), false); },
+  shuffle: () => {
+    const t = S.role === 'blue' ? 0 : S.role === 'red' ? 1 : capTab, data = draftFor(t);
+    data.lineups = shuffleLineup(data.players.map(p => p.name));
+    saveTeam(data, false);
+  },
+  sound: () => { sound = !sound; store.set('lab-sound', sound ? 'on' : 'off'); render(); if (sound) tones([660, 990]); },
+  tv: () => {
+    const entering = currentView() !== 'tv';
+    location.hash = entering ? 'tv' : 'live';
+    if (entering) document.documentElement.requestFullscreen?.().catch(() => {});
+    else if (document.fullscreenElement) document.exitFullscreen();
+  },
+  share: async () => {
+    const s = S.state, t = totals(s);
+    const text = `${s.title}: Blue ${t.total[0]} – Red ${t.total[1]} (${t.completed}/5 games)${s.public ? ` ${location.origin}` : ''}`;
+    try {
+      if (navigator.share) await navigator.share({ text });
+      else { await navigator.clipboard.writeText(text); toast('Score copied'); }
+    } catch (err) { if (err.name !== 'AbortError') toast(text); }
+  },
+  account: async () => {
+    if (S.role === 'public') { Object.assign(S, { role: null }); render(); return; }
+    await api('api/logout', {}).catch(() => {});
+    location.reload();
+  },
+  invite: async d => {
+    try {
+      const { url } = await api('api/invite', { role: d.r });
+      if (await ask('Private invite link', `<p>Single use, valid 48 hours.</p><input readonly value="${esc(url)}">`, 'Copy')) {
+        await navigator.clipboard.writeText(url);
+        toast('Invite copied');
+      }
+    } catch (err) { toast(err.message); }
+  },
+  revoke: async d => {
+    if (!await ask('Revoke access?', '<p>Signs that person out and cancels their unused links.</p>', 'Revoke')) return;
+    try { await api('api/revoke', { role: d.r }); toast('Access revoked'); refresh(); } catch (err) { toast(err.message); }
+  },
+  export: async () => {
+    try { download(demo ? { type: 'lab-match-v2', events } : await api('api/backup', {}), 'the-lab-match.json'); } catch (err) { toast(err.message); }
+  },
+  import: () => { $('#file').value = ''; $('#file').click(); },
+  reset: async () => {
+    if (await ask('Reset the match?', '<p>Clears lineups, ratings and scores. This cannot be undone, so download a backup first.</p>', 'Reset')) { draft = null; act({ type: 'reset' }); }
+  },
+};
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-do]');
+  if (el && !el.disabled) HANDLERS[el.dataset.do]?.(el.dataset);
+});
+
+main.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.setting) {
+    act({ type: 'settings', [el.dataset.setting]: el.type === 'checkbox' ? el.checked : el.value });
+    return;
+  }
+  if (!el.dataset.field) return;
+  const t = S.role === 'blue' ? 0 : S.role === 'red' ? 1 : capTab;
+  const data = draftFor(t), { field, i, j } = el.dataset;
+  if (field === 'captain') data.captain = el.value;
+  else if (field === 'lineup') data.lineups[i][j] = el.value;
+  else if (field === 'name') {
+    const old = data.players[i].name, name = el.value.trim();
+    if (!name || data.players.some((p, k) => k !== +i && p.name.toLowerCase() === name.toLowerCase())) { toast('Names must be filled and unique.'); render(); return; }
+    data.players[i] = { name, rating: '', duprId: '' };
+    data.lineups = data.lineups.map(pair => pair.map(n => (n === old ? name : n)));
+    if (data.captain === old) data.captain = '';
+  } else data.players[i][field] = el.value;
+  draft = { t, data };
+  // Unfilled lineup slots stay local until they can be saved.
+  setTimeout(() => {
+    if (data.lineups.every(p => p.every(Boolean))) saveTeam(data, false); else render();
+  });
+});
+
+main.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (e.target.dataset.form === 'login') {
+    try {
+      await api('api/login', { code: $('#code').value });
+      location.hash = 'score';
+      location.reload();
+    } catch (err) { toast(err.message); }
+    return;
+  }
+  const input = $('#command'), action = parseCommand(input.value, S.state);
+  if (!action) return toast('Command not recognised.');
+  if (action.type === 'show') {
+    const t = totals(S.state);
+    return toast(`Blue ${t.total[0]} · Red ${t.total[1]} · ${t.completed}/5 games`);
+  }
+  if (await ask('Run this command?', `<p>${esc(input.value)}</p>`) && await act(action)) { const el = $('#command'); if (el) el.value = ''; }
+});
+
+document.addEventListener('keydown', e => {
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || currentView() !== 'score' || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || $('#dialog').open) return;
+  const k = e.key.toLowerCase(), team = k === 'b' ? 0 : k === 'r' ? 1 : null;
+  if (team !== null && liveIndex(S.state) >= 0) rally('rally', team);
+  else if (team !== null && S.state.tie.started) rally('tieRally', team);
+  else if (k === 'u' && S.canUndo) act({ type: 'undo' });
+});
+
+$('#file').addEventListener('change', async e => {
+  try {
+    const data = JSON.parse(await e.target.files[0].text());
+    if (data.type !== 'lab-match-v2' || !Array.isArray(data.events)) throw new Error('That file is not a match backup.');
+    if (!await ask('Replace the current match?', '<p>Everything on screen is replaced by the backup.</p>', 'Restore')) return;
+    draft = null;
+    if (demo) {
+      replay(data.events);
+      events = data.events;
+      store.set('lab-demo-events', JSON.stringify(events));
+      accept(localView());
+    } else accept(await api('api/restore', data));
+    toast('Backup restored');
+  } catch (err) { toast(err.message); }
+});
+
+addEventListener('hashchange', () => { draft = null; render(); scrollTo(0, 0); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { refresh(); render(); } });
+boot();
+</script>
+</body>
+</html>

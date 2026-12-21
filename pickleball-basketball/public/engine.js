@@ -1,0 +1,356 @@
+// Pure rules engine. The server and the browser both run this file.
+// Match state is always replay(events), so undo is just "drop the last event".
+
+export const TEAMS = ['Team Blue', 'Team Red'];
+export const BONUS = 5;
+export const MAX_SUBS = 3;
+export const MAX_TIMEOUTS = 2;
+const ROSTERS = [['Pri', 'Jayson', 'Zuni', 'Rehman', 'Dave'], ['Sean', 'Brad', 'Josh', 'Carla', 'Julie']];
+const PAIRS = [[0, 1], [2, 3], [4, 0], [1, 2], [3, 4]];
+export const RANK_LABELS = ['Highest', 'Lowest', '2nd highest', '2nd lowest', 'Middle'];
+const PLAY = ['start', 'rally', 'adjust', 'serve', 'timeout', 'sub', 'end', 'final', 'tieStart', 'tieEnd'];
+
+export function fresh() {
+  return {
+    title: 'Pickleball Basketball', date: '', public: false,
+    teams: ROSTERS.map(names => ({
+      captain: '', locked: false, rank: [],
+      players: names.map(name => ({ name, rating: '', duprId: '' })),
+      lineups: PAIRS.map(p => p.map(i => names[i])),
+    })),
+    games: Array.from({ length: 5 }, () => ({
+      scores: [0, 0], started: false, done: false, active: [[], []],
+      serving: 0, server: 2, subs: [], timeouts: [], sideOut: false,
+    })),
+    tie: { scores: [0, 0], started: false, done: false, serving: 0 },
+    log: [], timeline: [], players: [{}, {}],
+  };
+}
+
+const fail = msg => { throw new Error(msg); };
+const isTeam = t => t === 0 || t === 1;
+const str = (v, n) => String(v ?? '').trim().slice(0, n);
+
+export const isFinal = ([a, b]) => {
+  const hi = Math.max(a, b), lo = Math.min(a, b);
+  return hi >= 11 && hi - lo >= 2 && (hi === 11 || hi - lo === 2);
+};
+export const started = s => s.games.some(g => g.started);
+export const liveIndex = s => s.games.findIndex(g => g.started && !g.done);
+export const nextIndex = s => s.games.findIndex(g => !g.done);
+
+export function totals(s) {
+  const points = [0, 0], wins = [0, 0];
+  let completed = 0;
+  for (const g of s.games) {
+    points[0] += g.scores[0];
+    points[1] += g.scores[1];
+    if (g.done) { completed++; wins[g.scores[0] > g.scores[1] ? 0 : 1]++; }
+  }
+  return { points, wins, completed, total: points.map((p, t) => p + wins[t] * BONUS) };
+}
+
+export const tieNeeded = s => {
+  const t = totals(s);
+  return t.completed === 5 && t.total[0] === t.total[1];
+};
+
+export function winner(s) {
+  const t = totals(s);
+  if (t.completed < 5) return null;
+  if (t.total[0] !== t.total[1]) return t.total[0] > t.total[1] ? 0 : 1;
+  return s.tie.done ? (s.tie.scores[0] > s.tie.scores[1] ? 0 : 1) : null;
+}
+
+// Largest swing left in one game: 11-0 plus the win bonus.
+export function outlook(s) {
+  const t = totals(s), left = 5 - t.completed, diff = t.total[0] - t.total[1];
+  const lead = diff === 0 ? null : diff > 0 ? 0 : 1;
+  if (left === 0) return { lead, margin: Math.abs(diff), left, clinched: lead !== null };
+  return { lead, margin: Math.abs(diff), left, clinched: lead !== null && Math.abs(diff) > left * (11 + BONUS) };
+}
+
+export const tieRound = s => Math.floor((s.tie.scores[0] + s.tie.scores[1]) / 3);
+export const tiePair = s => s.teams.map(t => t.rank[tieRound(s) % 5] || '');
+
+export function rankPlayers(team) {
+  const a = [...team.players].sort((x, y) => Number(y.rating) - Number(x.rating) || x.name.localeCompare(y.name));
+  return [a[0], a[4], a[1], a[3], a[2]].map(p => p.name);
+}
+
+export function startCounts(team) {
+  const c = Object.fromEntries(team.players.map(p => [p.name, 0]));
+  team.lineups.flat().forEach(n => { if (n in c) c[n]++; });
+  return c;
+}
+
+export function lineupProblems(team) {
+  const out = [];
+  const names = team.players.map(p => p.name.toLowerCase());
+  if (names.some(n => !n) || new Set(names).size !== 5) out.push('Give all five players unique names.');
+  if (team.players.some(p => !(Number(p.rating) > 0 && Number(p.rating) <= 10))) out.push('Enter a rating for every player.');
+  if (!team.captain) out.push('Choose a captain.');
+  if (team.lineups.some(l => l[0] === l[1])) out.push('A player cannot partner with themselves.');
+  if (Object.values(startCounts(team)).some(n => n !== 2)) out.push('Every player must start exactly twice.');
+  return out;
+}
+
+// A random legal schedule: each player starts twice, no pair repeats.
+export function shuffleLineup(names, random = Math.random) {
+  const order = [...names];
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return PAIRS.map(p => p.map(i => order[i]));
+}
+
+export const canSubNow = (g, injury) => injury || Math.max(...g.scores) >= 6;
+export const subsUsed = (s, t) => s.games.reduce((n, g) => n + g.subs.filter(x => x.team === t && !x.injury).length, 0);
+export const timeoutsUsed = (s, t) => s.games.reduce((n, g) => n + g.timeouts.filter(x => x === t).length, 0);
+
+function cleanTeam(input, lock) {
+  if (!input || !Array.isArray(input.players) || input.players.length !== 5) fail('Exactly five players are required.');
+  if (!Array.isArray(input.lineups) || input.lineups.length !== 5) fail('Exactly five lineups are required.');
+  const players = input.players.map(p => ({ name: str(p?.name, 40), rating: str(p?.rating, 8), duprId: str(p?.duprId, 40) }));
+  const names = players.map(p => p.name);
+  if (names.some(n => !n) || new Set(names.map(n => n.toLowerCase())).size !== 5) fail('All five names must be filled and unique.');
+  if (players.some(p => p.rating !== '' && !(Number(p.rating) > 0 && Number(p.rating) <= 10))) fail('Ratings must be between 0 and 10.');
+  const lineups = input.lineups.map(pair => {
+    if (!Array.isArray(pair) || pair.length !== 2 || pair.some(n => !names.includes(n))) fail('Lineup contains an unknown player.');
+    return [pair[0], pair[1]];
+  });
+  const team = { players, lineups, captain: names.includes(input.captain) ? input.captain : '', locked: false, rank: [] };
+  if (lock) {
+    const problems = lineupProblems(team);
+    if (problems.length) fail(problems[0]);
+    team.locked = true;
+    team.rank = rankPlayers(team);
+  }
+  return team;
+}
+
+const note = (s, at, text, team = null) => { s.log.unshift({ at, text, team }); if (s.log.length > 150) s.log.pop(); };
+
+function credit(s, game, team, delta) {
+  const g = s.games[game];
+  for (const t of [0, 1]) {
+    for (const name of g.active[t]) {
+      const p = s.players[t][name] ||= { won: 0, lost: 0 };
+      if (t === team) p.won += delta; else p.lost += delta;
+    }
+  }
+}
+
+function mark(s, game) {
+  const t = totals(s);
+  s.timeline.push({ game, margin: t.total[0] - t.total[1] });
+}
+
+function liveGame(s) {
+  const i = liveIndex(s);
+  if (i < 0) fail('No game is live.');
+  return [s.games[i], i];
+}
+
+function finish(s, at, g, i) {
+  if (!isFinal(g.scores)) fail('A game ends at 11, win by two.');
+  g.done = true;
+  mark(s, i);
+  const w = g.scores[0] > g.scores[1] ? 0 : 1;
+  note(s, at, `Game ${i + 1} to ${TEAMS[w]}, ${g.scores[0]}–${g.scores[1]} (+${BONUS} bonus)`, w);
+}
+
+// Mutates a state with one event, throwing if the rules do not allow it.
+export function apply(s, ev) {
+  const at = ev.at || 0, t = ev.team;
+  switch (ev.type) {
+    case 'settings': {
+      if ('title' in ev) s.title = str(ev.title, 80) || 'Pickleball Basketball';
+      if ('date' in ev) s.date = /^\d{4}-\d{2}-\d{2}$/.test(ev.date) ? ev.date : '';
+      if ('public' in ev) s.public = !!ev.public;
+      break;
+    }
+    case 'team': {
+      if (!isTeam(t)) fail('Unknown team.');
+      if (started(s)) fail('Rosters are frozen once play starts.');
+      const was = s.teams[t].locked;
+      s.teams[t] = cleanTeam(ev.data, !!ev.lock);
+      if (s.teams[t].locked !== was) note(s, at, `${TEAMS[t]} ${was ? 'reopened' : 'locked'} their lineup`, t);
+      break;
+    }
+    case 'start': {
+      const i = nextIndex(s);
+      if (i < 0) fail('All five games are final.');
+      if (liveIndex(s) >= 0) fail('A game is already live.');
+      if (!s.teams.every(x => x.locked)) fail('Both captains must lock their lineups first.');
+      if (!isTeam(t)) fail('Choose who serves first.');
+      const g = s.games[i];
+      Object.assign(g, { started: true, serving: t, server: 2, sideOut: true, active: s.teams.map(x => [...x.lineups[i]]) });
+      note(s, at, `Game ${i + 1} started · ${TEAMS[t]} serves`, t);
+      break;
+    }
+    case 'rally': {
+      if (!isTeam(t)) fail('Unknown team.');
+      const [g, i] = liveGame(s);
+      if (isFinal(g.scores)) fail('Game point is reached. Confirm the final or undo.');
+      g.sideOut = false;
+      if (g.serving === t) {
+        g.scores[t]++;
+        credit(s, i, t, 1);
+        mark(s, i);
+      } else if (g.server === 1) {
+        g.server = 2;
+      } else {
+        g.serving = t;
+        g.server = 1;
+        g.sideOut = true;
+      }
+      break;
+    }
+    case 'adjust': {
+      if (!isTeam(t) || ![1, -1].includes(ev.delta)) fail('Invalid correction.');
+      const [g, i] = liveGame(s);
+      if (g.scores[t] + ev.delta < 0) fail('Score cannot go below zero.');
+      g.scores[t] += ev.delta;
+      credit(s, i, t, ev.delta);
+      mark(s, i);
+      note(s, at, `Correction: ${TEAMS[t]} ${ev.delta > 0 ? '+1' : '−1'}`, t);
+      break;
+    }
+    case 'serve': {
+      const [g] = liveGame(s);
+      if (!isTeam(t) || ![1, 2].includes(ev.server)) fail('Invalid server.');
+      Object.assign(g, { serving: t, server: ev.server });
+      break;
+    }
+    case 'timeout': {
+      const [g] = liveGame(s);
+      if (!isTeam(t)) fail('Unknown team.');
+      if (timeoutsUsed(s, t) >= MAX_TIMEOUTS) fail(`${TEAMS[t]} has no timeouts left.`);
+      g.timeouts.push(t);
+      g.sideOut = true;
+      note(s, at, `${TEAMS[t]} timeout`, t);
+      break;
+    }
+    case 'sub': {
+      const [g] = liveGame(s);
+      if (!isTeam(t)) fail('Unknown team.');
+      const injury = !!ev.injury;
+      if (!canSubNow(g, injury)) fail('Starters stay in until a team reaches 6.');
+      if (!injury && subsUsed(s, t) >= MAX_SUBS) fail(`${TEAMS[t]} has used all ${MAX_SUBS} substitutions.`);
+      const slot = g.active[t].indexOf(ev.out);
+      if (slot < 0 || g.active[t].includes(ev.in) || !s.teams[t].players.some(p => p.name === ev.in)) fail('That substitution is not possible.');
+      g.active[t][slot] = ev.in;
+      g.subs.push({ team: t, out: ev.out, in: ev.in, injury });
+      note(s, at, `${TEAMS[t]}: ${ev.in} in for ${ev.out}${injury ? ' (injury)' : ''}`, t);
+      break;
+    }
+    case 'end': {
+      const [g, i] = liveGame(s);
+      finish(s, at, g, i);
+      break;
+    }
+    case 'final': {
+      const [g, i] = liveGame(s);
+      const scores = ev.scores;
+      if (!Array.isArray(scores) || scores.length !== 2 || !scores.every(n => Number.isInteger(n) && n >= 0 && n < 100)) fail('Invalid score.');
+      if (!isFinal(scores)) fail('A game ends at 11, win by two.');
+      for (const k of [0, 1]) credit(s, i, k, scores[k] - g.scores[k]);
+      g.scores = [...scores];
+      finish(s, at, g, i);
+      break;
+    }
+    case 'tieStart': {
+      if (!tieNeeded(s)) fail('The Showdown needs five finished games and level totals.');
+      if (s.tie.started) fail('The Showdown has already started.');
+      if (!isTeam(t)) fail('Choose who serves first.');
+      Object.assign(s.tie, { started: true, serving: t });
+      note(s, at, 'Singles Showdown started', t);
+      break;
+    }
+    case 'tieRally': {
+      if (!isTeam(t)) fail('Unknown team.');
+      if (!s.tie.started || s.tie.done) fail('The Showdown is not live.');
+      if (isFinal(s.tie.scores)) fail('Match point is reached. Confirm the result or undo.');
+      if (s.tie.serving === t) s.tie.scores[t]++; else s.tie.serving = t;
+      break;
+    }
+    case 'tieEnd': {
+      if (!s.tie.started || s.tie.done || !isFinal(s.tie.scores)) fail('The Showdown ends at 11, win by two.');
+      s.tie.done = true;
+      const w = winner(s);
+      note(s, at, `${TEAMS[w]} wins the Showdown ${s.tie.scores[0]}–${s.tie.scores[1]}`, w);
+      break;
+    }
+    default: fail('Unknown action.');
+  }
+  return s;
+}
+
+export const replay = events => events.reduce(apply, fresh());
+
+const UNDOABLE = new Set([...PLAY, 'tieRally']);
+export const canUndo = events => UNDOABLE.has(events.at(-1)?.type);
+
+// Returns [newEvents, newState]; never mutates the input list.
+export function dispatch(events, action) {
+  if (action.type === 'undo') {
+    if (!canUndo(events)) fail('Nothing to undo.');
+    const next = events.slice(0, -1);
+    return [next, replay(next)];
+  }
+  if (action.type === 'reset') return [[], fresh()];
+  if (events.length >= 4000) fail('Match history is full. Export a backup and reset.');
+  const state = apply(replay(events), action);
+  return [[...events, action], state];
+}
+
+export function allowed(role, action) {
+  if (role === 'owner' || role === 'admin') return true;
+  const t = role === 'blue' ? 0 : role === 'red' ? 1 : null;
+  return t !== null && action.type === 'team' && action.team === t;
+}
+
+// What each audience may see. Opposing lineups stay secret until the first serve.
+export function view(s, role) {
+  if (role === 'owner' || role === 'admin') return s;
+  const own = role === 'blue' ? 0 : role === 'red' ? 1 : null;
+  const out = structuredClone(s);
+  out.teams = out.teams.map((team, t) => {
+    if (t === own) return team;
+    const players = team.players.map(p => ({ name: p.name, rating: '', duprId: '' }));
+    return started(s)
+      ? { ...team, players }
+      : { captain: '', locked: team.locked, rank: [], players, lineups: team.lineups.map(() => ['', '']) };
+  });
+  return out;
+}
+
+// Small deterministic command grammar. Returns an action, {type:'show'} or null.
+export function parseCommand(input, s) {
+  const x = String(input).trim().replace(/[–—]/g, '-').replace(/\s+/g, ' ');
+  const side = w => (w.toLowerCase() === 'blue' ? 0 : 1);
+  let m;
+  if (/^(show |what'?s |what is )?(the )?(score|scores|standings)\??$/i.test(x)) return { type: 'show' };
+  if (/^undo$/i.test(x)) return { type: 'undo' };
+  if ((m = x.match(/^(blue|red) wins? (\d{1,2}) ?[-:] ?(\d{1,2})$/i))) {
+    const scores = side(m[1]) === 0 ? [+m[2], +m[3]] : [+m[3], +m[2]];
+    return +m[2] > +m[3] ? { type: 'final', scores } : null;
+  }
+  if ((m = x.match(/^(blue|red) (wins? )?(the )?rally$/i))) return { type: 'rally', team: side(m[1]) };
+  if ((m = x.match(/^(blue|red) ?\+ ?1$/i))) return { type: 'adjust', team: side(m[1]), delta: 1 };
+  if ((m = x.match(/^(blue|red) timeout$/i))) return { type: 'timeout', team: side(m[1]) };
+  if ((m = x.match(/^start (game )?.*?(blue|red) serves?$/i))) return { type: 'start', team: side(m[2]) };
+  if ((m = x.match(/^sub(stitute)? (.+?) for (.+)$/i))) {
+    const i = liveIndex(s);
+    if (i < 0) return null;
+    const find = (list, n) => list.find(v => v.toLowerCase() === n.toLowerCase());
+    for (const t of [0, 1]) {
+      const out = find(s.games[i].active[t], m[3]);
+      const inn = find(s.teams[t].players.map(p => p.name), m[2]);
+      if (out && inn) return { type: 'sub', team: t, out, in: inn };
+    }
+  }
+  return null;
+}

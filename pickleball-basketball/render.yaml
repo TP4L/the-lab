@@ -1,0 +1,25 @@
+# Render Blueprint. Both plans are paid: check the prices before applying.
+# In Render, set the Blueprint path to pickleball-basketball/render.yaml.
+services:
+  - type: web
+    name: the-lab-pickleball-basketball
+    runtime: node
+    rootDir: pickleball-basketball
+    region: oregon
+    plan: 0.5c-512mb
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: OWNER_SETUP_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: the-lab-pickleball-db
+          property: connectionString
+databases:
+  - name: the-lab-pickleball-db
+    region: oregon
+    plan: basic-256mb

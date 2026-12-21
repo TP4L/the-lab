@@ -67,3 +67,8 @@ Invoke it with `/lab-coach`, or just describe a rep and let it trigger.
 rung it belongs to. Where a note reads as a mechanical gloss of the call itself,
 it's an inference from the framework's structure, not doctrine. Correct those in
 place; the calls and the situations they fit are the durable part.
+
+## Pickleball Basketball
+
+The match-day app for the five-game team format lives in
+[pickleball-basketball/](pickleball-basketball/).
