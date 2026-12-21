@@ -75,7 +75,7 @@ export async function createApp({ store, origin, secret }) {
   }
 
   function payload(doc, rev, role, state = replay(doc.events)) {
-    return { rev, role, state: view(state, role), canUndo: isHost(role) && canUndo(doc.events) };
+    return { rev, role, now: Date.now(), state: view(state, role), canUndo: isHost(role) && canUndo(doc.events) };
   }
 
   function broadcast(rev) {

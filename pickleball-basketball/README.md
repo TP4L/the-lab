@@ -25,11 +25,13 @@ kept in memory, which the server refuses in production.
 
 1. **Setup**: name the event, create the Blue captain, Red captain and co-host links.
 2. **Lineups**: each captain enters ratings, picks pairs (or shuffles) and locks.
-3. **Score**: pick who serves, then tap whoever won each rally. Points, second server
+3. **Courts**: set a court for each game in Setup. Game and match times are recorded
+   automatically; there is no time limit.
+4. **Score**: pick who serves, then tap whoever won each rally. Points, second server
    and side-outs are automatic. Keys: `B`, `R`, `U` (undo).
-4. **Big screen**: on the Live tab. Turn on public viewing in Setup so a TV or
+5. **Big screen**: on the Live tab. Turn on public viewing in Setup so a TV or
    spectators can watch without signing in.
-5. Download a backup from Setup when the match ends.
+6. Download a backup from Setup when the match ends.
 
 Keep a paper score sheet as a backup.
 

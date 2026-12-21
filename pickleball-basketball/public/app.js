@@ -1,6 +1,6 @@
 import {
   TEAMS, BONUS, MAX_SUBS, MAX_TIMEOUTS, RANK_LABELS,
-  canSubNow, canUndo, dispatch, fresh, isFinal, lineupProblems, liveIndex, nextIndex, outlook, parseCommand,
+  canSubNow, canUndo, dispatch, fresh, isFinal, lineupProblems, liveIndex, matchClock, nextIndex, outlook, parseCommand,
   rankPlayers, replay, shuffleLineup, startCounts, started, subsUsed, tieNeeded, tiePair, tieRound,
   timeoutsUsed, totals, view as viewAs, winner,
 } from './engine.js';
@@ -17,7 +17,7 @@ const store = {
 
 const S = { state: fresh(), rev: -1, role: null, canUndo: false };
 let demo = !!window.LAB_DEMO, events = [];
-let queue = Promise.resolve(), failures = 0, lastRally = 0;
+let queue = Promise.resolve(), failures = 0, lastRally = 0, clockSkew = 0;
 let capTab = 0, draft = null, sound = store.get('lab-sound') !== 'off';
 
 /* ---------- data ---------- */
@@ -32,6 +32,7 @@ async function api(path, data) {
 
 function accept(next) {
   const before = S.rev < 0 ? null : S.state;
+  if (next.now) clockSkew = next.now - Date.now(); // game clocks follow the server
   Object.assign(S, next);
   celebrate(before, S.state);
   render();
@@ -223,6 +224,17 @@ function celebrate(a, b) {
 
 /* ---------- shared pieces ---------- */
 
+function span(from, to) {
+  const sec = Math.max(0, Math.floor(((to || Date.now() + clockSkew) - from) / 1000));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, ss = String(sec % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+// A running clock is re-written every second by the timer at the bottom of this file.
+const clock = ({ startedAt, endedAt }) => (!startedAt ? '' : endedAt ? span(startedAt, endedAt)
+  : `<span data-since="${startedAt}">${span(startedAt)}</span>`);
+const courtName = g => (!g.court ? '' : /^court/i.test(g.court) ? esc(g.court) : `Court ${esc(g.court)}`);
+const courtInput = (g, i) => `<input id="court${i}" data-court="${i}" value="${esc(g.court)}" maxlength="20" placeholder="Court number or name" aria-label="Game ${i + 1} court">`;
+
 function banner(s) {
   if (winner(s) !== null) return `<div class="banner">${TEAMS[winner(s)]} wins the match</div>`;
   if (s.tie.started) return isFinal(s.tie.scores) ? '<div class="banner">Confirm the Showdown result</div>' : '';
@@ -246,7 +258,7 @@ function board(s) {
       <div class="name">${TEAMS[k]}</div><div class="num" data-score="tie${k}">${s.tie.scores[k]}</div>
       <div class="pair">${esc(pair[k])}</div><div class="serving">${s.tie.serving === k && !s.tie.done ? '<i class="ball"></i>Serving' : ''}</div></div>`).join('')}
       <div class="mid" style="order:1"><span class="tag${s.tie.done ? '' : ' live'}">${s.tie.done ? 'Final' : 'Showdown'}</span>
-      <strong>${s.tie.done ? '✓' : 3 - (s.tie.scores[0] + s.tie.scores[1]) % 3}</strong><span class="small muted">${s.tie.done ? '' : 'pts to rotate'}</span></div></section>`;
+      <strong>${s.tie.done ? '✓' : 3 - (s.tie.scores[0] + s.tie.scores[1]) % 3}</strong><strong>${clock(s.tie)}</strong><span class="small muted">${s.tie.done ? '' : 'pts to rotate'}</span></div></section>`;
   }
   const g = i >= 0 ? s.games[i] : null;
   return `<section class="board">${[0, 1].map(k => `<div class="side s${k}" style="order:${k * 2}">
@@ -255,14 +267,14 @@ function board(s) {
     <div class="pair">${g ? esc(g.active[k].join(' · ')) : `${t.wins[k]} game${t.wins[k] === 1 ? '' : 's'} won`}</div>
     <div class="serving">${g && g.serving === k ? `<i class="ball"></i>Server ${g.server}` : ''}</div></div>`).join('')}
     <div class="mid" style="order:1">${g
-    ? `<span class="tag live">Game ${i + 1}</span><span class="call">${g.scores[g.serving]}-${g.scores[1 - g.serving]}-${g.server}</span><strong><span class="blue-t">${t.total[0]}</span> : <span class="red-t">${t.total[1]}</span></strong><span class="small muted">team total</span>`
-    : `<span class="tag">${t.completed === 5 ? 'Final' : t.completed ? `${t.completed} of 5` : 'Pre-match'}</span><strong>VS</strong><span class="small muted">team total</span>`}</div></section>`;
+    ? `<span class="tag live">Game ${i + 1}</span><span class="small">${courtName(g)}</span><strong>⏱ ${clock(g)}</strong><span class="call">${g.scores[g.serving]}-${g.scores[1 - g.serving]}-${g.server}</span><strong><span class="blue-t">${t.total[0]}</span> : <span class="red-t">${t.total[1]}</span></strong><span class="small muted">team total</span>`
+    : `<span class="tag">${t.completed === 5 ? 'Final' : t.completed ? `${t.completed} of 5` : 'Pre-match'}</span><span class="small">${t.completed < 5 ? courtName(s.games[nextIndex(s)]) : ''}</span><strong>VS</strong><span class="small muted">team total</span>`}</div></section>`;
 }
 
 function strip(s) {
   const current = nextIndex(s);
   return `<div class="strip">${s.games.map((g, i) => `<div class="cell ${g.done ? `w${g.scores[0] > g.scores[1] ? 0 : 1}` : i === current ? 'now' : ''}">
-    Game ${i + 1}<b>${g.started ? g.scores.join('–') : '·'}</b></div>`).join('')}</div>`;
+    Game ${i + 1}<b>${g.started ? g.scores.join('–') : '·'}</b>${courtName(g)}<br>${clock(g)}</div>`).join('')}</div>`;
 }
 
 function story(s) {
@@ -305,8 +317,9 @@ const feed = s => (s.log.length
 
 function schedule(s) {
   const show = (t, i) => esc(s.teams[t].lineups[i].filter(Boolean).join(' / ') || 'Hidden until first serve');
-  return `<div class="scroll"><table><thead><tr><th>Game</th><th>Blue</th><th>Red</th></tr></thead><tbody>
-    ${s.games.map((g, i) => `<tr><td><b>${i + 1}</b></td><td class="blue-t">${show(0, i)}</td><td class="red-t">${show(1, i)}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="scroll"><table><thead><tr><th>Game</th><th>Court</th><th>Blue</th><th>Red</th><th class="n">Time</th></tr></thead><tbody>
+    ${s.games.map((g, i) => `<tr><td><b>${i + 1}</b></td><td>${courtName(g) || '–'}</td><td class="blue-t">${show(0, i)}</td><td class="red-t">${show(1, i)}</td><td class="n">${clock(g) || '–'}</td></tr>`).join('')}</tbody></table></div>
+    ${started(s) ? `<p class="small">Match time ${clock(matchClock(s))}</p>` : ''}`;
 }
 
 /* ---------- views ---------- */
@@ -339,6 +352,7 @@ function scoreView() {
     const ready = s.teams.every(t => t.locked);
     return `${board(s)}${strip(s)}<div class="card"><h2>Game ${n + 1}</h2>
       <p><b class="blue-t">${esc(s.teams[0].lineups[n].join(' & '))}</b> vs <b class="red-t">${esc(s.teams[1].lineups[n].join(' & '))}</b></p>
+      <label for="court${n}">Court</label>${courtInput(s.games[n], n)}
       ${ready ? `<p>Coin toss done? Pick who serves first.</p>${serveButtons('start', 'Start')}`
     : `<div class="callout warn">Waiting on ${s.teams.map((t, k) => (t.locked ? null : TEAMS[k])).filter(Boolean).join(' and ')} to lock a lineup.</div><a class="btn primary" href="#teams">Go to lineups</a>`}
       <div class="actions">${undoButton()}</div></div>`;
@@ -433,6 +447,7 @@ function setupView() {
     <label for="date">Date</label><input id="date" type="date" value="${esc(s.date)}" data-setting="date">
     ${demo ? '' : `<label class="check"><input type="checkbox" data-setting="public"${s.public ? ' checked' : ''}> Anyone with the address can watch the scoreboard</label>
     <p class="small">Spectators see names and scores, never ratings or DUPR IDs.</p>`}</div>
+    <div class="card"><h2>Court assignments</h2>${s.games.map((g, i) => `<label for="court${i}">Game ${i + 1}</label>${courtInput(g, i)}`).join('')}</div>
     <div class="card"><h2>Match file</h2><p>Download a backup after the match.</p><div class="actions">
     <button class="btn" data-do="export">Download backup</button><button class="btn" data-do="import">Restore backup</button>
     <button class="btn" data-do="reset">Reset match</button></div></div></div>${invites}`;
@@ -601,6 +616,10 @@ main.addEventListener('change', e => {
     act({ type: 'settings', [el.dataset.setting]: el.type === 'checkbox' ? el.checked : el.value });
     return;
   }
+  if (el.dataset.court) {
+    act({ type: 'court', game: +el.dataset.court, court: el.value });
+    return;
+  }
   if (!el.dataset.field) return;
   const t = S.role === 'blue' ? 0 : S.role === 'red' ? 1 : capTab;
   const data = draftFor(t), { field, i, j } = el.dataset;
@@ -663,6 +682,7 @@ $('#file').addEventListener('change', async e => {
   } catch (err) { toast(err.message); }
 });
 
+setInterval(() => document.querySelectorAll('[data-since]').forEach(el => { el.textContent = span(+el.dataset.since); }), 1000);
 addEventListener('hashchange', () => { draft = null; render(); scrollTo(0, 0); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { refresh(); render(); } });
 boot();

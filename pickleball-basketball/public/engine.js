@@ -19,10 +19,10 @@ export function fresh() {
       lineups: PAIRS.map(p => p.map(i => names[i])),
     })),
     games: Array.from({ length: 5 }, () => ({
-      scores: [0, 0], started: false, done: false, active: [[], []],
+      scores: [0, 0], started: false, done: false, active: [[], []], court: '', startedAt: 0, endedAt: 0,
       serving: 0, server: 2, subs: [], timeouts: [], sideOut: false,
     })),
-    tie: { scores: [0, 0], started: false, done: false, serving: 0 },
+    tie: { scores: [0, 0], started: false, done: false, serving: 0, startedAt: 0, endedAt: 0 },
     log: [], timeline: [], players: [{}, {}],
   };
 }
@@ -68,6 +68,12 @@ export function outlook(s) {
   const lead = diff === 0 ? null : diff > 0 ? 0 : 1;
   if (left === 0) return { lead, margin: Math.abs(diff), left, clinched: lead !== null };
   return { lead, margin: Math.abs(diff), left, clinched: lead !== null && Math.abs(diff) > left * (11 + BONUS) };
+}
+
+// First serve to last finished point; endedAt is 0 while the match is still running.
+export function matchClock(s) {
+  const last = s.tie.started ? s.tie.endedAt : s.games.every(g => g.done) && !tieNeeded(s) ? s.games[4].endedAt : 0;
+  return { startedAt: s.games[0].startedAt, endedAt: last };
 }
 
 export const tieRound = s => Math.floor((s.tie.scores[0] + s.tie.scores[1]) / 3);
@@ -156,6 +162,7 @@ function liveGame(s) {
 function finish(s, at, g, i) {
   if (!isFinal(g.scores)) fail('A game ends at 11, win by two.');
   g.done = true;
+  g.endedAt = at;
   mark(s, i);
   const w = g.scores[0] > g.scores[1] ? 0 : 1;
   note(s, at, `Game ${i + 1} to ${TEAMS[w]}, ${g.scores[0]}–${g.scores[1]} (+${BONUS} bonus)`, w);
@@ -169,6 +176,11 @@ export function apply(s, ev) {
       if ('title' in ev) s.title = str(ev.title, 80) || 'Pickleball Basketball';
       if ('date' in ev) s.date = /^\d{4}-\d{2}-\d{2}$/.test(ev.date) ? ev.date : '';
       if ('public' in ev) s.public = !!ev.public;
+      break;
+    }
+    case 'court': {
+      if (!Number.isInteger(ev.game) || !s.games[ev.game]) fail('Unknown game.');
+      s.games[ev.game].court = str(ev.court, 20);
       break;
     }
     case 'team': {
@@ -186,7 +198,7 @@ export function apply(s, ev) {
       if (!s.teams.every(x => x.locked)) fail('Both captains must lock their lineups first.');
       if (!isTeam(t)) fail('Choose who serves first.');
       const g = s.games[i];
-      Object.assign(g, { started: true, serving: t, server: 2, sideOut: true, active: s.teams.map(x => [...x.lineups[i]]) });
+      Object.assign(g, { started: true, startedAt: at, serving: t, server: 2, sideOut: true, active: s.teams.map(x => [...x.lineups[i]]) });
       note(s, at, `Game ${i + 1} started · ${TEAMS[t]} serves`, t);
       break;
     }
@@ -265,7 +277,7 @@ export function apply(s, ev) {
       if (!tieNeeded(s)) fail('The Showdown needs five finished games and level totals.');
       if (s.tie.started) fail('The Showdown has already started.');
       if (!isTeam(t)) fail('Choose who serves first.');
-      Object.assign(s.tie, { started: true, serving: t });
+      Object.assign(s.tie, { started: true, startedAt: at, serving: t });
       note(s, at, 'Singles Showdown started', t);
       break;
     }
@@ -279,6 +291,7 @@ export function apply(s, ev) {
     case 'tieEnd': {
       if (!s.tie.started || s.tie.done || !isFinal(s.tie.scores)) fail('The Showdown ends at 11, win by two.');
       s.tie.done = true;
+      s.tie.endedAt = at;
       const w = winner(s);
       note(s, at, `${TEAMS[w]} wins the Showdown ${s.tie.scores[0]}–${s.tie.scores[1]}`, w);
       break;
@@ -291,13 +304,19 @@ export function apply(s, ev) {
 export const replay = events => events.reduce(apply, fresh());
 
 const UNDOABLE = new Set([...PLAY, 'tieRally']);
-export const canUndo = events => UNDOABLE.has(events.at(-1)?.type);
+// Court and event settings can change mid-game, so undo looks past them.
+const lastPlay = events => {
+  let i = events.length - 1;
+  while (i >= 0 && (events[i].type === 'court' || events[i].type === 'settings')) i--;
+  return i >= 0 && UNDOABLE.has(events[i].type) ? i : -1;
+};
+export const canUndo = events => lastPlay(events) >= 0;
 
 // Returns [newEvents, newState]; never mutates the input list.
 export function dispatch(events, action) {
   if (action.type === 'undo') {
     if (!canUndo(events)) fail('Nothing to undo.');
-    const next = events.slice(0, -1);
+    const next = events.toSpliced(lastPlay(events), 1);
     return [next, replay(next)];
   }
   if (action.type === 'reset') return [[], fresh()];

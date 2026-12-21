@@ -81,6 +81,17 @@ test('lineups: rules, shuffle, secrecy and permissions', () => {
   assert.throws(() => dispatch(run([{ type: 'start', team: 0 }], ready()), locked(0)), /frozen/);
 });
 
+test('courts and durations, and undo looks past a court change', () => {
+  let ev = run([{ type: 'court', game: 0, court: '2' }, { type: 'start', team: 0, at: 1000 }, { type: 'rally', team: 0 }], ready());
+  ev = run([{ type: 'court', game: 1, court: '4' }, { type: 'undo' }], ev);
+  assert.equal(replay(ev).games[0].scores[0], 0);
+  assert.equal(replay(ev).games[1].court, '4');
+  const g = replay(run([{ type: 'final', scores: [11, 3], at: 601000 }], ev)).games[0];
+  assert.deepEqual([g.court, g.endedAt - g.startedAt], ['2', 600000]);
+  assert.throws(() => dispatch(ev, { type: 'court', game: 9, court: '1' }), /Unknown game/);
+  assert.equal(allowed('blue', { type: 'court', game: 0, court: '1' }), false);
+});
+
 test('command grammar', () => {
   const s = fresh();
   assert.deepEqual(parseCommand('Red wins 11–7', s), { type: 'final', scores: [7, 11] });
