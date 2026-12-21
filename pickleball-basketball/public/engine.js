@@ -12,14 +12,14 @@ const PLAY = ['start', 'rally', 'adjust', 'serve', 'timeout', 'sub', 'end', 'fin
 
 export function fresh() {
   return {
-    title: 'Pickleball Basketball', date: '', public: false,
+    title: 'Pickleball Basketball', date: '', public: false, ratingType: '',
     teams: ROSTERS.map(names => ({
       captain: '', locked: false, rank: [],
       players: names.map(name => ({ name, rating: '', duprId: '' })),
       lineups: PAIRS.map(p => p.map(i => names[i])),
     })),
     games: Array.from({ length: 5 }, () => ({
-      scores: [0, 0], started: false, done: false, active: [[], []], court: '', startedAt: 0, endedAt: 0,
+      scores: [0, 0], started: false, done: false, active: [[], []], court: '', startedAt: 0, endedAt: 0, timeoutAt: 0,
       serving: 0, server: 2, subs: [], timeouts: [], sideOut: false,
     })),
     tie: { scores: [0, 0], started: false, done: false, serving: 0, startedAt: 0, endedAt: 0 },
@@ -67,7 +67,13 @@ export function outlook(s) {
   const t = totals(s), left = 5 - t.completed, diff = t.total[0] - t.total[1];
   const lead = diff === 0 ? null : diff > 0 ? 0 : 1;
   if (left === 0) return { lead, margin: Math.abs(diff), left, clinched: lead !== null };
-  return { lead, margin: Math.abs(diff), left, clinched: lead !== null && Math.abs(diff) > left * (11 + BONUS) };
+  let reach = left * (11 + BONUS);
+  const i = liveIndex(s);
+  if (i >= 0 && lead !== null) {
+    const own = s.games[i].scores[1 - lead], other = s.games[i].scores[lead];
+    reach += (other <= 9 ? 11 - other : 2) - (own - other) - 11;
+  }
+  return { lead, margin: Math.abs(diff), left, clinched: lead !== null && Math.abs(diff) > reach };
 }
 
 // First serve to last finished point; endedAt is 0 while the match is still running.
@@ -76,7 +82,10 @@ export function matchClock(s) {
   return { startedAt: s.games[0].startedAt, endedAt: last };
 }
 
-export const tieRound = s => Math.floor((s.tie.scores[0] + s.tie.scores[1]) / 3);
+export const tieRound = s => {
+  const points = s.tie.scores[0] + s.tie.scores[1];
+  return Math.floor((points - (isFinal(s.tie.scores) ? 1 : 0)) / 3);
+};
 export const tiePair = s => s.teams.map(t => t.rank[tieRound(s) % 5] || '');
 
 export function rankPlayers(team) {
@@ -176,6 +185,7 @@ export function apply(s, ev) {
       if ('title' in ev) s.title = str(ev.title, 80) || 'Pickleball Basketball';
       if ('date' in ev) s.date = /^\d{4}-\d{2}-\d{2}$/.test(ev.date) ? ev.date : '';
       if ('public' in ev) s.public = !!ev.public;
+      if ('ratingType' in ev) s.ratingType = ['singles', 'doubles'].includes(ev.ratingType) ? ev.ratingType : '';
       break;
     }
     case 'court': {
@@ -207,6 +217,7 @@ export function apply(s, ev) {
       const [g, i] = liveGame(s);
       if (isFinal(g.scores)) fail('Game point is reached. Confirm the final or undo.');
       g.sideOut = false;
+      g.timeoutAt = 0;
       if (g.serving === t) {
         g.scores[t]++;
         credit(s, i, t, 1);
@@ -242,6 +253,7 @@ export function apply(s, ev) {
       if (timeoutsUsed(s, t) >= MAX_TIMEOUTS) fail(`${TEAMS[t]} has no timeouts left.`);
       g.timeouts.push(t);
       g.sideOut = true;
+      g.timeoutAt = at;
       note(s, at, `${TEAMS[t]} timeout`, t);
       break;
     }
@@ -312,6 +324,22 @@ const lastPlay = events => {
 };
 export const canUndo = events => lastPlay(events) >= 0;
 
+// Rules for new actions only, so matches saved before a rule was added still load.
+export function check(s, a) {
+  if (a.type === 'settings' && 'ratingType' in a && a.ratingType !== s.ratingType && s.teams.some(t => t.locked)) {
+    fail('Reopen both lineups before changing the rating type.');
+  }
+  const i = liveIndex(s);
+  if (i < 0) return;
+  const g = s.games[i];
+  if ((a.type === 'sub' || a.type === 'timeout') && isFinal(g.scores)) fail('The game is over. Confirm the final or undo.');
+  if (a.type === 'sub' && !a.injury && canSubNow(g, false) && !g.sideOut) fail('Substitute at a side-out or timeout.');
+  if (a.type === 'adjust' && isTeam(a.team) && a.delta === 1) {
+    const next = g.scores.map((n, t) => n + (t === a.team ? 1 : 0));
+    if (Math.max(...next) > 11 && Math.abs(next[0] - next[1]) > 2) fail('That score is past the end of the game.');
+  }
+}
+
 // Returns [newEvents, newState]; never mutates the input list.
 export function dispatch(events, action) {
   if (action.type === 'undo') {
@@ -321,7 +349,9 @@ export function dispatch(events, action) {
   }
   if (action.type === 'reset') return [[], fresh()];
   if (events.length >= 4000) fail('Match history is full. Export a backup and reset.');
-  const state = apply(replay(events), action);
+  const before = replay(events);
+  check(before, action);
+  const state = apply(before, action);
   return [[...events, action], state];
 }
 

@@ -235,6 +235,9 @@ const clock = ({ startedAt, endedAt }) => (!startedAt ? '' : endedAt ? span(star
 const courtName = g => (!g.court ? '' : /^court/i.test(g.court) ? esc(g.court) : `Court ${esc(g.court)}`);
 const courtInput = (g, i) => `<input id="court${i}" data-court="${i}" value="${esc(g.court)}" maxlength="20" placeholder="Court number or name" aria-label="Game ${i + 1} court">`;
 
+const TIMEOUT_MS = 30e3;
+const remaining = until => Math.max(0, Math.ceil((until - Date.now() - clockSkew) / 1000));
+
 function banner(s) {
   if (winner(s) !== null) return `<div class="banner">${TEAMS[winner(s)]} wins the match</div>`;
   if (s.tie.started) return isFinal(s.tie.scores) ? '<div class="banner">Confirm the Showdown result</div>' : '';
@@ -243,6 +246,8 @@ function banner(s) {
   if (i < 0) return '';
   const g = s.games[i];
   if (isFinal(g.scores)) return `<div class="banner">Game ${i + 1} is won · confirm the final</div>`;
+  const until = g.timeoutAt + TIMEOUT_MS;
+  if (g.timeoutAt && remaining(until)) return `<div class="banner">Timeout · <span data-until="${until}">${remaining(until)}</span></div>`;
   const t = g.serving;
   if (g.scores[t] >= 10 && g.scores[t] > g.scores[1 - t]) {
     return `<div class="banner">${i === 4 ? 'Final game point' : 'Game point'} · ${TEAMS[t]}</div>`;
@@ -258,7 +263,7 @@ function board(s) {
       <div class="name">${TEAMS[k]}</div><div class="num" data-score="tie${k}">${s.tie.scores[k]}</div>
       <div class="pair">${esc(pair[k])}</div><div class="serving">${s.tie.serving === k && !s.tie.done ? '<i class="ball"></i>Serving' : ''}</div></div>`).join('')}
       <div class="mid" style="order:1"><span class="tag${s.tie.done ? '' : ' live'}">${s.tie.done ? 'Final' : 'Showdown'}</span>
-      <strong>${s.tie.done ? '✓' : 3 - (s.tie.scores[0] + s.tie.scores[1]) % 3}</strong><strong>${clock(s.tie)}</strong><span class="small muted">${s.tie.done ? '' : 'pts to rotate'}</span></div></section>`;
+      <strong>${s.tie.done ? '✓' : 3 - (s.tie.scores[0] + s.tie.scores[1]) % 3}</strong><strong>${clock(s.tie)}</strong><span class="small muted">${s.tie.done ? '' : 'pts to rotate'}</span><strong><span class="blue-t">${t.total[0]}</span> : <span class="red-t">${t.total[1]}</span></strong><span class="small muted">team total</span></div></section>`;
   }
   const g = i >= 0 ? s.games[i] : null;
   return `<section class="board">${[0, 1].map(k => `<div class="side s${k}" style="order:${k * 2}">
@@ -418,7 +423,7 @@ function teamsView() {
     `<button class="btn ${k === t ? side(k) : ''}" data-do="tab" data-t="${k}">${TEAMS[k]} ${s.teams[k].locked ? '🔒' : ''}</button>`).join('')}</div>` : '';
   return `<h1 class="${side(t)}-t">${TEAMS[t]}</h1>${tabs}
     ${frozen ? '<div class="callout">Play has started. Rosters are frozen.</div>' : data.locked ? '<div class="callout">Locked in. Your lineup stays hidden from the other captain until the first serve.</div>' : ''}
-    <div class="grid"><div class="card"><h2>Roster</h2><label>Name · rating · DUPR ID</label>
+    <div class="grid"><div class="card"><h2>Roster</h2><label>Name · ${s.ratingType ? `${s.ratingType} rating` : 'rating'} · DUPR ID</label>
       ${data.players.map((p, i) => `<div class="roster">
         <input aria-label="Player ${i + 1} name" value="${esc(p.name)}" id="name${i}" data-field="name" data-i="${i}"${off}>
         <input aria-label="${esc(p.name)} rating" value="${esc(p.rating)}" type="number" inputmode="decimal" min="0.1" max="10" step="0.001" placeholder="Rating" id="rating${i}" data-field="rating" data-i="${i}"${off}>
@@ -445,6 +450,8 @@ function setupView() {
   return `<h1>Setup</h1><div class="grid"><div class="card"><h2>Event</h2>
     <label for="title">Name</label><input id="title" value="${esc(s.title)}" data-setting="title">
     <label for="date">Date</label><input id="date" type="date" value="${esc(s.date)}" data-setting="date">
+    <label for="ratingType">DUPR rating used for the Showdown</label><select id="ratingType" data-setting="ratingType">
+    ${[['', 'Not decided'], ['singles', 'Singles'], ['doubles', 'Doubles']].map(([v, l]) => `<option value="${v}"${s.ratingType === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
     ${demo ? '' : `<label class="check"><input type="checkbox" data-setting="public"${s.public ? ' checked' : ''}> Anyone with the address can watch the scoreboard</label>
     <p class="small">Spectators see names and scores, never ratings or DUPR IDs.</p>`}</div>
     <div class="card"><h2>Court assignments</h2>${s.games.map((g, i) => `<label for="court${i}">Game ${i + 1}</label>${courtInput(g, i)}`).join('')}</div>
@@ -458,8 +465,8 @@ function rulesView() {
   return `<h1>How it works</h1><div class="grid">
     ${card('Five doubles games', ['Five players a side, two on court.', 'Every player starts exactly twice.', 'To 11, win by two, side-out scoring.', 'All five games are always played.'])}
     ${card('One team total', [`Every point counts, plus ${BONUS} for each game won.`, 'Higher total wins the match.', 'Level totals go to the Singles Showdown.'])}
-    ${card('Subs and timeouts', [`${MAX_SUBS} tactical subs per team per match.`, 'Starters stay until a team reaches 6, injury excepted.', 'Sub at a side-out or timeout.', `${MAX_TIMEOUTS} timeouts of 30 seconds per team.`])}
-    ${card('Singles Showdown', ['One game to 11, win by two.', 'Order: highest, lowest, 2nd highest, 2nd lowest, middle.', 'Rotate every three combined points.', 'Serve carries through each rotation.'])}</div>`;
+    ${card('Subs and timeouts', [`${MAX_SUBS} tactical subs per team per match.`, 'Starters stay until a team reaches 6, injury excepted.', 'Tactical subs only at a side-out or timeout.', 'Injury subs do not use up a tactical sub.', `${MAX_TIMEOUTS} timeouts of 30 seconds per team.`])}
+    ${card('Singles Showdown', ['One game to 11, win by two.', 'Order: highest, lowest, 2nd highest, 2nd lowest, middle.', 'Rotate every three combined points.', 'Serve carries through each rotation.', 'No rotation on the winning point.', 'Decide singles or doubles DUPR before locking.'])}</div>`;
 }
 
 function signInView() {
@@ -572,7 +579,7 @@ const HANDLERS = {
   },
   share: async () => {
     const s = S.state, t = totals(s);
-    const text = `${s.title}: Blue ${t.total[0]} – Red ${t.total[1]} (${t.completed}/5 games)${s.public ? ` ${location.origin}` : ''}`;
+    const text = `${s.title}: Blue ${t.total[0]} – Red ${t.total[1]} (${t.completed}/5 games)${s.tie.started ? `, Showdown ${s.tie.scores[0]}–${s.tie.scores[1]}` : ''}${s.public ? ` ${location.origin}` : ''}`;
     try {
       if (navigator.share) await navigator.share({ text });
       else { await navigator.clipboard.writeText(text); toast('Score copied'); }
@@ -683,6 +690,11 @@ $('#file').addEventListener('change', async e => {
 });
 
 setInterval(() => document.querySelectorAll('[data-since]').forEach(el => { el.textContent = span(+el.dataset.since); }), 1000);
+setInterval(() => document.querySelectorAll('[data-until]').forEach(el => {
+  const left = remaining(+el.dataset.until);
+  el.textContent = left || 'Play on';
+  if (!left) { el.removeAttribute('data-until'); tones([880, 880, 880]); }
+}), 250);
 addEventListener('hashchange', () => { draft = null; render(); scrollTo(0, 0); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { refresh(); render(); } });
 boot();

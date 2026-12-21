@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { allowed, dispatch, fresh, lineupProblems, outlook, parseCommand, replay, shuffleLineup, tiePair, totals, view, winner } from '../public/engine.js';
+import { allowed, apply, dispatch, fresh, lineupProblems, outlook, parseCommand, replay, shuffleLineup, tiePair, totals, view, winner } from '../public/engine.js';
 import { createApp } from '../src/server.mjs';
 import { memoryStore, pgStore } from '../src/store.mjs';
 
@@ -60,7 +60,8 @@ test('substitutions and timeouts follow the limits', () => {
   assert.doesNotThrow(() => dispatch(ev, { ...sub, injury: true }));
   ev = run(Array(6).fill({ type: 'rally', team: 0 }), ev);
   const back = { type: 'sub', team: 0, out: 'Dave', in: 'Pri' };
-  ev = run([sub, back, sub], ev);
+  assert.throws(() => dispatch(ev, sub), /side-out or timeout/);
+  ev = run([{ type: 'rally', team: 1 }, sub, back, sub], ev); // a side-out opens the window
   assert.throws(() => dispatch(ev, back), /all 3/);
   ev = run([{ type: 'timeout', team: 1 }, { type: 'timeout', team: 1 }], ev);
   assert.throws(() => dispatch(ev, { type: 'timeout', team: 1 }), /no timeouts/);
@@ -90,6 +91,38 @@ test('courts and durations, and undo looks past a court change', () => {
   assert.deepEqual([g.court, g.endedAt - g.startedAt], ['2', 600000]);
   assert.throws(() => dispatch(ev, { type: 'court', game: 9, court: '1' }), /Unknown game/);
   assert.equal(allowed('blue', { type: 'court', game: 0, court: '1' }), false);
+});
+
+test('no rotation on the winning point, and no correcting past the end', () => {
+  const tied = [[11, 9], [6, 11], [11, 9], [5, 11], [11, 9]].flatMap(([a, b]) => game(a, b));
+  let ev = run([...tied, { type: 'tieStart', team: 0 }], ready());
+  const point = team => ({ type: 'tieRally', team });
+  // Red reaches 1, then Blue wins 11-1: 12 combined points, the last of them the winner.
+  ev = run([point(1), point(1), point(0), ...Array(10).fill(point(0))], ev);
+  assert.deepEqual(replay(ev).tie.scores, [10, 1]);
+  const before = tiePair(replay(ev));
+  ev = run([point(0)], ev);
+  assert.deepEqual(tiePair(replay(ev)), before);
+
+  let live = run([{ type: 'start', team: 0 }, ...Array(11).fill({ type: 'rally', team: 0 })], ready());
+  assert.throws(() => dispatch(live, { type: 'adjust', team: 0, delta: 1 }), /past the end/);
+  assert.throws(() => dispatch(live, { type: 'timeout', team: 1 }), /game is over/);
+});
+
+test('clinch allows for a comeback inside the live game', () => {
+  const s = replay(ready());
+  Object.assign(s.games[0], { started: true, done: true, scores: [11, 1] });
+  Object.assign(s.games[1], { started: true, done: true, scores: [11, 1] });
+  Object.assign(s.games[2], { started: true, done: true, scores: [11, 1] });
+  Object.assign(s.games[3], { started: true, done: true, scores: [11, 1] });
+  Object.assign(s.games[4], { started: true, scores: [10, 0] });
+  apply(s, { type: 'serve', team: 0, server: 1 });
+  assert.equal(outlook(s).clinched, true);
+});
+
+test('rating type is fixed once a lineup is locked', () => {
+  const ev = run([{ type: 'settings', ratingType: 'doubles' }, locked(0)]);
+  assert.throws(() => dispatch(ev, { type: 'settings', ratingType: 'singles' }), /Reopen/);
 });
 
 test('command grammar', () => {

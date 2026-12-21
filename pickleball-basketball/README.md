@@ -40,9 +40,10 @@ Keep a paper score sheet as a backup.
 - Two starts per player, lineups frozen at the first serve and hidden from the other
   captain until then.
 - Side-out scoring, 11 win by two, +5 per game win, Showdown order and 3-point rotation.
-- Three tactical subs (only once a team reaches 6) and two timeouts per team.
+- Three tactical subs (only once a team reaches 6, at a side-out or timeout) and two
+  30-second timeouts per team, with a countdown.
 - Injury subs are allowed at any score and do not use up a tactical sub.
-- The official still judges dead-ball timing for substitutions.
+- The rating type (singles or doubles DUPR) is fixed once a lineup is locked.
 
 ## Changes from version 1
 
