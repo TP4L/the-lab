@@ -1,6 +1,6 @@
 import {
   TEAMS, BONUS, MAX_SUBS, MAX_TIMEOUTS, RANK_LABELS,
-  canSubNow, canUndo, dispatch, fresh, isFinal, lineupProblems, liveIndex, matchClock, nextIndex, outlook, parseCommand,
+  apply, awards, canSubNow, canUndo, check, dispatch, fresh, isFinal, lastGameNeeds, lineupProblems, liveIndex, matchClock, nextIndex, outlook, parseCommand,
   rankPlayers, replay, shuffleLineup, startCounts, started, subsUsed, tieNeeded, tiePair, tieRound,
   timeoutsUsed, totals, view as viewAs, winner,
 } from './engine.js';
@@ -17,7 +17,10 @@ const store = {
 
 const S = { state: fresh(), rev: -1, role: null, canUndo: false };
 let demo = !!window.LAB_DEMO, events = [];
-let queue = Promise.resolve(), failures = 0, lastRally = 0, clockSkew = 0;
+let lastRally = 0, clockSkew = 0, connected = false;
+let confirmed = null; // the last match the server (or this device, in demo mode) saved
+let pending = [];     // actions shown on screen but not yet saved by the server
+let pumping = false;
 let capTab = 0, draft = null, sound = store.get('lab-sound') !== 'off';
 
 /* ---------- data ---------- */
@@ -31,11 +34,29 @@ async function api(path, data) {
 }
 
 function accept(next) {
-  const before = S.rev < 0 ? null : S.state;
   if (next.now) clockSkew = next.now - Date.now(); // game clocks follow the server
-  Object.assign(S, next);
+  confirmed = next;
+  display();
+}
+
+// Undo and reset need the server's history, so they are never shown ahead of it.
+const shownEarly = action => action.type !== 'undo' && action.type !== 'reset';
+
+// The screen shows the saved match plus any taps still waiting to be saved.
+function display() {
+  const before = S.rev < 0 ? null : S.state;
+  let state = confirmed.state, early = 0;
+  if (pending.length) {
+    state = structuredClone(state);
+    for (const p of pending) {
+      if (!shownEarly(p.action)) break;
+      try { check(state, p.action); apply(state, p.action); early++; } catch { break; }
+    }
+  }
+  Object.assign(S, confirmed, { state, canUndo: confirmed.canUndo || early > 0 });
   celebrate(before, S.state);
   render();
+  setConn(connected);
 }
 
 const localView = () => ({ rev: S.rev + 1, role: 'owner', state: viewAs(replay(events), 'owner'), canUndo: canUndo(events) });
@@ -45,52 +66,78 @@ async function refresh() {
   try {
     const out = await api('api/match');
     setConn(true);
-    if (out.rev !== S.rev || out.role !== S.role) accept(out);
+    if (out.rev !== confirmed?.rev || out.role !== S.role) accept(out);
   } catch (err) {
-    if (err.status === 401) { Object.assign(S, { role: null, rev: -1 }); render(); } else setConn(false);
+    if (err.status === 401) { confirmed = null; Object.assign(S, { role: null, rev: -1 }); render(); } else setConn(false);
   }
 }
 
-// Actions save one at a time, in order. If one fails, those queued behind it are dropped.
-function act(action) {
-  const seen = failures;
-  const result = queue.then(() => seen === failures && send(action));
-  queue = result;
-  return result;
-}
-
-async function send(action) {
-  try {
-    if (demo) {
-      [events] = dispatch(events, { ...action, at: Date.now() });
+// Resolves true once the action is saved, false if it was rejected or dropped.
+function act(input) {
+  const action = { ...input, at: Date.now() + clockSkew };
+  if (demo) {
+    try {
+      [events] = dispatch(events, action);
       store.set('lab-demo-events', JSON.stringify(events));
       accept(localView());
-    } else {
-      const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-      const request = { action, rev: S.rev, id };
-      let out;
-      try {
-        out = await api('api/action', request);
-      } catch (err) {
-        if (err.status) throw err;
-        out = await api('api/action', request); // one retry; the id makes it safe
-      }
-      setConn(true);
-      accept(out);
+      return Promise.resolve(true);
+    } catch (err) {
+      toast(err.message);
+      return Promise.resolve(false);
     }
-    return true;
-  } catch (err) {
-    failures++;
-    toast(err.status || demo ? err.message : 'Not saved. Check the connection.');
-    if (err.status === 409) refresh();
-    return false;
   }
+  // Refuse here what the rules refuse, so nothing invalid waits in the queue.
+  if (shownEarly(action) && pending.every(p => shownEarly(p.action))) {
+    try {
+      const s = structuredClone(S.state);
+      check(s, action);
+      apply(s, action);
+    } catch (err) {
+      toast(err.message);
+      return Promise.resolve(false);
+    }
+  }
+  return new Promise(done => {
+    const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    pending.push({ action, id, done });
+    display();
+    pump();
+  });
+}
+
+// Saves waiting actions in order. With no connection it keeps them and keeps trying.
+async function pump() {
+  if (pumping) return;
+  pumping = true;
+  while (pending.length) {
+    const head = pending[0];
+    try {
+      const out = await api('api/action', { action: head.action, rev: confirmed.rev, id: head.id });
+      pending.shift();
+      connected = true;
+      accept(out);
+      head.done(true);
+    } catch (err) {
+      if (!err.status || err.status >= 500) {
+        setConn(false);
+        await new Promise(r => setTimeout(r, 2000));
+        continue; // the id makes a repeat safe if the first try did reach the server
+      }
+      const dropped = pending;
+      pending = [];
+      toast(dropped.length > 1 ? `${err.message} ${dropped.length - 1} later tap${dropped.length > 2 ? 's were' : ' was'} dropped.` : err.message);
+      dropped.forEach(p => p.done(false));
+      if (confirmed) display();
+      refresh();
+    }
+  }
+  pumping = false;
 }
 
 function listen() {
   const es = new EventSource('api/stream');
   es.onopen = () => setConn(true);
-  es.onmessage = e => { if (Number(e.data) !== S.rev) refresh(); };
+  es.onmessage = e => { if (Number(e.data) !== confirmed?.rev) refresh(); };
   es.onerror = () => setConn(false);
 }
 
@@ -124,8 +171,9 @@ async function boot() {
 
 function setConn(ok) {
   const el = $('#conn');
+  connected = ok;
   el.className = `conn${ok ? ' on' : ''}`;
-  el.textContent = demo ? 'This device only' : ok ? 'Live' : 'Reconnecting';
+  el.textContent = demo ? 'This device only' : ok ? 'Live' : pending.length ? `Offline · ${pending.length} to save` : 'Reconnecting';
 }
 
 let toastTimer;
@@ -217,7 +265,14 @@ function celebrate(a, b) {
   if (i < 0 || !a.games[i].started) return;
   const g = b.games[i], was = a.games[i];
   const call = `${g.scores[g.serving]}, ${g.scores[1 - g.serving]}, ${g.server}`;
-  if (g.scores[0] + g.scores[1] > was.scores[0] + was.scores[1]) { tones([660, 990]); say(call); }
+  if (g.scores[0] + g.scores[1] > was.scores[0] + was.scores[1]) {
+    tones([660, 990]);
+    say(call);
+    const news = b.log[0];
+    if (news?.kind && (news.text !== a.log[0]?.text || b.log[1]?.text !== a.log[1]?.text)) {
+      splash(news.kind === 'run' ? '🔥 5–0 run' : 'Lead change', HEX[news.team]);
+    }
+  }
   else if (g.serving !== was.serving) { splash('Side out'); tones([330, 247]); say(`Side out. ${call}`); }
   else if (g.server !== was.server) { tones([392]); say(`Second server. ${call}`); }
 }
@@ -286,9 +341,65 @@ function story(s) {
   const o = outlook(s);
   if (winner(s) !== null) return '';
   if (!started(s)) return 'Five games. Every point counts, plus 5 for each game won.';
+  const need = lastGameNeeds(s);
+  if (need && !o.clinched) {
+    if (need.trailing === null) return 'Level on totals. Whoever wins game 5 wins the match.';
+    const team = TEAMS[need.trailing];
+    if (need.winBy > 11) return `${team} can only force the Showdown, by winning game 5 11–0.`;
+    if (need.winBy === 2) return `Whoever wins game 5 wins the match.`;
+    return `${team} must win game 5 by ${need.winBy}${need.winBy < 11 ? ' or more' : ''} to take the match${need.tieBy ? `. A win by exactly ${need.tieBy} forces the Showdown` : ''}.`;
+  }
   if (o.lead === null) return 'All square.';
   if (o.clinched) return `${TEAMS[o.lead]} has clinched on totals. All five games are still played.`;
   return `${TEAMS[o.lead]} leads by ${o.margin}${o.left ? ` with ${o.left} game${o.left === 1 ? '' : 's'} to finish` : ''}.`;
+}
+
+const pairs = (s, t, i) => esc(s.teams[t].lineups[i].join(' / '));
+
+function onDeck(s) {
+  const n = liveIndex(s) + 1;
+  if (n < 1 || n > 4) return '';
+  const g = s.games[n];
+  return `<p class="small"><b>On deck:</b> Game ${n + 1}${g.court ? ` · ${courtName(g)}` : ''} · <span class="blue-t">${pairs(s, 0, n)}</span> vs <span class="red-t">${pairs(s, 1, n)}</span></p>`;
+}
+
+function resultText(s) {
+  const t = totals(s), w = winner(s);
+  const lines = [`${s.title}${s.date ? ` · ${s.date}` : ''}`, `Team Blue ${t.total[0]} – Team Red ${t.total[1]}${w === null ? '' : ` · ${TEAMS[w]} wins`}`];
+  s.games.forEach((g, i) => {
+    if (!g.done) return;
+    const time = g.endedAt > g.startedAt ? ` (${span(g.startedAt, g.endedAt)})` : '';
+    lines.push(`Game ${i + 1}${g.court ? `, ${courtName(g)}` : ''}: ${s.teams[0].lineups[i].join('/')} ${g.scores[0]}–${g.scores[1]} ${s.teams[1].lineups[i].join('/')}${time}`);
+  });
+  lines.push(`Points ${t.points[0]}–${t.points[1]} · Game wins ${t.wins[0]}–${t.wins[1]} · Bonus ${t.wins[0] * BONUS}–${t.wins[1] * BONUS}`);
+  if (s.tie.done) lines.push(`Singles Showdown ${s.tie.scores[0]}–${s.tie.scores[1]}`);
+  for (const a of awards(s)) lines.push(`${a.label}: ${a.text}${a.ms ? ` (${span(0, a.ms)})` : ''}`);
+  return lines.join('\n');
+}
+
+function recap(s) {
+  const t = totals(s), w = winner(s), clockOf = matchClock(s);
+  const sum = (label, a, b) => `<tr><td colspan="4">${label}</td><td class="n"><b><span class="blue-t">${a}</span> – <span class="red-t">${b}</span></b></td><td></td></tr>`;
+  return `<div class="card recap"><div class="row"><h2>Result sheet</h2><span class="small muted">${esc(s.title)}${s.date ? ` · ${esc(s.date)}` : ''}</span></div>
+    <p class="print-only"><b>${TEAMS[w]} wins.</b></p>
+    <div class="scroll"><table><thead><tr><th>Game</th><th>Court</th><th>Blue</th><th>Red</th><th class="n">Score</th><th class="n">Time</th></tr></thead><tbody>
+    ${s.games.map((g, i) => `<tr><td><b>${i + 1}</b></td><td>${courtName(g) || '–'}</td><td class="blue-t">${pairs(s, 0, i)}</td><td class="red-t">${pairs(s, 1, i)}</td><td class="n"><b>${g.scores.join('–')}</b></td><td class="n">${clock(g) || '–'}</td></tr>`).join('')}
+    ${sum('Points', t.points[0], t.points[1])}${sum(`Game-win bonus (${t.wins[0]}–${t.wins[1]} games)`, t.wins[0] * BONUS, t.wins[1] * BONUS)}${sum('Team total', t.total[0], t.total[1])}
+    ${s.tie.done ? sum('Singles Showdown', s.tie.scores[0], s.tie.scores[1]) : ''}</tbody></table></div>
+    <div class="chips awards">${awards(s).map(a => `<span class="chip"><b class="${a.team === null ? '' : `${side(a.team)}-t`}">${a.label}</b> ${esc(a.text)}${a.ms ? ` · ${span(0, a.ms)}` : ''}</span>`).join('')}
+    ${clockOf.endedAt ? `<span class="chip"><b>Match time</b> ${clock(clockOf)}</span>` : ''}</div>
+    <p class="print-only">Blue captain: ____________________ &nbsp; Red captain: ____________________ &nbsp; Host: ____________________</p>
+    <div class="actions"><button class="btn primary" data-do="copyResult">Copy result</button><button class="btn" data-do="print">Print result sheet</button></div></div>`;
+}
+
+function amendCard(s) {
+  const done = s.games.map((g, i) => (g.done ? i : -1)).filter(i => i >= 0);
+  if (!done.length || s.tie.started) return '';
+  return `<details class="card"><summary><b>Fix a finished game</b></summary><form data-form="amend">
+    <label for="amendGame">Game</label><select id="amendGame">${done.map(i => `<option value="${i}">Game ${i + 1} (${s.games[i].scores.join('–')})</option>`).join('')}</select>
+    <div class="grid" style="margin:0"><div><label for="amendBlue">Blue</label><input id="amendBlue" type="number" inputmode="numeric" min="0" max="99" required></div>
+    <div><label for="amendRed">Red</label><input id="amendRed" type="number" inputmode="numeric" min="0" max="99" required></div></div>
+    <div class="actions"><button class="btn">Save corrected score</button></div></form></details>`;
 }
 
 function chart(s) {
@@ -331,7 +442,7 @@ function schedule(s) {
 
 function liveView() {
   const s = S.state;
-  return `${banner(s)}${board(s)}${strip(s)}<p>${esc(story(s))}</p>
+  return `${banner(s)}${board(s)}${strip(s)}<p>${esc(story(s))}</p>${onDeck(s)}${winner(s) === null ? '' : recap(s)}
     <div class="grid"><div class="card"><h2>Momentum</h2>${chart(s)}</div><div class="card"><h2>Impact players</h2>${leaders(s)}</div></div>
     <div class="grid"><div class="card"><h2>Matchups</h2>${schedule(s)}</div><div class="card"><h2>Play by play</h2>${feed(s)}</div></div>
     <div class="actions"><button class="btn" data-do="tv">📺 Big screen mode</button><button class="btn" data-do="share">Share the score</button></div>`;
@@ -353,14 +464,14 @@ function scoreView() {
   if (tieNeeded(s)) return showdownView();
   const i = liveIndex(s), n = nextIndex(s);
   if (i < 0) {
-    if (n < 0) return `${banner(s)}${board(s)}${strip(s)}<div class="actions">${undoButton()}</div>`;
+    if (n < 0) return `${banner(s)}${board(s)}${strip(s)}<div class="actions"><a class="btn primary" href="#live">See the result sheet</a>${undoButton()}</div>${amendCard(s)}`;
     const ready = s.teams.every(t => t.locked);
     return `${board(s)}${strip(s)}<div class="card"><h2>Game ${n + 1}</h2>
       <p><b class="blue-t">${esc(s.teams[0].lineups[n].join(' & '))}</b> vs <b class="red-t">${esc(s.teams[1].lineups[n].join(' & '))}</b></p>
       <label for="court${n}">Court</label>${courtInput(s.games[n], n)}
       ${ready ? `<p>Coin toss done? Pick who serves first.</p>${serveButtons('start', 'Start')}`
     : `<div class="callout warn">Waiting on ${s.teams.map((t, k) => (t.locked ? null : TEAMS[k])).filter(Boolean).join(' and ')} to lock a lineup.</div><a class="btn primary" href="#teams">Go to lineups</a>`}
-      <div class="actions">${undoButton()}</div></div>`;
+      <div class="actions">${undoButton()}</div></div>${amendCard(s)}`;
   }
   const g = s.games[i], over = isFinal(g.scores);
   return `${banner(s)}${board(s)}
@@ -373,7 +484,7 @@ function scoreView() {
       <div class="actions">${[0, 1].map(t => `<button class="btn" data-do="adjust" data-t="${t}" data-d="1">${TEAMS[t]} +1</button><button class="btn" data-do="adjust" data-t="${t}" data-d="-1">${TEAMS[t]} −1</button>`).join('')}</div>
       <div class="actions">${[0, 1].flatMap(t => [1, 2].map(n2 => `<button class="btn ghost" data-do="serve" data-t="${t}" data-n="${n2}">${TEAMS[t]} server ${n2}</button>`)).join('')}</div>
     </details>
-    ${strip(s)}${commandCard()}`;
+    ${strip(s)}${amendCard(s)}${commandCard()}`;
 }
 
 function bench(s, g, t) {
@@ -399,7 +510,7 @@ function showdownView() {
   const order = `<div class="card"><h2>Rotation order</h2><table><thead><tr><th>Rotation</th><th>Blue</th><th>Red</th></tr></thead><tbody>
     ${RANK_LABELS.map((r, i) => `<tr><td>${tieRound(s) % 5 === i && s.tie.started ? '▶ ' : ''}${r}</td><td class="blue-t">${esc(s.teams[0].rank[i])}</td><td class="red-t">${esc(s.teams[1].rank[i])}</td></tr>`).join('')}</tbody></table></div>`;
   if (!s.tie.started) {
-    return `${banner(s)}${board(s)}<div class="card"><h2>Singles Showdown</h2><p>One game to 11, win by two. Players rotate every three points.</p>${serveButtons('tieStart', 'Start')}<div class="actions">${undoButton()}</div></div>${order}`;
+    return `${banner(s)}${board(s)}<div class="card"><h2>Singles Showdown</h2><p>One game to 11, win by two. Players rotate every three points.</p>${serveButtons('tieStart', 'Start')}<div class="actions">${undoButton()}</div></div>${amendCard(s)}${order}`;
   }
   const over = isFinal(s.tie.scores);
   return `${banner(s)}${board(s)}${s.tie.done ? '' : over
@@ -579,12 +690,18 @@ const HANDLERS = {
   },
   share: async () => {
     const s = S.state, t = totals(s);
-    const text = `${s.title}: Blue ${t.total[0]} – Red ${t.total[1]} (${t.completed}/5 games)${s.tie.started ? `, Showdown ${s.tie.scores[0]}–${s.tie.scores[1]}` : ''}${s.public ? ` ${location.origin}` : ''}`;
+    const text = winner(s) !== null ? resultText(s)
+      : `${s.title}: Blue ${t.total[0]} – Red ${t.total[1]} (${t.completed}/5 games)${s.tie.started ? `, Showdown ${s.tie.scores[0]}–${s.tie.scores[1]}` : ''}${s.public ? ` ${location.origin}` : ''}`;
     try {
       if (navigator.share) await navigator.share({ text });
       else { await navigator.clipboard.writeText(text); toast('Score copied'); }
     } catch (err) { if (err.name !== 'AbortError') toast(text); }
   },
+  copyResult: async () => {
+    const text = resultText(S.state);
+    try { await navigator.clipboard.writeText(text); toast('Result copied'); } catch { ask('Result', `<textarea readonly rows="10" style="width:100%">${esc(text)}</textarea>`, 'Done'); }
+  },
+  print: () => window.print(),
   account: async () => {
     if (S.role === 'public') { Object.assign(S, { role: null }); render(); return; }
     await api('api/logout', {}).catch(() => {});
@@ -656,6 +773,11 @@ main.addEventListener('submit', async e => {
     } catch (err) { toast(err.message); }
     return;
   }
+  if (e.target.dataset.form === 'amend') {
+    const game = +$('#amendGame').value, scores = [+$('#amendBlue').value, +$('#amendRed').value];
+    if (await ask(`Correct game ${game + 1}?`, `<p>Change ${S.state.games[game].scores.join('–')} to ${scores.join('–')}. Team totals update to match.</p>`, 'Save')) act({ type: 'amend', game, scores });
+    return;
+  }
   const input = $('#command'), action = parseCommand(input.value, S.state);
   if (!action) return toast('Command not recognised.');
   if (action.type === 'show') {
@@ -695,6 +817,7 @@ setInterval(() => document.querySelectorAll('[data-until]').forEach(el => {
   el.textContent = left || 'Play on';
   if (!left) { el.removeAttribute('data-until'); tones([880, 880, 880]); }
 }), 250);
+addEventListener('beforeunload', e => { if (pending.length) e.preventDefault(); });
 addEventListener('hashchange', () => { draft = null; render(); scrollTo(0, 0); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { refresh(); render(); } });
 boot();

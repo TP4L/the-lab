@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { allowed, apply, dispatch, fresh, lineupProblems, outlook, parseCommand, replay, shuffleLineup, tiePair, totals, view, winner } from '../public/engine.js';
+import { allowed, apply, awards, dispatch, lastGameNeeds, fresh, lineupProblems, outlook, parseCommand, replay, shuffleLineup, tiePair, totals, view, winner } from '../public/engine.js';
 import { createApp } from '../src/server.mjs';
 import { memoryStore, pgStore } from '../src/store.mjs';
 
@@ -125,6 +125,34 @@ test('rating type is fixed once a lineup is locked', () => {
   assert.throws(() => dispatch(ev, { type: 'settings', ratingType: 'singles' }), /Reopen/);
 });
 
+test('runs, lead changes, corrected games and the game-5 scenario', () => {
+  let ev = run([{ type: 'start', team: 0 }, ...Array(5).fill({ type: 'rally', team: 0 })], ready());
+  let s = replay(ev);
+  assert.equal(s.log[0].kind, 'run');
+  assert.deepEqual(s.bestRun, { team: 0, n: 5, game: 0 });
+  ev = run([{ type: 'final', scores: [11, 8] }, ...game(0, 11)], ev);
+  s = replay(ev);
+  assert.equal(s.leadChanges, 1);
+  assert.equal(s.log[0].kind, 'lead');
+
+  // Blue 16 + 0, Red 8 + 16: Red leads by 8. Correcting game 2 to 9-11 puts Blue ahead by 1.
+  ev = run([{ type: 'amend', game: 1, scores: [9, 11] }], ev);
+  assert.deepEqual(totals(replay(ev)).total, [25, 24]);
+  assert.throws(() => dispatch(ev, { type: 'amend', game: 1, scores: [9, 10] }), /win by two/);
+  assert.throws(() => dispatch(ev, { type: 'amend', game: 4, scores: [11, 0] }), /finished game/);
+  assert.deepEqual(totals(replay(run([{ type: 'undo' }], ev))).total, [16, 24]);
+
+  ev = run([...game(11, 5), ...game(11, 4)], ev); // Blue now leads 57-33 after four games
+  assert.deepEqual(lastGameNeeds(replay(ev)), { trailing: 1, winBy: 20, tieBy: 19 });
+  ev = run([{ type: 'amend', game: 2, scores: [11, 9] }, { type: 'amend', game: 3, scores: [0, 11] }], ev); // 41-49: Red leads by 8
+  assert.deepEqual(totals(replay(ev)).total, [41, 49]);
+  assert.deepEqual(lastGameNeeds(replay(ev)), { trailing: 0, winBy: 4, tieBy: 3 });
+  const s5 = replay(run(game(11, 8), ev)); // Blue wins by 3: 57-57
+  assert.equal(winner(s5), null);
+  assert.deepEqual(totals(s5).total, [57, 57]);
+  assert.equal(awards(s5).find(a => a.label === 'Biggest run').text, 'Team Blue, 5 straight in game 1');
+});
+
 test('command grammar', () => {
   const s = fresh();
   assert.deepEqual(parseCommand('Red wins 11–7', s), { type: 'final', scores: [7, 11] });
@@ -176,6 +204,10 @@ async function fullFlow(store) {
     assert.equal(again, 200);
     assert.deepEqual(retry.state.games[0].scores, [1, 0], 'a retried rally scores once');
     assert.equal((await host('/api/action', { ...rally, id: 'def' }))[0], 409, 'stale scorer is rejected');
+    const early = Date.now() - 60e3;
+    [, m] = await host('/api/action', { action: { type: 'timeout', team: 0, at: early }, rev: m.rev });
+    assert.ok(m.state.log[0].at > early && m.state.log[0].at <= Date.now(), 'a tap cannot be dated before the previous one');
+    [, m] = await host('/api/action', { action: { type: 'undo' }, rev: m.rev });
 
     assert.equal((await fan('/api/match'))[0], 401);
     [, m] = await host('/api/action', { action: { type: 'settings', public: true }, rev: m.rev });

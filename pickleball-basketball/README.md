@@ -31,7 +31,8 @@ kept in memory, which the server refuses in production.
    and side-outs are automatic. Keys: `B`, `R`, `U` (undo).
 5. **Big screen**: on the Live tab. Turn on public viewing in Setup so a TV or
    spectators can watch without signing in.
-6. Download a backup from Setup when the match ends.
+6. **Result sheet**: appears on the Live tab at the end, with awards. Copy or print it.
+7. Download a backup from Setup when the match ends.
 
 Keep a paper score sheet as a backup.
 
@@ -40,6 +41,9 @@ Keep a paper score sheet as a backup.
 - Two starts per player, lineups frozen at the first serve and hidden from the other
   captain until then.
 - Side-out scoring, 11 win by two, +5 per game win, Showdown order and 3-point rotation.
+- Taps made while the scoring device is offline stay on screen and save in order when
+  the connection returns. Keep that tab open until it says Live again.
+- A finished game's score can be corrected from the Score tab.
 - Three tactical subs (only once a team reaches 6, at a side-out or timeout) and two
   30-second timeouts per team, with a countdown.
 - Injury subs are allowed at any score and do not use up a tactical sub.

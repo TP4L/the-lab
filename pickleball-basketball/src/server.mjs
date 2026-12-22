@@ -94,7 +94,9 @@ export async function createApp({ store, origin, secret }) {
       if (isHost(role) && seenRev !== rev) return send(res, 409, { error: 'Another device updated the match. Check the score and try again.' });
       let events, state;
       try {
-        const stamped = { ...action, at: Date.now() };
+        // Taps saved up while a scorer was offline keep the time they were made.
+        const now = Date.now(), earliest = Math.max(doc.events.at(-1)?.at || 0, now - 6 * 3600e3);
+        const stamped = { ...action, at: Number.isFinite(action.at) ? Math.min(now, Math.max(action.at, earliest)) : now };
         [events, state] = dispatch(doc.events, stamped);
       } catch (err) {
         return send(res, 400, { error: err.message });

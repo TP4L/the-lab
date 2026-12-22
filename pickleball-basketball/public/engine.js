@@ -8,18 +8,19 @@ export const MAX_TIMEOUTS = 2;
 const ROSTERS = [['Pri', 'Jayson', 'Zuni', 'Rehman', 'Dave'], ['Sean', 'Brad', 'Josh', 'Carla', 'Julie']];
 const PAIRS = [[0, 1], [2, 3], [4, 0], [1, 2], [3, 4]];
 export const RANK_LABELS = ['Highest', 'Lowest', '2nd highest', '2nd lowest', 'Middle'];
-const PLAY = ['start', 'rally', 'adjust', 'serve', 'timeout', 'sub', 'end', 'final', 'tieStart', 'tieEnd'];
+const PLAY = ['start', 'rally', 'adjust', 'amend', 'serve', 'timeout', 'sub', 'end', 'final', 'tieStart', 'tieEnd'];
 
 export function fresh() {
   return {
     title: 'Pickleball Basketball', date: '', public: false, ratingType: '',
+    leader: null, leadChanges: 0, bestRun: { team: 0, n: 0, game: 0 },
     teams: ROSTERS.map(names => ({
       captain: '', locked: false, rank: [],
       players: names.map(name => ({ name, rating: '', duprId: '' })),
       lineups: PAIRS.map(p => p.map(i => names[i])),
     })),
     games: Array.from({ length: 5 }, () => ({
-      scores: [0, 0], started: false, done: false, active: [[], []], court: '', startedAt: 0, endedAt: 0, timeoutAt: 0,
+      scores: [0, 0], started: false, done: false, active: [[], []], court: '', startedAt: 0, endedAt: 0, timeoutAt: 0, run: { team: 0, n: 0 },
       serving: 0, server: 2, subs: [], timeouts: [], sideOut: false,
     })),
     tie: { scores: [0, 0], started: false, done: false, serving: 0, startedAt: 0, endedAt: 0 },
@@ -74,6 +75,31 @@ export function outlook(s) {
     reach += (other <= 9 ? 11 - other : 2) - (own - other) - 11;
   }
   return { lead, margin: Math.abs(diff), left, clinched: lead !== null && Math.abs(diff) > reach };
+}
+
+// What the trailing team needs from game 5, by winning margin. Null until four games are final.
+export function lastGameNeeds(s) {
+  const done = s.games.filter(g => g.done);
+  if (done.length !== 4) return null;
+  const diff = done.reduce((d, g) => d + g.scores[0] - g.scores[1] + (g.scores[0] > g.scores[1] ? BONUS : -BONUS), 0);
+  if (!diff) return { trailing: null };
+  const gap = Math.abs(diff);
+  return { trailing: diff > 0 ? 1 : 0, winBy: Math.max(2, gap - BONUS + 1), tieBy: gap - BONUS >= 2 ? gap - BONUS : null };
+}
+
+export function awards(s) {
+  const out = [];
+  const players = [0, 1].flatMap(t => Object.entries(s.players[t]).map(([name, p]) => ({ name, team: t, won: p.won, diff: p.won - p.lost })))
+    .sort((a, b) => b.diff - a.diff || b.won - a.won);
+  if (players[0]?.diff > 0) out.push({ label: 'MVP', team: players[0].team, text: `${players[0].name}, +${players[0].diff} on court` });
+  const done = s.games.map((g, i) => ({ g, i, margin: Math.abs(g.scores[0] - g.scores[1]), ms: g.endedAt - g.startedAt })).filter(x => x.g.done);
+  const closest = [...done].sort((a, b) => a.margin - b.margin || b.g.scores[0] + b.g.scores[1] - a.g.scores[0] - a.g.scores[1])[0];
+  if (closest) out.push({ label: 'Closest game', team: null, text: `Game ${closest.i + 1}, ${closest.g.scores.join('–')}` });
+  if (s.bestRun.n >= 3) out.push({ label: 'Biggest run', team: s.bestRun.team, text: `${TEAMS[s.bestRun.team]}, ${s.bestRun.n} straight in game ${s.bestRun.game + 1}` });
+  const longest = done.filter(x => x.ms > 0).sort((a, b) => b.ms - a.ms)[0];
+  if (longest) out.push({ label: 'Longest game', team: null, text: `Game ${longest.i + 1}`, ms: longest.ms });
+  out.push({ label: 'Lead changes', team: null, text: String(s.leadChanges) });
+  return out;
 }
 
 // First serve to last finished point; endedAt is 0 while the match is still running.
@@ -145,7 +171,7 @@ function cleanTeam(input, lock) {
   return team;
 }
 
-const note = (s, at, text, team = null) => { s.log.unshift({ at, text, team }); if (s.log.length > 150) s.log.pop(); };
+const note = (s, at, text, team = null, kind = '') => { s.log.unshift({ at, text, team, kind }); if (s.log.length > 150) s.log.pop(); };
 
 function credit(s, game, team, delta) {
   const g = s.games[game];
@@ -157,9 +183,17 @@ function credit(s, game, team, delta) {
   }
 }
 
-function mark(s, game) {
-  const t = totals(s);
-  s.timeline.push({ game, margin: t.total[0] - t.total[1] });
+// Records the running margin and notes when the overall lead changes hands.
+function mark(s, game, at) {
+  const t = totals(s), margin = t.total[0] - t.total[1];
+  s.timeline.push({ game, margin });
+  if (!margin) return;
+  const leader = margin > 0 ? 0 : 1;
+  if (s.leader !== null && s.leader !== leader) {
+    s.leadChanges++;
+    note(s, at, `${TEAMS[leader]} takes the overall lead`, leader, 'lead');
+  }
+  s.leader = leader;
 }
 
 function liveGame(s) {
@@ -172,9 +206,9 @@ function finish(s, at, g, i) {
   if (!isFinal(g.scores)) fail('A game ends at 11, win by two.');
   g.done = true;
   g.endedAt = at;
-  mark(s, i);
   const w = g.scores[0] > g.scores[1] ? 0 : 1;
   note(s, at, `Game ${i + 1} to ${TEAMS[w]}, ${g.scores[0]}–${g.scores[1]} (+${BONUS} bonus)`, w);
+  mark(s, i, at);
 }
 
 // Mutates a state with one event, throwing if the rules do not allow it.
@@ -221,7 +255,10 @@ export function apply(s, ev) {
       if (g.serving === t) {
         g.scores[t]++;
         credit(s, i, t, 1);
-        mark(s, i);
+        g.run = { team: t, n: g.run.team === t ? g.run.n + 1 : 1 };
+        if (g.run.n > s.bestRun.n) s.bestRun = { ...g.run, game: i };
+        if (g.run.n === 5) note(s, at, `${TEAMS[t]} on a 5–0 run`, t, 'run');
+        mark(s, i, at);
       } else if (g.server === 1) {
         g.server = 2;
       } else {
@@ -237,8 +274,21 @@ export function apply(s, ev) {
       if (g.scores[t] + ev.delta < 0) fail('Score cannot go below zero.');
       g.scores[t] += ev.delta;
       credit(s, i, t, ev.delta);
-      mark(s, i);
+      g.run = { team: 0, n: 0 };
       note(s, at, `Correction: ${TEAMS[t]} ${ev.delta > 0 ? '+1' : '−1'}`, t);
+      mark(s, i, at);
+      break;
+    }
+    case 'amend': {
+      const g = s.games[ev.game], scores = ev.scores;
+      if (!g || !g.done) fail('Only a finished game can be corrected.');
+      if (s.tie.started) fail('Undo the Showdown before correcting a game.');
+      if (!Array.isArray(scores) || scores.length !== 2 || !scores.every(n => Number.isInteger(n) && n >= 0 && n < 100)) fail('Invalid score.');
+      if (!isFinal(scores)) fail('A game ends at 11, win by two.');
+      for (const k of [0, 1]) credit(s, ev.game, k, scores[k] - g.scores[k]);
+      g.scores = [...scores];
+      note(s, at, `Game ${ev.game + 1} corrected to ${scores[0]}–${scores[1]}`);
+      mark(s, ev.game, at);
       break;
     }
     case 'serve': {
