@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LAB Coach Studio</title>
+<meta name="claude:search" content="A pickleball coaching workspace: a playbook on a 15-cell kitchen grid, a drag-and-drop court diagram board with playback, freeze-frame video markup, numbered play-calling sheets and wristbands, cue cards, a page and poster design studio, and timed sessions. Cream and black with red accents.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="brand/icon-192.png">
+<link rel="apple-touch-icon" href="brand/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<a class="skip" href="#main" onclick="event.preventDefault();document.getElementById('main').focus()">Skip to content</a>
+<header class="top">
+  <a class="logo" href="#home"><img src="brand/icon-192.png" alt="" width="40" height="40"><span>LAB Coach Studio</span></a>
+  <button type="button" id="settings" aria-label="Settings and backup"></button>
+</header>
+<nav id="nav" aria-label="Tools"></nav>
+<main id="main" tabindex="-1"></main>
+<p id="boot">Opening your playbook…</p>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript><p>LAB Coach Studio needs JavaScript.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

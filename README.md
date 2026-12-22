@@ -51,6 +51,29 @@ parts, nothing more:
 
 Invoke it with `/lab-coach`, or just describe a rep and let it trigger.
 
+## Coach Studio
+
+`public/coach-studio/` is the coaching app, served at `/coach-studio/`. No build
+step, works offline, saves on the device.
+
+| Tab | What it does |
+|---|---|
+| Playbook | Every drill, pattern, phase and call; tap a cell to see what goes there; left-handed mirror |
+| Board | Draw a play on the court, step it, play it back |
+| Freeze | Stop a clip on a frame, mark it up, lay the 15-cell grid on the court, compare two |
+| Calls | Numbered call sheet, wristband inserts, tap-to-call with a success count |
+| Cards | Cue card decks to print or flip through |
+| Studio | Guides, one-pagers and posters |
+| Sessions | Practice plan with a court clock |
+
+**This repository is public, so the drills and photos are not in it.** They live in
+a content pack in `public/coach-studio/content/`, which git ignores. Build it from
+the LAB App Package, then load it once in the app (Home, "Load my content pack"):
+
+    python3 tools/build_coach_pack.py path/to/LAB_App_Package
+
+Check it with `node tests/coach-studio.cjs` (needs Playwright and ffmpeg).
+
 ## Layout
 
 | Path | What's in it |
@@ -60,6 +83,8 @@ Invoke it with `/lab-coach`, or just describe a rep and let it trigger.
 | `.claude/skills/lab-coach/reference/outer-layers.md` | The nine lenses, incl. Error Classification table |
 | `.claude/skills/lab-coach/reference/vocabulary.md` | When each call is legal — state, Need rung, layer |
 | `.claude/skills/lab-coach/reference/examples.md` | Four worked situations, pipeline trace + output |
+| `public/coach-studio/` | Coach Studio app |
+| `tools/build_coach_pack.py` | Turns the LAB App Package into a content pack |
 
 ## A note on the vocabulary file
 
