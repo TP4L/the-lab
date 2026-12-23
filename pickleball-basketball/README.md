@@ -25,7 +25,8 @@ kept in memory, which the server refuses in production.
 
 1. **Setup**: name the event, create the Blue captain, Red captain and co-host links.
 2. **Lineups**: each captain enters ratings, picks pairs (or shuffles) and locks.
-3. **Courts**: set a court for each game in Setup. Game and match times are recorded
+3. **Game plan**: in Setup, set each game's court, who serves first and who chooses
+   the side (or alternate them from game 1 in one tap). Game and match times are recorded
    automatically; there is no time limit.
 4. **Score**: pick who serves, then tap whoever won each rally. Points, second server
    and side-outs are automatic. Keys: `B`, `R`, `U` (undo).

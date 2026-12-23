@@ -139,3 +139,5 @@ textarea{background:#0b0f19;color:var(--text);border:1px solid var(--line);borde
   .chip{background:none;border-color:#999}
   .print-only{display:block;margin-top:28px}
 }
+.plan{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+@media(max-width:700px){.plan{grid-template-columns:1fr 1fr}.plan input{grid-column:span 2}}

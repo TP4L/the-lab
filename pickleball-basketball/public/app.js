@@ -354,13 +354,21 @@ function story(s) {
   return `${TEAMS[o.lead]} leads by ${o.margin}${o.left ? ` with ${o.left} game${o.left === 1 ? '' : 's'} to finish` : ''}.`;
 }
 
+const teamWord = t => `<b class="${side(t)}-t">${TEAMS[t]}</b>`;
+// "Team Blue serves first · Team Red chooses side", or '' when nothing is preset.
+const plan = g => [g.firstServe === null ? '' : `${teamWord(g.firstServe)} serves first`, g.sideChoice === null ? '' : `${teamWord(g.sideChoice)} chooses side`].filter(Boolean).join(' · ');
+const presetSelect = (g, i, kind, label) => {
+  const value = kind === 'serve' ? g.firstServe : g.sideChoice;
+  return `<select id="${kind}${i}" data-preset="${kind}" data-i="${i}" aria-label="Game ${i + 1} ${label}"${g.started ? ' disabled' : ''}>
+    <option value="">${label}: not set</option>${[0, 1].map(t => `<option value="${t}"${value === t ? ' selected' : ''}>${label}: ${t ? 'Red' : 'Blue'}</option>`).join('')}</select>`;
+};
 const pairs = (s, t, i) => esc(s.teams[t].lineups[i].join(' / '));
 
 function onDeck(s) {
   const n = liveIndex(s) + 1;
   if (n < 1 || n > 4) return '';
   const g = s.games[n];
-  return `<p class="small"><b>On deck:</b> Game ${n + 1}${g.court ? ` · ${courtName(g)}` : ''} · <span class="blue-t">${pairs(s, 0, n)}</span> vs <span class="red-t">${pairs(s, 1, n)}</span></p>`;
+  return `<p class="small"><b>On deck:</b> Game ${n + 1}${g.court ? ` · ${courtName(g)}` : ''} · <span class="blue-t">${pairs(s, 0, n)}</span> vs <span class="red-t">${pairs(s, 1, n)}</span>${plan(g) ? `<br>${plan(g)}` : ''}</p>`;
 }
 
 function resultText(s) {
@@ -433,8 +441,8 @@ const feed = s => (s.log.length
 
 function schedule(s) {
   const show = (t, i) => esc(s.teams[t].lineups[i].filter(Boolean).join(' / ') || 'Hidden until first serve');
-  return `<div class="scroll"><table><thead><tr><th>Game</th><th>Court</th><th>Blue</th><th>Red</th><th class="n">Time</th></tr></thead><tbody>
-    ${s.games.map((g, i) => `<tr><td><b>${i + 1}</b></td><td>${courtName(g) || '–'}</td><td class="blue-t">${show(0, i)}</td><td class="red-t">${show(1, i)}</td><td class="n">${clock(g) || '–'}</td></tr>`).join('')}</tbody></table></div>
+  return `<div class="scroll"><table><thead><tr><th>Game</th><th>Court</th><th>Blue</th><th>Red</th><th>Serve / side</th><th class="n">Time</th></tr></thead><tbody>
+    ${s.games.map((g, i) => `<tr><td><b>${i + 1}</b></td><td>${courtName(g) || '–'}</td><td class="blue-t">${show(0, i)}</td><td class="red-t">${show(1, i)}</td><td>${[g.firstServe, g.sideChoice].map(t => (t === null ? '–' : `<span class="${side(t)}-t">${t ? 'Red' : 'Blue'}</span>`)).join(' / ')}</td><td class="n">${clock(g) || '–'}</td></tr>`).join('')}</tbody></table></div>
     ${started(s) ? `<p class="small">Match time ${clock(matchClock(s))}</p>` : ''}`;
 }
 
@@ -469,7 +477,11 @@ function scoreView() {
     return `${board(s)}${strip(s)}<div class="card"><h2>Game ${n + 1}</h2>
       <p><b class="blue-t">${esc(s.teams[0].lineups[n].join(' & '))}</b> vs <b class="red-t">${esc(s.teams[1].lineups[n].join(' & '))}</b></p>
       <label for="court${n}">Court</label>${courtInput(s.games[n], n)}
-      ${ready ? `<p>Coin toss done? Pick who serves first.</p>${serveButtons('start', 'Start')}`
+      ${plan(s.games[n]) ? `<p>${plan(s.games[n])}</p>` : ''}
+      ${!ready ? '' : s.games[n].firstServe === null ? `<p>Coin toss done? Pick who serves first.</p>${serveButtons('start', 'Start')}`
+    : `<div class="actions"><button class="btn big ${side(s.games[n].firstServe)}" data-do="start" data-t="${s.games[n].firstServe}">Start game ${n + 1}</button></div>
+      <p class="small">Changed at the court? <button class="btn ghost" data-do="start" data-t="${1 - s.games[n].firstServe}">Start with ${TEAMS[1 - s.games[n].firstServe]} serving</button></p>`}
+      ${ready ? ''
     : `<div class="callout warn">Waiting on ${s.teams.map((t, k) => (t.locked ? null : TEAMS[k])).filter(Boolean).join(' and ')} to lock a lineup.</div><a class="btn primary" href="#teams">Go to lineups</a>`}
       <div class="actions">${undoButton()}</div></div>${amendCard(s)}`;
   }
@@ -565,7 +577,9 @@ function setupView() {
     ${[['', 'Not decided'], ['singles', 'Singles'], ['doubles', 'Doubles']].map(([v, l]) => `<option value="${v}"${s.ratingType === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
     ${demo ? '' : `<label class="check"><input type="checkbox" data-setting="public"${s.public ? ' checked' : ''}> Anyone with the address can watch the scoreboard</label>
     <p class="small">Spectators see names and scores, never ratings or DUPR IDs.</p>`}</div>
-    <div class="card"><h2>Court assignments</h2>${s.games.map((g, i) => `<label for="court${i}">Game ${i + 1}</label>${courtInput(g, i)}`).join('')}</div>
+    <div class="card"><h2>Game plan</h2><p class="small">Court, who serves first and who chooses the side for each game. Change any of them until that game starts.</p>
+    <div class="actions" style="margin:0"><button class="btn ghost" data-do="alternate" data-t="0">Alternate, Blue serves game 1</button><button class="btn ghost" data-do="alternate" data-t="1">Alternate, Red serves game 1</button><button class="btn ghost" data-do="alternate" data-t="">Clear</button></div>
+    ${s.games.map((g, i) => `<label for="court${i}">Game ${i + 1}</label><div class="plan">${courtInput(g, i)}${presetSelect(g, i, 'serve', 'Serves')}${presetSelect(g, i, 'side', 'Side')}</div>`).join('')}</div>
     <div class="card"><h2>Match file</h2><p>Download a backup after the match.</p><div class="actions">
     <button class="btn" data-do="export">Download backup</button><button class="btn" data-do="import">Restore backup</button>
     <button class="btn" data-do="reset">Reset match</button></div></div></div>${invites}`;
@@ -574,7 +588,7 @@ function setupView() {
 function rulesView() {
   const card = (h, items) => `<div class="card"><h2>${h}</h2><ul>${items.map(x => `<li>${x}</li>`).join('')}</ul></div>`;
   return `<h1>How it works</h1><div class="grid">
-    ${card('Five doubles games', ['Five players a side, two on court.', 'Every player starts exactly twice.', 'To 11, win by two, side-out scoring.', 'All five games are always played.'])}
+    ${card('Five doubles games', ['Five players a side, two on court.', 'Every player starts exactly twice.', 'To 11, win by two, side-out scoring.', 'All five games are always played.', 'First serve and choice of side can be preset for each game.'])}
     ${card('One team total', [`Every point counts, plus ${BONUS} for each game won.`, 'Higher total wins the match.', 'Level totals go to the Singles Showdown.'])}
     ${card('Subs and timeouts', [`${MAX_SUBS} tactical subs per team per match.`, 'Starters stay until a team reaches 6, injury excepted.', 'Tactical subs only at a side-out or timeout.', 'Injury subs do not use up a tactical sub.', `${MAX_TIMEOUTS} timeouts of 30 seconds per team.`])}
     ${card('Singles Showdown', ['One game to 11, win by two.', 'Order: highest, lowest, 2nd highest, 2nd lowest, middle.', 'Rotate every three combined points.', 'Serve carries through each rotation.', 'No rotation on the winning point.', 'Decide singles or doubles DUPR before locking.'])}</div>`;
@@ -673,6 +687,7 @@ const HANDLERS = {
   adjust: d => act({ type: 'adjust', team: +d.t, delta: +d.d }),
   serve: d => act({ type: 'serve', team: +d.t, server: +d.n }),
   sub: d => act({ type: 'sub', team: +d.t, out: $(`#out${d.t}`).value, in: $(`#in${d.t}`).value, injury: $(`#injury${d.t}`).checked }),
+  alternate: d => act({ type: 'preset', all: d.t === '' ? null : +d.t }),
   tab: d => { capTab = +d.t; draft = null; render(); },
   lock: () => { const t = S.role === 'blue' ? 0 : S.role === 'red' ? 1 : capTab; saveTeam(draftFor(t), true); },
   unlock: () => { const t = S.role === 'blue' ? 0 : S.role === 'red' ? 1 : capTab; saveTeam(draftFor(t), false); },
@@ -738,6 +753,13 @@ main.addEventListener('change', e => {
   const el = e.target;
   if (el.dataset.setting) {
     act({ type: 'settings', [el.dataset.setting]: el.type === 'checkbox' ? el.checked : el.value });
+    return;
+  }
+  if (el.dataset.preset) {
+    const game = +el.dataset.i, team = el.value === '' ? null : +el.value, g = S.state.games[game];
+    // By default the team that is not serving gets the choice of side.
+    act(el.dataset.preset === 'side' ? { type: 'preset', game, side: team }
+      : { type: 'preset', game, serve: team, ...(g.sideChoice === null && team !== null ? { side: 1 - team } : {}) });
     return;
   }
   if (el.dataset.court) {

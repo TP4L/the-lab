@@ -20,7 +20,7 @@ export function fresh() {
       lineups: PAIRS.map(p => p.map(i => names[i])),
     })),
     games: Array.from({ length: 5 }, () => ({
-      scores: [0, 0], started: false, done: false, active: [[], []], court: '', startedAt: 0, endedAt: 0, timeoutAt: 0, run: { team: 0, n: 0 },
+      scores: [0, 0], started: false, done: false, active: [[], []], court: '', firstServe: null, sideChoice: null, startedAt: 0, endedAt: 0, timeoutAt: 0, run: { team: 0, n: 0 },
       serving: 0, server: 2, subs: [], timeouts: [], sideOut: false,
     })),
     tie: { scores: [0, 0], started: false, done: false, serving: 0, startedAt: 0, endedAt: 0 },
@@ -227,6 +227,24 @@ export function apply(s, ev) {
       s.games[ev.game].court = str(ev.court, 20);
       break;
     }
+    case 'preset': {
+      const pick = v => (isTeam(v) ? v : null);
+      if ('all' in ev) {
+        // Alternate from game 1; the team not serving chooses the side. Anything else clears.
+        s.games.forEach((g, i) => {
+          if (g.started) return;
+          g.firstServe = isTeam(ev.all) ? (i % 2 ? 1 - ev.all : ev.all) : null;
+          g.sideChoice = isTeam(ev.all) ? 1 - g.firstServe : null;
+        });
+        break;
+      }
+      const g = s.games[ev.game];
+      if (!Number.isInteger(ev.game) || !g) fail('Unknown game.');
+      if (g.started) fail('That game has already started.');
+      if ('serve' in ev) g.firstServe = pick(ev.serve);
+      if ('side' in ev) g.sideChoice = pick(ev.side);
+      break;
+    }
     case 'team': {
       if (!isTeam(t)) fail('Unknown team.');
       if (started(s)) fail('Rosters are frozen once play starts.');
@@ -369,7 +387,7 @@ const UNDOABLE = new Set([...PLAY, 'tieRally']);
 // Court and event settings can change mid-game, so undo looks past them.
 const lastPlay = events => {
   let i = events.length - 1;
-  while (i >= 0 && (events[i].type === 'court' || events[i].type === 'settings')) i--;
+  while (i >= 0 && ['court', 'preset', 'settings'].includes(events[i].type)) i--;
   return i >= 0 && UNDOABLE.has(events[i].type) ? i : -1;
 };
 export const canUndo = events => lastPlay(events) >= 0;

@@ -153,6 +153,17 @@ test('runs, lead changes, corrected games and the game-5 scenario', () => {
   assert.equal(awards(s5).find(a => a.label === 'Biggest run').text, 'Team Blue, 5 straight in game 1');
 });
 
+test('first serve and side choice can be preset per game', () => {
+  let ev = run([{ type: 'preset', all: 1 }], ready());
+  assert.deepEqual(replay(ev).games.map(g => [g.firstServe, g.sideChoice]), [[1, 0], [0, 1], [1, 0], [0, 1], [1, 0]]);
+  ev = run([{ type: 'preset', game: 1, serve: 1, side: 1 }, { type: 'start', team: 1 }, { type: 'rally', team: 1 }, { type: 'preset', all: null }], ev);
+  const s = replay(ev);
+  assert.deepEqual([s.games[0].firstServe, s.games[1].firstServe, s.games[1].sideChoice], [1, null, null], 'a started game keeps its preset');
+  assert.throws(() => dispatch(ev, { type: 'preset', game: 0, serve: 0 }), /already started/);
+  assert.equal(replay(run([{ type: 'undo' }], ev)).games[0].scores[1], 0, 'undo looks past a preset');
+  assert.equal(allowed('red', { type: 'preset', all: 0 }), false);
+});
+
 test('command grammar', () => {
   const s = fresh();
   assert.deepEqual(parseCommand('Red wins 11–7', s), { type: 'final', scores: [7, 11] });
