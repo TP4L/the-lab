@@ -38,7 +38,7 @@ const timeText=t=>{const m=/^(\d{1,2}):(\d{2})$/.exec(t||'');if(!m)return '';con
 
 /* ---------- league and night records ---------- */
 const DEF={name:'New league',cadence:'weekly',gap:2,start:'',time:'18:30',mins:120,location:'',courts:4,size:2,partners:'rotate',style:'mix',rounds:7,poolSize:4,move:1,
-  playTo:11,winBy:2,bo:1,scoreType:'SIDEOUT',duprName:'',rank:'pts',pw:2,pl:1,pa:0,drop:0,seed:[],members:[],teams:[],finals:null,nights:[]};
+  playTo:11,winBy:2,bo:1,scoreType:'SIDEOUT',duprName:'',rank:'pts',raceTo:50,end:'score',rmin:10,hc:false,zone:'off',zoneMix:2,zoneCts:1,link:'',ci:false,pw:2,pl:1,pa:0,drop:0,seed:[],members:[],teams:[],finals:null,nights:[]};
 const newNight=date=>({id:uid('n'),date,status:'open',in:{},subs:{},m:[],courts:null,note:'',dupr:''});
 function newLeague(o){
   const L=Object.assign(JSON.parse(JSON.stringify(DEF)),{id:uid('l')},o);
@@ -162,7 +162,7 @@ const matchUnits=(L,m)=>L.partners==='fixed'?[[m.ta],[m.tb]]:[m.a,m.b];
 /* Rank a group on one night: win rate, then point difference per game, then points. */
 function rankGroup(L,n,ids){
   const T=tally(L,[n]),v=id=>T[id]||{g:0,w:0,pf:0,pa:0};
-  return ids.slice().sort((x,y)=>{const a=v(x),b=v(y),p=o=>o.g?o.w/o.g:-1,d=o=>o.g?(o.pf-o.pa)/o.g:-99;return p(b)-p(a)||d(b)-d(a)||b.pf-a.pf||ids.indexOf(x)-ids.indexOf(y)});
+  return ids.slice().sort((x,y)=>{const a=v(x),b=v(y),p=o=>o.g?(o.w+(o.t||0)/2)/o.g:-1,d=o=>o.g?(o.pf-o.pa)/o.g:-99;return p(b)-p(a)||d(b)-d(a)||b.pf-a.pf||ids.indexOf(x)-ids.indexOf(y)});
 }
 /* New court groups after a ladder night: the top `move` of each court swap with the bottom `move` of the court above. */
 function moved(L,n){
@@ -193,6 +193,74 @@ function groupRounds(L,g,rounds,rating,hist,sat,off){
   return planMix(g,rounds,1,4,hist,rating,{pc:{},oc:{},gp:{},sat},8);
 }
 
+/* ---------- rivalry and knockout nights: fixed teams, one round at a time, drawn from the results so far ---------- */
+const DYN=['rival','single','double'];
+const losses=(n,id)=>n.m.filter(m=>played(m)&&(m.ta===id||m.tb===id)&&result(m).w&&m['t'+result(m).w]!==id).length;
+const knock=n=>n.dy==='single'?1:n.dy==='double'?2:0;
+/* Teams still in a knockout. */
+const alive=(L,n)=>units(L,n).filter(i=>!knock(n)||losses(n,i)<knock(n));
+const champ=(L,n)=>{if(!knock(n)||!n.m.length||!n.m.every(played))return null;const a=alive(L,n);return a.length===1?a[0]:null};
+/* Whoever sat last round plays, then whoever has played least. Then: rivalry pairs similar records without rematches,
+   double knockout keeps unbeaten teams apart from teams with a loss where it can. */
+function pairUp(L,n,ids,keep,courts,style){
+  const rec={},met={},max=style==='single'?1:style==='double'?2:99,lastR=Math.max(0,...keep.map(m=>m.r));ids.forEach(i=>{rec[i]={g:0,w:0,l:0,on:0}});
+  keep.filter(played).forEach(m=>{const w=result(m).w;met[K(m.ta,m.tb)]=(met[K(m.ta,m.tb)]||0)+1;['a','b'].forEach(s=>{const o=rec[m['t'+s]];if(!o)return;o.g++;if(w===s)o.w++;else if(w)o.l++;if(m.r===lastR)o.on=1})});
+  let q=shuffle(ids.filter(i=>rec[i].l<max)).sort((x,y)=>rec[x].on-rec[y].on||rec[x].g-rec[y].g);q=q.slice(0,Math.min(courts,Math.floor(q.length/2))*2);
+  const cost=(x,y)=>12*(met[K(x,y)]||0)+(style==='rival'?8*Math.abs(rec[x].w-rec[y].w):100*Math.abs(rec[x].l-rec[y].l));let best=[],bc=Infinity;
+  for(let t=0;t<120&&bc>0;t++){const a=shuffle(q),ps=[];let c=0;while(a.length){const x=a.shift();let j=0;a.forEach((y,i)=>{if(cost(x,y)<cost(x,a[j]))j=i});const y=a.splice(j,1)[0];c+=cost(x,y);ps.push([x,y])}if(c<bc){bc=c;best=ps}}
+  return best;
+}
+/* Once a round is fully scored: is there another one to draw? */
+const canDraw=(L,n)=>!!n.dy&&n.status==='open'&&n.m.length>0&&n.m.every(played)&&(knock(n)?alive(L,n).length>1:Math.max(...n.m.map(m=>m.r))<(+L.rounds||1));
+const drawNext=(L,n,players)=>canDraw(L,n)?build(L,n,players,{from:Math.max(...n.m.map(m=>m.r))+1,add:true,rounds:1,style:n.dy}):null;
+
+/* ---------- courts for new players ---------- */
+const zoneOn=L=>L.partners!=='fixed'&&(L.zone==='sep'||L.zone==='mix');
+/* Splits who is here into new and experienced, or null if either group can't fill a court. */
+function zones(L,n,courts){
+  if(!zoneOn(L)||courts<2)return null;const ids=units(L,n),nu=ids.filter(i=>(member(L,i)||{}).nu),old=ids.filter(i=>!nu.includes(i));
+  if(nu.length<4||old.length<4)return null;return{nu,old,c:clamp(Math.min(+L.zoneCts||1,Math.floor(nu.length/4)),1,courts-1)};
+}
+
+/* ---------- head starts: some games begin 3-0 or 6-0, shared so everyone is ahead about as often as behind ---------- */
+function heads(L,n,fresh){
+  if(!fresh.length)return;const C={},N={},at=p=>C[p]||(C[p]=[0,0,0]),V=(+L.playTo||11)<10?[-3,0,3]:[-6,-3,0,3,6];
+  const put=(m,v,d)=>['a','b'].forEach(s=>m[s].forEach(p=>{const x=s==='a'?v:-v;at(p)[x<0?0:x?2:1]+=d;N[p]=(N[p]||0)+x*d}));
+  const val=m=>m.h?m.h[0]-m.h[1]:0;n.m.forEach(m=>put(m,val(m),1));
+  const T={};Object.keys(C).forEach(p=>{T[p]=C[p][0]+C[p][1]+C[p][2]});
+  const cost=m=>m.a.concat(m.b).reduce((t,p)=>{const c=C[p],a=Math.floor((T[p]+1)/3),z=T[p]-2*a;return t+20*((c[0]-a)**2+(c[1]-z)**2+(c[2]-a)**2)+N[p]**2},0);
+  const v=fresh.map(()=>0),steps=Math.max(4000,fresh.length*250);
+  for(let k=0;k<steps;k++){const i=Math.floor(Math.random()*fresh.length),m=fresh[i],o=v[i],x=V[Math.floor(Math.random()*V.length)];if(x===o)continue;
+    const was=cost(m);put(m,o,-1);put(m,x,1);const d=cost(m)-was;if(d<=0||Math.random()<Math.exp(-d/(.01+40*(1-k/steps)**2)))v[i]=x;else{put(m,x,-1);put(m,o,1)}}
+  fresh.forEach((m,i)=>{m.h=[Math.max(0,v[i]),Math.max(0,-v[i])]});
+}
+
+/* ---------- round clock. n.ck = {r, end} running or {r, left} paused. A court on an injury timeout keeps its own m.ck. ---------- */
+const curRound=n=>{const r=n.m.filter(m=>!played(m)).map(m=>m.r);return r.length?Math.min(...r):0};
+const secs=(c,now)=>c.end?Math.max(0,Math.ceil((c.end-now)/1000)):c.left;
+function clock(L,n,now){const r=curRound(n),c=n.ck&&n.ck.r===r?n.ck:null;return{r,run:!!(c&&c.end),end:c&&c.end||0,left:c?secs(c,now):(+L.rmin||10)*60,on:!!c}}
+/* The clock for one court, or null when its round isn't the one being timed. */
+function courtClock(L,n,m,now){const c=clock(L,n,now);if(played(m)||m.r!==c.r||!c.on)return null;return m.ck?{run:!!m.ck.end,end:m.ck.end||0,left:secs(m.ck,now),own:true}:c}
+function setClock(L,n,cmd,now){
+  const c=clock(L,n,now),own=n.m.filter(m=>m.ck&&!played(m));if(!c.r)return;
+  if(cmd==='start'){n.ck={r:c.r,end:now+(c.left||(+L.rmin||10)*60)*1000};own.forEach(m=>{if(!m.hold&&!m.ck.end)m.ck={end:now+m.ck.left*1000}})}
+  if(cmd==='pause'){n.ck={r:c.r,left:c.left};own.forEach(m=>{m.ck={left:secs(m.ck,now)}})}
+  if(cmd==='add')n.ck=c.run&&c.left?{r:c.r,end:c.end+6e4}:c.run?{r:c.r,end:now+6e4}:{r:c.r,left:c.left+60};
+  if(cmd==='reset'){delete n.ck;own.forEach(m=>{delete m.ck})}
+}
+/* Stops or restarts one court while the others play on. */
+function holdCourt(L,n,m,on,now){const c=courtClock(L,n,m,now);if(L.end!=='timed'||!c)return;if(on)m.ck={left:c.left};else if(m.ck)m.ck=clock(L,n,now).run?{end:now+c.left*1000}:{left:c.left}}
+
+/* How evenly the night is shared: games, sit-outs, sitting twice running, head starts, repeat partners. */
+function audit(L,n){
+  const rs=roundsOf(n),T={},pc={};units(L,n).forEach(u=>{T[u]={id:u,g:0,sat:0,twice:0,up:0,dn:0,last:false}});
+  rs.forEach(r=>{const ms=n.m.filter(m=>m.r===r),on=new Set(ms.flatMap(m=>matchUnits(L,m).flat()));
+    Object.values(T).forEach(t=>{if(knock(n)&&!on.has(t.id)&&n.m.filter(m=>m.r<r&&played(m)&&(m.ta===t.id||m.tb===t.id)&&result(m).w&&m['t'+result(m).w]!==t.id).length>=knock(n))return;
+      if(on.has(t.id)){t.g++;t.last=false}else{t.sat++;if(t.last)t.twice++;t.last=true}});
+    ms.forEach(m=>{matchUnits(L,m).forEach((us,i)=>us.forEach(u=>{if(T[u]&&m.h){if(m.h[i]>m.h[1-i])T[u].up++;if(m.h[i]<m.h[1-i])T[u].dn++}}));if(L.partners!=='fixed')[m.a,m.b].forEach(x=>{const k=K(x[0],x[1]);pc[k]=(pc[k]||0)+1})})});
+  return{rows:Object.values(T).sort((a,b)=>b.g-a.g),repeats:Object.values(pc).reduce((t,v)=>t+v-1,0)};
+}
+
 /* ---------- build a night ---------- */
 function mk(L,n,r,ct,u,grp){
   const o={id:uid('m'),r,ct,a:[],b:[],g:[]};if(grp)o.grp=grp;
@@ -207,8 +275,11 @@ function build(L,n,players,opt){
   const from=opt.from||1,keep=n.m.filter(m=>m.r<from||played(m)),hist=meetings(L,n.id);
   const start=Math.max(from,...keep.map(m=>m.r+1)),total=clamp(opt.rounds||L.rounds,1,30),R=opt.add?total:Math.max(1,total-(start-1)),courts=clamp(+L.courts||1,1,40);
   const last=keep.filter(m=>m.r===start-1).flatMap(m=>matchUnits(L,m).flat()),sat=new Set(last.length?ids.filter(i=>!last.includes(i)):[]);
-  let ms=[],groups=null;
-  if(style==='ladder'){
+  let ms=[],groups=null,mixed='';
+  if(DYN.includes(style)&&fixed){
+    const ps=pairUp(L,n,ids,keep,courts,style);if(!ps.length)return{err:'There is nobody left to pair up.'};
+    ps.forEach((u,c)=>ms.push(mk(L,n,start,c+1,u)));n.dy=style;
+  }else if(style==='ladder'){
     let gs;
     if(opt.regroup)gs=cut(tonightOrder(L,n).filter(i=>ids.includes(i)).concat(ids.filter(i=>!n.m.some(m=>played(m)&&matchUnits(L,m).flat().includes(i)))),groupSizes(ids.length,fixed,L));
     else if(keep.length&&n.courts){/* late arrivals join the smallest court, a court left too small folds into its neighbour */
@@ -221,21 +292,29 @@ function build(L,n,players,opt){
     const rs=gs.map(g=>groupRounds(L,g,R,rating,hist,sat,start-1)),len=Math.max(...rs.map(r=>r.length));
     for(let r=0;r<len;r++){let slot=0;gs.forEach((g,gi)=>{(rs[gi][r]||[]).forEach(u=>{ms.push(mk(L,n,start+r,fixed?slot%courts+1:gi%courts+1,u,gi+1));slot++})})}
   }else{
-    const pc={},oc={},gp={},add=(o,k)=>{o[k]=(o[k]||0)+1};
-    keep.forEach(m=>{count(L,m,pc,oc,add);matchUnits(L,m).flat().forEach(i=>add(gp,i))});
-    const now=ids.map(i=>gp[i]||0),lo=Math.min(...now.filter(x=>x>0),Infinity);
-    if(lo<Infinity)ids.forEach(i=>{if(!gp[i])gp[i]=lo});/* a late arrival starts level instead of playing every round to catch up */
-    planMix(ids,R,courts,size,hist,rating,{pc,oc,gp,sat}).forEach((rd,r)=>rd.forEach((u,c)=>ms.push(mk(L,n,start+r,c+1,u))));
+    const plan=(list,rounds,cts,off,at,z)=>{
+      const pc={},oc={},gp={},add=(o,k)=>{o[k]=(o[k]||0)+1},done=keep.concat(ms);
+      done.forEach(m=>{count(L,m,pc,oc,add);matchUnits(L,m).flat().forEach(i=>add(gp,i))});
+      const now=list.map(i=>gp[i]||0),lo=Math.min(...now.filter(x=>x>0),Infinity);
+      if(lo<Infinity)list.forEach(i=>{if(!gp[i])gp[i]=lo});/* a late arrival starts level instead of playing every round to catch up */
+      const before=done.filter(m=>m.r===at-1).flatMap(m=>matchUnits(L,m).flat()),sat=new Set(before.length?list.filter(i=>!before.includes(i)):[]);
+      planMix(list,rounds,cts,size,hist,rating,{pc,oc,gp,sat}).forEach((rd,r)=>rd.forEach((u,c)=>{const m=mk(L,n,at+r,off+c+1,u);if(z)m.z=z;ms.push(m)}));
+    };
+    const z=zones(L,n,courts);
+    if(!z){plan(ids,R,courts,0,start);if(zoneOn(L))mixed='Not enough new or experienced players to split the courts, so everyone is mixed.'}
+    else{const a=L.zone==='mix'?clamp((+L.zoneMix||0)-(start-1),0,R):0;if(a)plan(ids,a,courts,0,start);
+      if(R>a){plan(z.nu,R-a,z.c,0,start+a,'n');plan(z.old,R-a,courts-z.c,z.c,start+a,'e')}}
   }
   n.m=keep.concat(ms);
   if(style==='ladder'){if(!opt.regroup)n.courts=groups}else if(!keep.length)n.courts=null;
   if(opt.regroup)n.courts=null;/* re-pooled nights rank on the whole night, not on courts */
   if(side(L)===3)seat(L,n);
+  if(L.hc)heads(L,n,ms);
   n.plan=Math.max(0,...n.m.map(m=>m.r));
-  return{n:ms.length,start,short:style==='ladder'&&!fixed&&groups.some(g=>g.length>5)};
+  return{n:ms.length,start,mixed,short:style==='ladder'&&!fixed&&groups.some(g=>g.length>5)};
 }
 const roundsOf=n=>[...new Set(n.m.map(m=>m.r))].sort((a,b)=>a-b);
-const sitting=(L,n,r)=>{const on=new Set(n.m.filter(m=>m.r===r).flatMap(m=>matchUnits(L,m).flat()));return units(L,n).filter(i=>!on.has(i))};
+const sitting=(L,n,r)=>{const on=new Set(n.m.filter(m=>m.r===r).flatMap(m=>matchUnits(L,m).flat()));return units(L,n).filter(i=>!on.has(i)&&!(knock(n)&&n.m.filter(m=>m.r<r&&played(m)&&(m.ta===i||m.tb===i)&&result(m).w&&m['t'+result(m).w]!==i).length>=knock(n)))};
 /* What each court should be playing now, and who still has to finish somewhere else first. */
 function floor(L,n){
   const left=n.m.filter(m=>!played(m)).sort((a,b)=>a.r-b.r||a.ct-b.ct),by={};
@@ -307,7 +386,7 @@ function refresh(L,n,players){
     if(isIn(L,n,p)||m.lock)return;const c=canSub(L,n,m).find(x=>x.here);if(c){m[s][i]=c.p;(m.sb=m.sb||[]).push([p,c.p])}})));
   const plan=Math.max(n.plan||0,...n.m.map(m=>m.r)),later=new Set(n.m.filter(m=>m.r>live).flatMap(m=>matchUnits(L,m).flat())),now=units(L,n);
   const same=fixed&&later.size===now.length&&now.every(u=>later.has(u));/* same teams, new faces: the draw stands */
-  if(live&&live<plan&&!same){const b=build(L,n,players,{from:live+1,rounds:plan,style:n.courts?'ladder':'mix'});if(b.err)n.m=n.m.filter(m=>played(m)||m.r<=live);else c=b.n}
+  if(live&&live<plan&&!same){const b=build(L,n,players,{from:live+1,rounds:plan,style:n.dy||(n.courts?'ladder':'mix')});if(b.err)n.m=n.m.filter(m=>played(m)||m.r<=live);else c=b.n}
   return{n:c,live,stuck:strays(L,n)};
 }
 /* Unscored games that still list someone who is out. */
@@ -337,13 +416,15 @@ function result(m){
   let ga=0,gb=0,pa=0,pb=0;m.g.forEach(([a,b])=>{pa+=a;pb+=b;if(a>b)ga++;else if(b>a)gb++});
   return{w:ga>gb?'a':gb>ga?'b':pa>pb?'a':pb>pa?'b':'',pa,pb,ga,gb};
 }
+/* Points a side won itself, without its head start. */
+const earned=(m,s)=>{const i=s==='a'?0:1;return m.g.reduce((t,g)=>t+g[i]-(m.h?m.h[i]:0),0)};
 const zero=()=>({g:0,w:0,l:0,t:0,pf:0,pa:0,pts:0});
 /* Totals over some nights. by='players' forces individuals; otherwise units (teams in a fixed league). */
 function tally(L,nights,by){
   const T={},teams=L.partners==='fixed'&&by!=='players';
   nights.forEach(n=>{if(n.status==='off')return;n.m.forEach(m=>{if(!played(m))return;const r=result(m);
     ['a','b'].forEach(s=>(teams?[m['t'+s]]:m[s]).forEach(id=>{if(!id)return;const o=T[id]||(T[id]=zero());o.g++;
-      const f=s==='a'?r.pa:r.pb,a=s==='a'?r.pb:r.pa;o.pf+=f;o.pa+=a;if(r.w===s){o.w++;o.pts+=+L.pw||0}else if(r.w){o.l++;if(!m.ff)o.pts+=+L.pl||0}else{o.t++;o.pts+=+L.pl||0}}))})});
+      const f=s==='a'?r.pa:r.pb,a=s==='a'?r.pb:r.pa;const k=s==='a'?0:1,hs=m.h?m.g.length:0;o.pf+=f-(hs&&m.h[k]*hs);o.pa+=a-(hs&&m.h[1-k]*hs);if(r.w===s){o.w++;o.pts+=+L.pw||0}else if(r.w){o.l++;if(!m.ff)o.pts+=+L.pl||0}else{o.t++;o.pts+=((+L.pw||0)+(+L.pl||0))/2}}))})});
   return T;
 }
 /* Season table. League points can ignore each person's worst or missed nights (L.drop). */
@@ -352,14 +433,16 @@ function standings(L,by,upto){
   const ids=teams?L.teams.map(t=>t.id):L.members.map(m=>m.p),rows={};
   ids.forEach(id=>{rows[id]=Object.assign(zero(),{id,nights:0,by:[],form:[]})});
   use.forEach(n=>{const T=tally(L,[n],by);Object.keys(T).forEach(id=>{const r=rows[id]||(rows[id]=Object.assign(zero(),{id,nights:0,by:[],form:[],ghost:true})),t=T[id];
-      ['g','w','l','t','pf','pa'].forEach(k=>{r[k]+=t[k]});r.nights++;r.by.push({n:n.id,pts:t.pts+(+L.pa||0),w:t.w,l:t.l,d:t.pf-t.pa})});
-    n.m.filter(played).forEach(m=>{const w=result(m).w;['a','b'].forEach(s=>(teams?[m['t'+s]]:m[s]).forEach(id=>{if(rows[id])rows[id].form.push(w===s?'W':w?'L':'T')}))})});
+      ['g','w','l','t','pf','pa'].forEach(k=>{r[k]+=t[k]});r.nights++;r.by.push({n:n.id,pts:t.pts+(+L.pa||0),w:t.w,l:t.l,pf:t.pf,d:t.pf-t.pa})});
+    n.m.filter(played).forEach(m=>{const w=result(m).w;['a','b'].forEach(s=>(teams?[m['t'+s]]:m[s]).forEach(id=>{if(rows[id]){rows[id].form.push(w===s?'W':w?'L':'T');(rows[id].sc=rows[id].sc||[]).push(earned(m,s))}}))})});
   const keep=Math.max(1,use.length-(+L.drop||0)),max=Math.max(0,...Object.values(rows).map(r=>r.g));
   const out=Object.values(rows).map(r=>{
     const b=r.by.slice().sort((x,y)=>y.pts-x.pts);r.pts=b.slice(0,keep).reduce((t,x)=>t+x.pts,0);r.dropped=b.slice(keep).map(x=>x.n);
-    r.d=r.pf-r.pa;r.pct=r.g?r.w/r.g:0;r.form=r.form.slice(-5);
+    r.d=r.pf-r.pa;r.pct=r.g?(r.w+r.t/2)/r.g:0;r.form=r.form.slice(-5);
     const mem=teams?teamOf(L,r.id):member(L,r.id);r.sub=!teams&&!!(mem&&mem.sub);r.gone=!mem||!!mem.gone;
     r.low=L.rank==='pct'&&r.g<max/3;return r});
+  /* Race: compare everyone over the same number of games, so extra games are not an advantage. */
+  if(L.rank==='race'){const c=out.filter(r=>r.g&&!r.sub&&!r.ghost&&!r.gone).map(r=>r.g),k=c.length?Math.min(...c):0;out.forEach(r=>{r.k=k;r.pts=(r.sc||[]).slice(0,k).reduce((t,x)=>t+x,0);r.hit=k>0&&r.pts>=(+L.raceTo||50);r.dropped=[]})}
   const rk=r=>(r.sub||r.ghost?4:0)+(r.g?0:2)+(r.low?1:0),pd=r=>r.g?r.d/r.g:0;
   out.sort((a,b)=>rk(a)-rk(b)||(L.rank==='pct'?b.pct-a.pct||b.w-a.w:b.pts-a.pts||b.pct-a.pct)||pd(b)-pd(a)||b.pf-a.pf);
   let i=0;out.forEach(r=>{r.rank=r.sub||r.ghost?0:++i});return out;
@@ -368,7 +451,9 @@ function standings(L,by,upto){
 function movers(L,by){const c=L.nights.filter(held).length;if(c<2)return{};const was={},o={};standings(L,by,c-1).forEach(r=>{if(r.g)was[r.id]=r.rank});
   standings(L,by).forEach(r=>{if(r.rank&&was[r.id])o[r.id]=was[r.id]-r.rank});return o}
 /* Ladder nights rank by win rate, since courts can play different numbers of games. Mixers rank by points. */
-const tonightOrder=(L,n)=>{const T=tally(L,[n]),o=rankGroup(L,n,Object.keys(T));return n.courts?o:o.sort((a,b)=>T[b].pts-T[a].pts)};
+const tonightOrder=(L,n)=>{const T=tally(L,[n]),o=rankGroup(L,n,Object.keys(T));
+  if(n.dy==='single'||n.dy==='double'){const last=i=>Math.max(...n.m.filter(m=>played(m)&&(m.ta===i||m.tb===i)).map(m=>m.r)),c=n.win||champ(L,n);return o.sort((a,b)=>(b===c)-(a===c)||last(b)-last(a)||T[b].w-T[a].w)}
+  return n.courts?o:o.sort((a,b)=>L.rank==='race'?T[b].pf-T[a].pf:T[b].pts-T[a].pts)};
 
 /* ---------- finals bracket ---------- */
 const pow2=n=>{let p=2;while(p<n)p*=2;return p};
@@ -420,7 +505,7 @@ const roundName=(r,total)=>['Final','Semifinals','Quarterfinals'][total-r-1]||'R
 /* ---------- DUPR: singles and doubles only ---------- */
 const COLS=['matchType','event','date'].concat(...['A1','A2','B1','B2'].map(s=>['player'+s,'player'+s+'DuprId','player'+s+'ExternalId']),...[1,2,3,4,5].map(n=>['teamAGame'+n,'teamBGame'+n]),['location','scoreType']);
 const cell=v=>{v=String(v==null?'':v);return/[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-const nightRows=n=>n.m.filter(m=>played(m)&&!m.ff&&!m.nd&&m.a.length===2).map(m=>({a:m.a,b:m.b,g:m.g,date:n.date}));
+const nightRows=n=>n.m.filter(m=>played(m)&&!m.ff&&!m.nd&&!(m.h&&(m.h[0]||m.h[1]))&&m.a.length===2).map(m=>({a:m.a,b:m.b,g:m.g,date:n.date}));
 const finalRows=F=>bracket(F).flat().filter(x=>x.a&&x.b&&x.g.length&&x.a.on.length===2&&x.b.on.length===2).map(x=>({a:x.a.on,b:x.b.on,g:x.g,date:F.date}));
 function toCSV(L,rows,players){
   const by={};players.forEach(p=>{by[p.id]=p});
@@ -432,7 +517,7 @@ function toCSV(L,rows,players){
 }
 /* A short print of the scores, so a night changed after export can be flagged. */
 const stamp=rows=>{let h=5381;for(const c of JSON.stringify(rows.map(r=>[r.a,r.b,r.g,r.date])))h=(h*33^c.charCodeAt(0))>>>0;return h.toString(36)};
-function checkScore(L,g){const hi=Math.max(...g),lo=Math.min(...g);if(hi===lo)return'tied '+g.join('-');if(hi<L.playTo)return'nobody reached '+L.playTo+' ('+g.join('-')+')';if(hi-lo<L.winBy)return'won by less than '+L.winBy+' ('+g.join('-')+')';if(hi>L.playTo&&hi-lo>L.winBy)return'ran past '+L.playTo+' ('+g.join('-')+')';return''}
+function checkScore(L,g){const hi=Math.max(...g),lo=Math.min(...g);if(hi===lo)return'tied '+g.join('-');if(L.end==='timed'||L.end==='first')return'';if(hi<L.playTo)return'nobody reached '+L.playTo+' ('+g.join('-')+')';if(hi-lo<L.winBy)return'won by less than '+L.winBy+' ('+g.join('-')+')';if(hi>L.playTo&&hi-lo>L.winBy)return'ran past '+L.playTo+' ('+g.join('-')+')';return''}
 
 /* ---------- importers ---------- */
 function parseCSV(text){
@@ -497,6 +582,57 @@ function fromEventRunner(o,addPerson){
   if(n.date<today()&&n.m.length&&n.m.every(played))n.status='done';
   return L;
 }
+/* An event from a Court Control backup becomes a one-day event. person(cc) turns a Court Control player into ours. */
+function fromCourtControl(e,person){
+  const num=(v,lo,hi,d)=>Number.isFinite(+v)?clamp(Math.round(+v),lo,hi):d,arr=v=>Array.isArray(v)?v:[],f=e.format,team=['draft','single','double','rivalry','teams'].includes(f),when=new Date(e.createdAt),g=e.grouping||{};
+  if(!Array.isArray(e.players)||!Array.isArray(e.rounds))throw Error('not an event');
+  const L=newLeague({name:String(e.title||'Imported event').slice(0,80),cadence:'once',start:isNaN(when)?today():isoOf(when),courts:clamp(arr(e.courts).length||1,1,40),rounds:num(e.roundCount,1,30,7),rmin:num(e.minutes,1,120,10),
+    end:e.mode==='timed'?'timed':e.mode==='first'?'first':'score',playTo:num(e.target,1,100,11),partners:team?'fixed':'rotate',size:f==='draft'?3:2,style:f==='rivalry'?'rival':f==='single'||f==='double'?f:'mix',hc:f==='unlucky',rank:f==='race'?'race':'pts',raceTo:num(e.raceTarget,10,1000,50),
+    zone:g.mode==='separate'?'sep':g.mode==='transition'?'mix':'off',zoneMix:num(g.mixedRounds,0,30,2),zoneCts:Math.max(1,arr(g.newCourts).length)});
+  const n=L.nights[0],map={},tm={};
+  e.players.forEach(p=>{const id=map['$'+p.id]=person(p).id;if(member(L,id))return;const m={p:id};if(p.isNew)m.nu=true;if(p.removed)m.gone=true;L.members.push(m);if(!p.checkedIn)n.in[id]=false});
+  if(team)e.players.forEach(p=>{if(!p.team)return;const k='$'+p.team,t=tm[k]||(tm[k]={id:uid('t'),name:String(p.team).slice(0,40)}),s=!t.a?'a':!t.b?'b':L.size===3&&!t.c?'c':'';if(s)t[s]=map['$'+p.id]});
+  L.teams=Object.values(tm).filter(t=>t.b);
+  e.rounds.forEach(r=>arr(r.matches).forEach(m=>{
+    if(m.status==='void')return;const ps=x=>arr(x).map(i=>map['$'+i]).filter(Boolean),a=ps(m.a),b=ps(m.b);if(new Set(a.concat(b)).size!==4||a.length!==2)return;
+    const o={id:uid('m'),r:num(r.number,1,60,1),ct:num(m.court,1,40,1),a,b,g:[]},ha=num(m.ha,0,9,0),hb=num(m.hb,0,9,0);if(L.hc)o.h=[ha,hb];if(m.zone)o.z=m.zone==='new'?'n':'e';
+    if(team){o.ta=(tm['$'+m.ta]||{}).id;o.tb=(tm['$'+m.tb]||{}).id;if(!teamOf(L,o.ta)||!teamOf(L,o.tb))return}
+    const sb=arr(m.substitutions).map(x=>[map['$'+x.out],map['$'+x.in]]).filter(x=>x[0]&&x[1]);if(sb.length)o.sb=sb;
+    if(m.status==='final'){if(/^Forfeit/.test(m.reason||'')||(m.winner&&m.sa===m.sb))o.ff=m.winner==='b'?'b':'a';else o.g=[[num(m.sa,0,999,0),num(m.sb,0,999,0)]]}
+    n.m.push(o)}));
+  if(DYN.includes(L.style)&&n.m.length)n.dy=L.style;n.plan=Math.max(0,...n.m.map(m=>m.r));
+  if(e.status==='complete'){n.m=n.m.filter(played);n.win=champ(L,n)||undefined;n.status='done'}
+  return L;
+}
+/* ---------- QR code: bytes, medium error correction, up to 213 characters. Returns rows of 0 and 1, or null if too long. ---------- */
+function qr(text){
+  const data=[...new TextEncoder().encode(text)],EC=[0,10,16,26,18,24,16,18,22,22,26],BL=[0,1,1,1,2,2,4,4,4,5,5];
+  const raw=v=>{let x=(16*v+128)*v+64;if(v>1){const a=Math.floor(v/7)+2;x-=(25*a-10)*a-55;if(v>6)x-=36}return x>>3};
+  let v=1;while(v<11&&raw(v)-EC[v]*BL[v]<data.length+(v>9?3:2))v++;if(v>10)return null;
+  const cap=raw(v)-EC[v]*BL[v],bits=[],put=(x,k)=>{for(let i=k-1;i>=0;i--)bits.push(x>>i&1)};
+  put(4,4);put(data.length,v>9?16:8);data.forEach(b=>put(b,8));put(0,Math.min(4,cap*8-bits.length));while(bits.length%8)bits.push(0);
+  const cw=[];for(let i=0;i<bits.length;i+=8)cw.push(parseInt(bits.slice(i,i+8).join(''),2));for(let p=236;cw.length<cap;p^=253)cw.push(p);
+  const mul=(x,y)=>{let z=0;for(let i=7;i>=0;i--){z=z<<1^(z>>7)*285;z^=(y>>i&1)*x}return z},e=EC[v],gen=Array(e).fill(0);gen[e-1]=1;let root=1;
+  for(let i=0;i<e;i++){for(let j=0;j<e;j++){gen[j]=mul(gen[j],root);if(j+1<e)gen[j]^=gen[j+1]}root=mul(root,2)}
+  const nb=BL[v],tot=raw(v),short=nb-tot%nb,len=Math.floor(tot/nb),blocks=[];
+  for(let i=0,k=0;i<nb;i++){const d=cw.slice(k,k+=len-e+(i<short?0:1)),rem=Array(e).fill(0);d.forEach(b=>{const f=b^rem.shift();rem.push(0);gen.forEach((c,j)=>{rem[j]^=mul(c,f)})});blocks.push({d,rem})}
+  const all=[];for(let i=0;i<=len-e;i++)blocks.forEach(b=>{if(i<b.d.length)all.push(b.d[i])});for(let i=0;i<e;i++)blocks.forEach(b=>all.push(b.rem[i]));
+  const N=17+4*v,M=Array.from({length:N},()=>Array(N).fill(0)),F=Array.from({length:N},()=>Array(N).fill(false)),set=(x,y,d)=>{if(x>=0&&y>=0&&x<N&&y<N){M[y][x]=d?1:0;F[y][x]=true}};
+  for(let i=0;i<N;i++){set(6,i,i%2===0);set(i,6,i%2===0)}
+  [[3,3],[N-4,3],[3,N-4]].forEach(([x,y])=>{for(let i=-4;i<5;i++)for(let j=-4;j<5;j++){const d=Math.max(Math.abs(i),Math.abs(j));set(x+j,y+i,d!==2&&d!==4)}});
+  if(v>1){const a=Math.floor(v/7)+2,st=Math.floor((v*8+a*3+5)/(a*4-4))*2,ps=[6];for(let p=N-7;ps.length<a;p-=st)ps.splice(1,0,p);
+    ps.forEach((x,i)=>ps.forEach((y,j)=>{if((!i&&!j)||(!i&&j===a-1)||(i===a-1&&!j))return;for(let p=-2;p<3;p++)for(let q=-2;q<3;q++)set(x+q,y+p,Math.max(Math.abs(p),Math.abs(q))!==1)}))}
+  const fmtBits=mask=>{let d=mask,rem=d;for(let i=0;i<10;i++)rem=rem<<1^(rem>>9)*1335;const b=(d<<10|rem)^21522,t=i=>b>>i&1;
+    for(let i=0;i<6;i++)set(8,i,t(i));set(8,7,t(6));set(8,8,t(7));set(7,8,t(8));for(let i=9;i<15;i++)set(14-i,8,t(i));
+    for(let i=0;i<8;i++)set(N-1-i,8,t(i));for(let i=8;i<15;i++)set(8,N-15+i,t(i));set(8,N-8,1)};fmtBits(0);
+  if(v>6){let rem=v;for(let i=0;i<12;i++)rem=rem<<1^(rem>>11)*7973;const b=v<<12|rem;for(let i=0;i<18;i++){const a=N-11+i%3,c=Math.floor(i/3);set(a,c,b>>i&1);set(c,a,b>>i&1)}}
+  let k=0;for(let x=N-1;x>0;x-=2){if(x===6)x=5;for(let q=0;q<N;q++)for(let j=0;j<2;j++){const X=x-j,Y=(x+1&2)?q:N-1-q;if(!F[Y][X]&&k<all.length*8){M[Y][X]=all[k>>3]>>(7-(k&7))&1;k++}}}
+  const mk=[(x,y)=>(x+y)%2,(x,y)=>y%2,x=>x%3,(x,y)=>(x+y)%3,(x,y)=>(Math.floor(x/3)+Math.floor(y/2))%2,(x,y)=>x*y%2+x*y%3,(x,y)=>(x*y%2+x*y%3)%2,(x,y)=>((x+y)%2+x*y%3)%2];
+  const flip=m=>{for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(!F[y][x]&&!mk[m](x,y))M[y][x]^=1};
+  const bad=()=>{let c=0,dark=0;const line=a=>{let run=1;for(let i=1;i<=N;i++){if(i<N&&a[i]===a[i-1])run++;else{if(run>4)c+=run-2;run=1}}const t=a.join('');for(let i=0;i+11<=N;i++){const w=t.slice(i,i+11);if(w==='10111010000'||w==='00001011101')c+=40}};
+    for(let y=0;y<N;y++){line(M[y]);line(M.map(q=>q[y]));for(let x=0;x<N;x++){dark+=M[y][x];if(x&&y&&M[y][x]===M[y][x-1]&&M[y][x]===M[y-1][x]&&M[y][x]===M[y-1][x-1])c+=3}}return c+Math.floor(Math.abs(dark*20-N*N*10)/(N*N))*10};
+  let bm=0,bc=Infinity;for(let m=0;m<8;m++){flip(m);fmtBits(m);const c=bad();if(c<bc){bc=c;bm=m}flip(m)}flip(bm);fmtBits(bm);return M;
+}
 /* Next season: same people and rules, fresh nights, ladder seeded by this season's order. */
 function nextSeason(L,start,players){
   const c=JSON.parse(JSON.stringify(L)),order=L.style==='ladder'?ladderOrder(L,null,ratingMap(L,players)):standings(L).filter(r=>r.rank).map(r=>r.id);
@@ -508,6 +644,6 @@ function ics(L){
   const z=(d,min)=>{const x=addDays(d,Math.floor(min/1440));min%=1440;return x.replace(/-/g,'')+'T'+pad(Math.floor(min/60))+pad(min%60)+'00'},s=+t[1]*60+ +t[2];
   return['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//League night//EN'].concat(...L.nights.filter(n=>n.status!=='off').map(n=>['BEGIN:VEVENT','UID:'+n.id+'@league-night','DTSTAMP:'+today().replace(/-/g,'')+'T000000Z','DTSTART:'+z(n.date,s),'DTEND:'+z(n.date,s+(+L.mins||120)),'SUMMARY:'+e(L.name+' (night '+nightNo(L,n)+')'),'LOCATION:'+e(L.location),'END:VEVENT']),['END:VCALENDAR','']).join('\r\n');
 }
-return{uid,K,shuffle,clamp,today,isISO,addDays,dow,fmt,DAYS,CADENCE,nextDate,makeDates,cadenceText,timeText,DEF,newNight,newLeague,played,held,isOver,currentNight,pushBack,redate,addNight,nightNo,member,isIn,teamOf,side,mates,spread,finalSub,finalSit,avail,seat,sitter,sitNext,lineup,units,ratingMap,meetings,planMix,circle,groupSizes,rankGroup,moved,ladderOrder,groupRounds,build,roundsOf,sitting,floor,swap,liveRound,canSub,refresh,strays,subIn,relineup,result,tally,standings,movers,tonightOrder,makeFinals,bracket,setFinal,roundName,COLS,nightRows,finalRows,toCSV,stamp,checkScore,parseCSV,parsePeople,parseMatches,findPerson,fromEventRunner,nextSeason,ics};
+return{DYN,knock,losses,alive,champ,canDraw,drawNext,zoneOn,zones,clock,courtClock,setClock,holdCourt,curRound,audit,fromCourtControl,qr,uid,K,shuffle,clamp,today,isISO,addDays,dow,fmt,DAYS,CADENCE,nextDate,makeDates,cadenceText,timeText,DEF,newNight,newLeague,played,held,isOver,currentNight,pushBack,redate,addNight,nightNo,member,isIn,teamOf,side,mates,spread,finalSub,finalSit,avail,seat,sitter,sitNext,lineup,units,ratingMap,meetings,planMix,circle,groupSizes,rankGroup,moved,ladderOrder,groupRounds,build,roundsOf,sitting,floor,swap,liveRound,canSub,refresh,strays,subIn,relineup,result,tally,standings,movers,tonightOrder,makeFinals,bracket,setFinal,roundName,COLS,nightRows,finalRows,toCSV,stamp,checkScore,parseCSV,parsePeople,parseMatches,findPerson,fromEventRunner,nextSeason,ics};
 })();
 if(typeof module!=='undefined')module.exports=E;

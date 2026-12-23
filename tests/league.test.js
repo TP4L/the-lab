@@ -156,3 +156,47 @@ test('3v3 bracket: rotation, choosing who sits, a sub, and playing on with two',
   A.ok(E.finalSub(F,1,'s2',on[1]));y=E.bracket(F)[1][0];A.equal(y.a.on.length,2);A.ok(!y.a.on.includes('s2'));E.setFinal(F,'1-0',[[11,9]]);A.equal(E.finalRows(F).length,3);A.ok(E.finalRows(F).every(r=>r.a.length===2&&r.b.length===2));
   A.equal(E.cadenceText({start:'2027-01-05',cadence:'biweekly',size:3,partners:'fixed'}),'3v3, every other Tuesday');A.equal(E.nextSeason(L,'2027-05-04',ps).size,3);
 });
+
+/* ---------- features brought over from Court Control ---------- */
+const pairs=(t,o)=>{const ps=mkP(t*2);return{ps,L:E.newLeague(Object.assign({start:'2027-01-05',cadence:'once',partners:'fixed',courts:4,rounds:5,members:ps.map(p=>({p:p.id})),teams:teams(ps)},o))}};
+const finishRound=(n,f)=>n.m.filter(m=>!E.played(m)).forEach(m=>{m.g=[f?f(m):Math.random()<.5?[11,6]:[6,11]]});
+test('knockout and double knockout end with one team, and losers never come back',()=>{
+  for(const [style,max] of [['single',1],['double',2]])for(const t of [2,3,5,8,11])for(const courts of [1,2,6]){const{L,ps}=pairs(t,{style,courts}),n=L.nights[0];A.equal(E.build(L,n,ps).err,undefined);let k=0;
+    for(;;){const out=L.teams.map(x=>x.id).filter(i=>E.losses(n,i)>=max),r=Math.max(...n.m.map(m=>m.r));n.m.filter(m=>m.r===r).forEach(m=>{A.ok(!out.includes(m.ta)&&!out.includes(m.tb));A.notEqual(m.ta,m.tb)});noClash(n);A.equal(E.champ(L,n),null);finishRound(n);if(!E.canDraw(L,n))break;A.equal(E.drawNext(L,n,ps).err,undefined);A.ok(++k<60)}
+    const w=E.champ(L,n);A.ok(w);A.equal(E.tonightOrder(L,n)[0],w);A.equal(E.losses(n,w)<max,true);const g=n.m.length;A.ok(max===1?g===t-1:g===2*t-2||g===2*t-1,style+t+' '+g)}
+});
+test('rivalry: draws from records, no early rematch, stops after the last round, nobody sits twice running',()=>{
+  const{L,ps}=pairs(9,{style:'rival',courts:4,rounds:6}),n=L.nights[0];E.build(L,n,ps);while(finishRound(n),E.canDraw(L,n))E.drawNext(L,n,ps);
+  A.equal(E.roundsOf(n).length,6);A.ok(E.audit(L,n).rows.every(x=>x.twice===0));const c={};n.m.filter(m=>m.r<=4).forEach(m=>{const k=E.K(m.ta,m.tb);c[k]=(c[k]||0)+1});A.ok(Object.values(c).every(v=>v===1));A.equal(E.champ(L,n),null);
+});
+test('head starts are shared evenly, do not count as points, and stay out of DUPR',()=>{
+  for(const N of [12,16,18]){const{L,ps}=league(N,{courts:3,rounds:9,hc:true}),n=L.nights[0];E.build(L,n,ps);A.ok(n.m.some(m=>m.h[0]||m.h[1]));A.ok(n.m.every(m=>[0,3,6].includes(m.h[0])&&[0,3,6].includes(m.h[1])&&!(m.h[0]&&m.h[1])));
+    E.audit(L,n).rows.forEach(x=>A.ok(Math.abs(x.up-x.dn)<=2,N+' '+x.up+'/'+x.dn))}
+  const{L,ps}=league(4,{courts:1,rounds:1,hc:true}),n=L.nights[0];E.build(L,n,ps);const m=n.m[0];m.h=[3,0];m.g=[[11,9]];const T=E.tally(L,[n]);A.equal(T[m.a[0]].pf,8);A.equal(T[m.b[0]].pa,8);A.equal(T[m.a[0]].w,1);A.equal(E.nightRows(n).length,0);m.h=[0,0];A.equal(E.nightRows(n).length,1);
+});
+test('race compares the same number of games, and a tie is half a win',()=>{
+  const{L,ps}=league(5,{courts:1,rounds:4,rank:'race',raceTo:20}),n=L.nights[0];E.build(L,n,ps);n.m.forEach(m=>{m.g=[[11,7]]});const st=E.standings(L),k=Math.min(...st.map(r=>r.g));A.ok(st.every(r=>r.k===k&&r.pts<=11*k));A.ok(st[0].pts>=st[1].pts);A.equal(st[0].hit,st[0].pts>=20);
+  const q=league(4,{courts:1,rounds:1}),x=q.L.nights[0];E.build(q.L,x,q.ps);x.m[0].g=[[8,8]];const s=E.standings(q.L);A.ok(s.every(r=>r.t===1&&r.pct===.5&&r.pts===1.5));
+});
+test('new players keep to their own courts, after mixed rounds if asked',()=>{
+  const{L,ps}=league(17,{courts:4,rounds:6,zone:'mix',zoneMix:2,zoneCts:2}),n=L.nights[0];L.members.forEach((m,i)=>{if(i<7)m.nu=true});E.build(L,n,ps);noClash(n);
+  const nu=p=>E.member(L,p).nu;n.m.filter(m=>m.r>2).forEach(m=>{const v=m.a.concat(m.b).map(p=>!!nu(p));A.ok(v.every(x=>x===v[0]));A.equal(m.z,v[0]?'n':'e');A.equal(m.ct<=1,v[0])});A.ok(n.m.filter(m=>m.r<=2).every(m=>!m.z));A.equal(E.roundsOf(n).length,6);
+  L.members.forEach((m,i)=>{if(i>1)delete m.nu});n.m=[];A.ok(E.build(L,n,ps).mixed);
+});
+test('round clock: pause all, one court held for an injury, extra minute, next round starts fresh',()=>{
+  const{L,ps}=league(8,{courts:2,rounds:3,end:'timed',rmin:10}),n=L.nights[0];E.build(L,n,ps);const T=1e12,[a,b]=n.m;A.equal(E.clock(L,n,T).left,600);A.equal(E.courtClock(L,n,a,T),null);
+  E.setClock(L,n,'start',T);A.equal(E.clock(L,n,T+60e3).left,540);a.hold=1;E.holdCourt(L,n,a,true,T+60e3);A.equal(E.courtClock(L,n,a,T+200e3).left,540);A.equal(E.courtClock(L,n,b,T+200e3).left,400);
+  E.setClock(L,n,'pause',T+200e3);E.setClock(L,n,'start',T+300e3);A.equal(E.courtClock(L,n,a,T+310e3).left,540,'held court stays held');delete a.hold;E.holdCourt(L,n,a,false,T+310e3);A.equal(E.courtClock(L,n,a,T+320e3).left,530);A.equal(E.clock(L,n,T+320e3).left,380);
+  E.setClock(L,n,'add',T+320e3);A.equal(E.clock(L,n,T+320e3).left,440);A.equal(E.clock(L,n,T+9e6).left,0);a.g=[[7,6]];b.g=[[5,5]];const c=E.clock(L,n,T+9e6);A.equal(c.r,2);A.equal(c.left,600);A.equal(c.run,false);
+});
+test('Court Control backups open with scores, subs, teams, forfeits and voids',()=>{
+  const P=i=>({id:'x'+i,name:'P '+i,rating:3.5,team:'T'+Math.floor(i/3),from:1,to:60,checkedIn:i!==11,arrivedAt:'',note:'secret',isNew:i<4}),m=(i,o)=>Object.assign({id:'r1c'+i,court:i,a:['x0','x1'],b:['x3','x4'],ta:'T0',tb:'T1',ha:0,hb:0,sa:11,sb:7,status:'final'},o);
+  const ev=(format,ms,o)=>Object.assign({id:'e',title:'<b>Thu</b>',format,courts:[1,2],roundCount:9,minutes:12,mode:'timed',target:11,raceTarget:75,players:Array.from({length:12},(_,i)=>P(i)),rounds:[{number:1,matches:ms,byes:[]}],current:1,status:'live',createdAt:'2026-12-10T18:00:00Z',timer:{}},o),open=e=>{const ps={};return E.fromCourtControl(e,p=>ps[p.id]=ps[p.id]||{id:'my'+p.id})};
+  let L=open(ev('unlucky',[m(1,{ha:3,sa:11,substitutions:[{out:'x9',in:'x0'}]}),m(2,{a:['x5','x6'],b:['x7','x8'],status:'void'})])),n=L.nights[0];A.equal(n.m.length,1);A.deepEqual(n.m[0].h,[3,0]);A.deepEqual(n.m[0].sb,[['myx9','myx0']]);A.equal(L.end,'timed');A.equal(L.rmin,12);A.ok(L.hc);A.ok(L.members[0].nu);A.equal(E.isIn(L,n,'myx11'),false);A.ok(!JSON.stringify(L).includes('secret'));
+  L=open(ev('draft',[m(1),m(2,{a:['x6','x7'],b:['x9','x10'],ta:'T2',tb:'T3',winner:'b',reason:'Forfeit: hurt'})]));n=L.nights[0];A.equal(E.side(L),3);A.equal(L.teams.length,4);A.equal(n.m[1].ff,'b');A.equal(E.standings(L).filter(r=>r.g).length,4);
+  L=open(ev('race',[m(1)]));A.equal(L.rank,'race');A.equal(L.raceTo,75);
+  const two=ev('single',[m(1)],{status:'complete',players:[0,1,3,4].map(P)});L=open(two);A.equal(L.style,'single');A.equal(L.nights[0].status,'done');A.throws(()=>open({title:'x'}));
+});
+test('a QR code has the right size and fixed patterns, and refuses text that is too long',()=>{
+  const q=E.qr('https://claude.ai/artifact/abcdefghijk');A.equal(q.length,29);A.ok(q.every(r=>r.length===29));A.equal(q[0].slice(0,7).join(''),'1111111');A.equal(q[21][8],1);A.equal(E.qr('x'.repeat(213)).length,57);A.equal(E.qr('x'.repeat(214)),null);
+});

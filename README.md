@@ -60,7 +60,7 @@ Invoke it with `/lab-coach`, or just describe a rep and let it trigger.
 | `.claude/skills/lab-coach/reference/outer-layers.md` | The nine lenses, incl. Error Classification table |
 | `.claude/skills/lab-coach/reference/vocabulary.md` | When each call is legal — state, Need rung, layer |
 | `.claude/skills/lab-coach/reference/examples.md` | Four worked situations, pipeline trace + output |
-| `public/league/` | League night: weekly, biweekly, twice-a-week and one-day pickleball runner, doubles or 3v3 (open `index.html`, no build step) |
+| `public/league/` | League night: weekly, biweekly, twice-a-week and one-day pickleball runner, doubles or 3v3, with timed, rivalry and knockout nights; opens Court Control backups (open `index.html`, no build step) |
 | `tests/league.test.js` | League engine tests: `node --test tests/*.test.js` |
 
 ## A note on the vocabulary file

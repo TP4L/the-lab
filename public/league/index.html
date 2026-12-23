@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>League night</title>
-<meta name="claude:search" content="Pickleball league manager and event runner for weekly, every-other-week, twice-a-week and one-day play, in doubles or 3v3. An organizer checks players in, builds a mixer or ladder night, taps scores on drawn courts, and gets season standings, finals and a DUPR import file. Green and court-blue look with a live leaderboard for players.">
+<meta name="claude:search" content="Pickleball league manager and event runner for weekly, every-other-week, twice-a-week and one-day play, in doubles or 3v3, including timed rounds, head starts, rivalry and knockout nights. An organizer checks players in, builds a mixer or ladder night, taps scores on drawn courts, and gets season standings, finals and a DUPR import file. Green and court-blue look with a live leaderboard for players.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap">
@@ -71,6 +71,12 @@ fieldset{border:0;padding:0;margin:0}legend{padding:0 0 5px;font-size:14px;color
 .ct.live em{background:var(--ball);color:var(--ball-ink)}
 .ct .won{background:rgba(217,238,63,.95);color:var(--ball-ink)}
 .sb{width:100%;margin-top:8px}.ct em.hold{background:var(--bad);color:var(--bg)}
+/* round clock */
+.tmr{font:700 20px/1 var(--d);font-variant-numeric:tabular-nums}.tmr.big{font-size:64px}.tmr.off{opacity:.6}.tmr.zero{color:var(--bad)}header .tmr.zero{color:var(--ball)}
+.clkbar{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;border-block:1.5px solid var(--line);padding:12px 0;margin-bottom:20px}.clkbar .x{flex:1 1 180px}
+.bigin{min-height:72px;font:700 38px/1 var(--d)!important;text-align:center}
+.aud{border-collapse:collapse;width:100%;margin-top:8px}.aud th,.aud td{text-align:right;padding:6px 0 6px 12px;border-top:1.5px solid var(--line)}.aud th{border:0;font-weight:500;color:var(--mute);font-size:14px}.aud :first-child{text-align:left;padding-left:0}
+.qr{display:flex;flex-wrap:wrap;gap:16px;align-items:center}.qr svg{width:220px;flex:none}.qr p{flex:1 1 220px}
 /* round lists */
 .rds{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:22px 28px}
 .gm{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;border-top:1.5px solid var(--line);padding:7px 0}
@@ -108,7 +114,7 @@ dialog{border:0;border-radius:18px;padding:20px;width:min(560px,calc(100vw - 24p
 .wh{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.wh button{min-height:92px;font:700 22px/1.1 var(--d);display:grid;align-content:center;background:var(--court);color:#fff;border-color:var(--court)}.wh .on{background:var(--ball);color:var(--ball-ink);border-color:var(--ball)}
 .ch10{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.ch10 button{min-height:54px;font:700 23px/1 var(--d);padding:0}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 10px 8px 18px;border-radius:12px;z-index:9;display:flex;gap:10px;align-items:center;width:max-content;max-width:calc(100vw - 24px)}.toast button{min-height:36px;background:var(--ball);color:var(--ball-ink);border:0}
-.tv{font-size:21px}.tv .cf{height:210px}.tv .cf>span{font-size:27px}.tv .tr button.nm{font-size:25px}.tv .tr .pt,.tv .tr .rk{font-size:32px}
+.tv{font-size:21px}.tv .tmr.big{font-size:130px}.tv .tmr{font-size:30px}.tv .cf{height:210px}.tv .cf>span{font-size:27px}.tv .tr button.nm{font-size:25px}.tv .tr .pt,.tv .tr .rk{font-size:32px}
 @media(max-width:480px){.tr{grid-template-columns:38px minmax(0,1fr) 50px 44px 40px;gap:6px}.cf>span{font-size:17px;padding:3px 4px}h2{font-size:25px}}
 @media(prefers-reduced-motion:no-preference){button{transition:background .12s,border-color .12s}}
 @media print{header,button:not(.nm):not(.sc),.noprint,.toast{display:none!important}main{padding:0}.gm{break-inside:avoid}.gm .sc{border:1.5px solid #000;min-width:90px}.two{display:block}}
