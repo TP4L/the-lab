@@ -127,21 +127,32 @@ test('leaving, arriving, and games kept out of DUPR',()=>{
   n.in[p]=true;E.refresh(L,n,ps);A.ok(n.m.some(m=>m.r>1&&m.a.concat(m.b).includes(p)));A.equal(Math.max(...E.roundsOf(n)),6);score(n);n.m[0].nd=true;A.equal(E.nightRows(n).length,n.m.length-1);
 });
 
-test('3v3 rotating: six different people a game, even games, nobody sits twice in a row',()=>{
-  for(const style of ['mix','ladder'])for(const s of [6,7,9,12,14,18,24]){const{L,ps}=league(s,{style,size:3,courts:style==='ladder'?6:Math.ceil(s/12),rounds:6}),n=L.nights[0];E.build(L,n,ps);noClash(n);
-    A.ok(n.m.every(m=>m.a.length===3&&m.b.length===3));const rs=E.roundsOf(n);A.equal(rs.length,6);
-    rs.slice(1).forEach((r,i)=>{const was=new Set(E.sitting(L,n,rs[i]));A.equal(E.sitting(L,n,r).filter(u=>was.has(u)).length,0,style+s)});if(style==='mix'){const g=games(L,n);A.ok(Math.max(...g)-Math.min(...g)<=1)}
-    const m=n.m[0],q=E.canSub(L,n,m)[0];if(q){const p=m.b[2];A.equal(E.subIn(L,n,ps,m.id,p,q.p,true).err,undefined);noClash(n);A.equal(m.b[2],q.p)}
-    score(n);A.equal(E.nightRows(n).length,0);A.equal(E.standings(L).filter(r=>r.g).length>=6,true)}
-  A.ok(E.build(...(()=>{const{L,ps}=league(5,{size:3});return[L,L.nights[0],ps]})()).err);
+const trio=(t,o)=>{const ps=mkP(t*3).concat({id:'s1',name:'S1'},{id:'s2',name:'S2'});
+  return{ps,L:E.newLeague(Object.assign({start:'2027-01-05',cadence:'once',size:3,partners:'fixed',rounds:6,courts:Math.floor(t/2),members:ps.map((p,i)=>({p:p.id,sub:i>=t*3||undefined})),teams:Array.from({length:t},(_,i)=>({id:'t'+i,a:'p'+3*i,b:'p'+(3*i+1),c:'p'+(3*i+2)}))},o))}};
+const own=(L,m,s)=>E.avail(L,L.nights.find(n=>n.m.includes(m)),E.teamOf(L,m['t'+s]));
+test('3v3: two on court, third rotates, even games, nobody sits twice running unless the whole team is off',()=>{
+  for(const style of ['mix','ladder'])for(const t of [2,4,5,6,8,11]){const{L,ps}=trio(t,{style,courts:style==='ladder'?8:Math.floor(t/2)}),n=L.nights[0];A.equal(E.build(L,n,ps).err,undefined);noClash(n);
+    const check=()=>L.teams.forEach(T=>{const c={},ms=n.m.filter(m=>m.ta===T.id||m.tb===T.id).sort((a,b)=>a.r-b.r).map(m=>m.ta===T.id?[m,'a']:[m,'b']);let was=null;
+      ms.forEach(([m,s])=>{A.equal(m[s].length,2);const x=E.mates(T).find(p=>!m[s].includes(p));A.notEqual(x,was);was=x;m[s].forEach(p=>{c[p]=(c[p]||0)+1})});const v=E.mates(T).map(p=>c[p]||0);A.ok(Math.max(...v)-Math.min(...v)<=1,style+t+' '+v)});
+    check();n.m.filter(m=>m.r<=2).forEach(m=>{m.g=[[11,4]]});const kept=JSON.stringify(n.m.filter(E.played));E.build(L,n,ps,{from:3});check();A.equal(JSON.stringify(n.m.filter(E.played)),kept);
+    score(n);const rows=E.nightRows(n);A.equal(rows.length,n.m.length);A.ok(!/undefined/.test(E.toCSV(L,rows,ps)))}
 });
-test('3v3 tournament: team subs, bracket, and a sub during the bracket',()=>{
-  const ps=mkP(18).concat({id:'s1',name:'S1'},{id:'s2',name:'S2'}),L=E.newLeague({start:'2027-01-05',cadence:'once',size:3,partners:'fixed',rounds:5,courts:3,members:ps.map((p,i)=>({p:p.id,sub:i>17||undefined})),teams:Array.from({length:6},(_,i)=>({id:'t'+i,a:'p'+3*i,b:'p'+(3*i+1),c:'p'+(3*i+2)}))}),n=L.nights[0];
-  E.build(L,n,ps);noClash(n);A.equal(new Set(n.m.map(m=>E.K(m.ta,m.tb))).size,15);
-  n.in.p2=false;A.equal(E.lineup(L,n,L.teams[0]),null);n.in.p2=true;const m=n.m.find(x=>x.r===1&&(x.ta==='t0'||x.tb==='t0'));A.equal(E.subIn(L,n,ps,m.id,'p2','s1',true).err,undefined);A.equal(n.m.filter(x=>x.a.concat(x.b).includes('s1')).length,5);
-  score(n,m=>m.ta<m.tb?[11,5]:[5,11]);A.equal(E.standings(L)[0].id,'t0');const F=L.finals=E.makeFinals(L,4);A.deepEqual(F.teams[0].p,['p0','p1','s1']);
-  E.setFinal(F,'0-0',[[11,4]]);A.equal(E.finalSub(F,1,'p0','p3'),false);A.ok(E.finalSub(F,1,'p0','s2'));
-  const B=E.bracket(F);A.deepEqual(B[0][0].a.p,['p0','p1','s1']);A.deepEqual(B[1][0].a.p,['s2','p1','s1']);A.equal(B[0][0].win.seed,1);A.equal(E.finalRows(F).length,0);
-  const R=league(9,{size:3,courts:1,rounds:3});E.build(R.L,R.L.nights[0],R.ps);score(R.L.nights[0]);const G=E.makeFinals(R.L,8);A.equal(G.teams.length,3);A.equal(new Set(G.teams.flatMap(t=>t.p)).size,9);
-  A.equal(E.cadenceText({start:'2027-01-05',cadence:'biweekly',size:3}),'3v3, every other Tuesday');A.equal(E.nextSeason(R.L,'2027-05-04',R.ps).size,3);
+test('3v3: injury with teammate, outside sub, one game only, missing players, choosing who sits',()=>{
+  const{L,ps}=trio(6),n=L.nights[0];E.build(L,n,ps);const m=n.m[0],T=E.teamOf(L,m.ta),p=m.a[0],mate=m.a[1],third=E.sitter(L,n,m,'a'),draw=n.m.map(x=>x.ta+x.tb).join(),other=JSON.stringify(n.m[1]);
+  const c=E.canSub(L,n,m,p);A.equal(c[0].p,third);A.ok(c[0].mate);A.ok(!E.canSub(L,n,m,p).slice(1).some(x=>x.p[0]==='p'));
+  A.equal(E.subIn(L,n,ps,m.id,p,third,true).stuck.length,0);A.deepEqual(m.a.slice().sort(),[mate,third].sort());A.equal(n.m.map(x=>x.ta+x.tb).join(),draw,'draw stands');A.equal(JSON.stringify(n.m[1]),other);
+  A.ok(n.m.every(x=>!x.a.concat(x.b).includes(p)));A.equal(n.m.filter(x=>x.a.concat(x.b).includes(third)).length,6);
+  A.equal(E.subIn(L,n,ps,m.id,mate,'s1',true).err,undefined);A.ok(m.a.includes('s1')&&m.a.includes(third));A.ok(n.m.every(x=>!x.a.concat(x.b).includes(mate)));
+  n.in[third]=false;A.equal(E.lineup(L,n,T),null);A.ok(E.strays(L,n).length>0);
+  const q=trio(4),k=q.L.nights[0];E.build(q.L,k,q.ps);const g=k.m[0],out=g.b[1],in3=E.sitter(q.L,k,g,'b');E.subIn(q.L,k,q.ps,g.id,out,in3,false);A.ok(g.b.includes(in3));A.ok(k.m.some(x=>x.r>1&&x.a.concat(x.b).includes(out)));A.ok(E.isIn(q.L,k,out));
+  const h=k.m.find(x=>x.r===3),was=E.sitter(q.L,k,h,'a');A.ok(E.sitNext(q.L,k,h.id,'a'));const now=E.sitter(q.L,k,h,'a');A.notEqual(now,was);E.relineup(q.L,k);A.equal(E.sitter(q.L,k,h,'a'),now,'hand pick holds');noClash(k);
+  const w=k.m.filter(x=>x.r===5);if(w.length>1){A.equal(E.swap(q.L,k,0,w[0].id+'|a',w[1].id+'|a'),'');w.forEach(x=>['a','b'].forEach(s=>{A.equal(x[s].length,2);A.ok(x[s].every(z=>own(q.L,x,s).includes(z)))}))}
+});
+test('3v3 bracket: rotation, choosing who sits, a sub, and playing on with two',()=>{
+  const{L,ps}=trio(4),n=L.nights[0];E.build(L,n,ps);score(n,m=>m.ta<m.tb?[11,5]:[5,11]);const F=L.finals=E.makeFinals(L,4);A.equal(F.teams[0].p.length,3);
+  let x=E.bracket(F)[0][0];A.equal(x.a.on.length,2);const off=x.a.off;A.ok(E.finalSit(F,'0-0','a'));A.notEqual(E.bracket(F)[0][0].a.off,off);const on=E.bracket(F)[0][0].a.on;
+  E.setFinal(F,'0-0',[[11,4]]);E.setFinal(F,'0-1',[[11,4]]);let y=E.bracket(F)[1][0];A.ok(on.includes(y.a.off),'rested player comes in');A.deepEqual(E.finalRows(F)[0].a,on);
+  A.equal(E.finalSub(F,1,on[0],F.teams[1].p[0]),false);A.ok(E.finalSub(F,1,on[0],'s2'));A.deepEqual(E.bracket(F)[0][0].a.on,on);A.ok(E.bracket(F)[1][0].a.p.includes('s2'));
+  A.ok(E.finalSub(F,1,'s2',on[1]));y=E.bracket(F)[1][0];A.equal(y.a.on.length,2);A.ok(!y.a.on.includes('s2'));E.setFinal(F,'1-0',[[11,9]]);A.equal(E.finalRows(F).length,3);A.ok(E.finalRows(F).every(r=>r.a.length===2&&r.b.length===2));
+  A.equal(E.cadenceText({start:'2027-01-05',cadence:'biweekly',size:3,partners:'fixed'}),'3v3, every other Tuesday');A.equal(E.nextSeason(L,'2027-05-04',ps).size,3);
 });
