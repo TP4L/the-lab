@@ -21,6 +21,7 @@ export const put = (el, ...kids) => { el.replaceChildren(); add(el, kids); retur
 const ICON = {
   home: 'M3 11 12 4l9 7v9h-6v-6H9v6H3z', book: 'M4 5h7v14H4zM13 5h7v14h-7z',
   board: 'M4 3h16v18H4zM4 12h16M12 3v5M12 16v5', freeze: 'M3 6h18v12H3zM10 9v6M14 9v6',
+  fix: 'M4 4h16v12h-9l-5 4v-4H4zM12 7v4M12 13v.5',
   calls: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h4', cards: 'M3 7h13v13H3zM7 7V4h14v13h-5',
   studio: 'M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3', session: 'M12 7v5l4 2M12 3a9 9 0 1 0 .01 0',
   plus: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6 6 18', back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7',

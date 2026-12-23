@@ -52,8 +52,16 @@ const jobs = {
   },
   async 'starts without the content pack'(p) {
     await p.route('**/lab-pack.json', r => r.fulfill({ status: 404, body: '' })); await p.goto('#home'); await p.waitForSelector('main *'); await shot(p, 'nopack'); ok(/content pack/i.test(await p.locator('main').innerText()), 'no import prompt');
-    for (const v of ['playbook', 'board', 'freeze', 'calls', 'cards', 'studio', 'session']) { await p.goto('#' + v); await p.waitForTimeout(80); ok(!/hit a problem/.test(await p.locator('main').innerText()), v + ' broke'); }
+    for (const v of ['playbook', 'fix', 'board', 'freeze', 'calls', 'cards', 'studio', 'session']) { await p.goto('#' + v); await p.waitForTimeout(80); ok(!/hit a problem/.test(await p.locator('main').innerText()), v + ' broke'); }
     if (HAVE_PACK) { await p.goto('#home'); const [c] = await Promise.all([p.waitForEvent('filechooser'), p.click('main button:has-text("pack")')]); await c.setFiles(ROOT + '/coach-studio/content/lab-pack.json'); await p.waitForSelector('.home-cells', { timeout: 8000 }); await p.reload(); await p.waitForSelector('.home-cells'); }
+  },
+  async 'fix it: heard, test, send, add to session'(p) {
+    await p.goto('#fix'); await p.waitForSelector('.fx-chips'); await shot(p, 'fix-list'); await p.fill('#fx-q', 'good drop, lost the point'); await p.waitForSelector('text=Which one sounds like it?'); await shot(p, 'fix-heard'); await p.click('.fx-opt >> nth=0');
+    await p.waitForSelector('.fx-pics svg'); await shot(p, 'fix-test'); ok(await wide(p) <= 0, 'sideways scroll'); await p.click('text=Send to player'); await p.waitForSelector('.fx-send svg text'); await p.waitForTimeout(200); await shot(p, 'fix-send', false);
+    const f = await saved(p, () => p.click('text=Save picture'), 'player.png'); ok(fs.statSync(f).size > 20000, 'player png'); await p.click('dialog [title=Close]'); await p.click('text=Add to session'); await p.waitForSelector('.blockrow'); ok((await item(p, 'session')).data.blocks[0].note.length > 20, 'session block');
+    const ids = await p.evaluate(async () => { const f = (await (await fetch('content/lab-pack.json')).json()).fixit; return [...f.items.map(s => s.id), ...f.cats.flatMap(c => [c.id, ...c.branches.map(b => c.id + '-' + b.k)])]; });
+    for (const id of ids) { await p.evaluate(i => { location.hash = 'fix-' + i; }, id); await p.waitForTimeout(12); const t = await p.locator('main').innerText(); ok(t.length > 60 && !/hit a problem|undefined|null/.test(t), id + ': ' + t.slice(0, 200)); ok(await wide(p) <= 0, 'sideways scroll on ' + id); }
+    const tall = await p.evaluate(async () => { const { playerPage } = await import('./js/fixit.js'), f = (await (await fetch('content/lab-pack.json')).json()).fixit; return Math.max(...f.items.map(s => playerPage({ from: 'x', title: s.words || s.title, ...s.athlete }).h)); }); ok(tall < 1400, 'player page too tall ' + tall);
   },
   async 'every play opens on a phone'(p) {
     await p.goto('#home'); await p.waitForSelector('.home-cells'); await p.click('.home-cells button:nth-child(14)'); await shot(p, 'home'); const ids = await p.evaluate(async () => (await import('./js/content.js')).plays().map(x => x.id)); ok(ids.length > 60, 'plays ' + ids.length);
@@ -65,7 +73,7 @@ let BASE;
 (async () => {
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
   await new Promise(r => server.listen(0, '127.0.0.1', r)); BASE = `http://127.0.0.1:${server.address().port}/coach-studio/`;
-  const b = await chromium.launch(), names = Object.keys(jobs).filter(k => typeof jobs[k] === 'function'), needs = /calls|studio|session|every play/; let bad = 0;
+  const b = await chromium.launch(), names = Object.keys(jobs).filter(k => typeof jobs[k] === 'function'), needs = /calls|studio|session|every play|fix it/; let bad = 0;
   await Promise.all(names.map(async n => {
     if (needs.test(n) && !HAVE_PACK) return console.log('SKIP ', n, '(no content pack)');
     const p = await (await b.newContext({ baseURL: BASE, viewport: { width: 390, height: 844 }, acceptDownloads: true })).newPage(); p.setDefaultTimeout(9000); const errs = []; p.on('pageerror', e => errs.push(e.message)); const t = Date.now();

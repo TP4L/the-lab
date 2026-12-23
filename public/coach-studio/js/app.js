@@ -8,9 +8,10 @@ import { freezeList, clipView, stillEdit } from './freeze.js';
 import { sheetList, sheetEdit } from './calls.js';
 import { deckList, deckEdit } from './cards.js';
 import { guideList, guideEdit } from './studio.js';
+import { buildFix, fixList, fixView } from './fixit.js';
 import { sessionList, sessionEdit } from './session.js';
 
-const VIEWS = { home: ['Home', 'home', home], playbook: ['Playbook', 'book', playbook, playView], board: ['Board', 'board', boardList, boardEdit, 'board'], freeze: ['Freeze', 'freeze', freezeList, stillEdit, 'still'],
+const VIEWS = { home: ['Home', 'home', home], playbook: ['Playbook', 'book', playbook, playView], fix: ['Fix it', 'fix', fixList, fixView], board: ['Board', 'board', boardList, boardEdit, 'board'], freeze: ['Freeze', 'freeze', freezeList, stillEdit, 'still'],
   calls: ['Calls', 'calls', sheetList, sheetEdit, 'sheet'], cards: ['Cards', 'cards', deckList, deckEdit, 'deck'], studio: ['Studio', 'studio', guideList, guideEdit, 'guide'], session: ['Sessions', 'session', sessionList, sessionEdit, 'session'] };
 const main = document.getElementById('main'), nav = document.getElementById('nav');
 let leave = null, here = '', assessment = false;
@@ -38,7 +39,7 @@ function settings() {
 (async () => {
   document.getElementById('settings').append(icon('gear', 22)); document.getElementById('settings').addEventListener('click', settings);
   await store.init(); setLefty(store.setting('lefty', false));
-  const [pack] = await Promise.all([store.loadPack(), loadFonts()]); build(pack);
+  const [pack] = await Promise.all([store.loadPack(), loadFonts()]); build(pack); buildFix(pack);
   fetch('content/assessment.html', { method: 'HEAD' }).then(r => { assessment = r.ok; }).catch(() => {});
   document.getElementById('boot')?.remove(); addEventListener('hashchange', route); route();
   store.onChange(debounce(() => { if (here === 'home' && !document.querySelector('dialog')) home(main); }, 200));

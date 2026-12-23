@@ -90,7 +90,10 @@ export const setting = (k, d) => mem.kv.has(k) ? mem.kv.get(k) : d;
 export const setSetting = (k, v) => write('kv', k, v);
 export async function loadPack() {
   pack = setting('pack', null);
-  if (!pack) pack = await fetch('content/lab-pack.json').then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!pack?.fixit) { // a pack saved before Fix it existed picks it up from the hosted copy
+    const hosted = await fetch('content/lab-pack.json').then(r => r.ok ? r.json() : null).catch(() => null);
+    pack = pack ? { ...pack, ...(hosted?.fixit && { fixit: hosted.fixit }) } : hosted;
+  }
   return pack;
 }
 export const packByline = () => pack?.byline || 'PICKLEBALL COACHING';

@@ -1,6 +1,6 @@
 // Offline support: network first so updates arrive, the saved copy when the gym has no signal.
-const CACHE = 'lab-coach-studio-v1';
-const FILES = ['./', 'studio.css', 'manifest.webmanifest', ...['app', 'ui', 'gfx', 'store', 'content', 'court', 'pages', 'common', 'marks', 'playbook', 'board', 'freeze', 'calls', 'cards', 'studio', 'session'].map(f => `js/${f}.js`),
+const CACHE = 'lab-coach-studio-v2';
+const FILES = ['./', 'studio.css', 'manifest.webmanifest', ...['app', 'ui', 'gfx', 'store', 'content', 'court', 'pages', 'common', 'marks', 'playbook', 'fixit', 'board', 'freeze', 'calls', 'cards', 'studio', 'session'].map(f => `js/${f}.js`),
   ...['anton', 'archivo-black', 'inter-400', 'inter-600', 'crimson-italic', 'mono', 'mono-Bold'].map(f => `fonts/${f}.woff2`), 'brand/ring.webp', 'brand/snake.webp', 'brand/icon-192.png'];
 addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => skipWaiting())));
 addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('lab-coach-studio-') && n !== CACHE).map(n => caches.delete(n)))).then(() => clients.claim())));

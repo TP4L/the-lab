@@ -4,6 +4,7 @@ import * as store from './store.js';
 import { svgEl, show, forgetImages, rect, group } from './gfx.js';
 import { court, miniGrid, cellAt, cellName, blankDiagram, stepsOf, frame } from './court.js';
 import { plays, playGroups, playById, lefty, setLefty, build } from './content.js';
+import { buildFix } from './fixit.js';
 import { pageHead, itemGrid, go, sendPlay } from './common.js';
 
 const playCard = p => h('button', { type: 'button', class: 'play', onclick: () => go('playbook', p.id) },
@@ -13,7 +14,7 @@ const playCard = p => h('button', { type: 'button', class: 'play', onclick: () =
 export async function importPack(redraw) {
   const f = await pickFile('.json,application/json'); if (!f) return;
   try { const j = JSON.parse(await f.text());
-    if (j.kind === 'lab-pack' || (j.drills && j.right_handed)) { await store.setPack(j); build(j); forgetImages(); toast('Content pack loaded.'); }
+    if (j.kind === 'lab-pack' || (j.drills && j.right_handed)) { await store.setPack(j); build(j); buildFix(j); forgetImages(); toast('Content pack loaded.'); }
     else if (j.kind === 'lab-backup') { const n = await store.restore(j); toast(n ? `${n} saved item${n > 1 ? 's' : ''} restored.` : 'Nothing newer in that backup.'); }
     else return toast('That file is not a LAB content pack or backup.');
     redraw();

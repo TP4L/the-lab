@@ -59,6 +59,7 @@ step, works offline, saves on the device.
 | Tab | What it does |
 |---|---|
 | Playbook | Every drill, pattern, phase and call; tap a cell to see what goes there; left-handed mirror |
+| Fix it | Say what you heard, get one change to test, send the player a picture |
 | Board | Draw a play on the court, step it, play it back |
 | Freeze | Stop a clip on a frame, mark it up, lay the 15-cell grid on the court, compare two |
 | Calls | Numbered call sheet, wristband inserts, tap-to-call with a success count |
@@ -71,6 +72,7 @@ a content pack in `public/coach-studio/content/`, which git ignores. Build it fr
 the LAB App Package, then load it once in the app (Home, "Load my content pack"):
 
     python3 tools/build_coach_pack.py path/to/LAB_App_Package
+    python3 tools/add_fixit.py path/to/framework_files   # adds the Fix it situations
 
 Check it with `node tests/coach-studio.cjs` (needs Playwright and ffmpeg).
 
@@ -85,6 +87,7 @@ Check it with `node tests/coach-studio.cjs` (needs Playwright and ffmpeg).
 | `.claude/skills/lab-coach/reference/examples.md` | Four worked situations, pipeline trace + output |
 | `public/coach-studio/` | Coach Studio app |
 | `tools/build_coach_pack.py` | Turns the LAB App Package into a content pack |
+| `tools/add_fixit.py` | Adds the Fix it situations to that pack |
 
 ## A note on the vocabulary file
 

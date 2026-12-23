@@ -26,7 +26,7 @@ export const curvePt = (i, t) => { const c = i.c || { x: (i.a.x + i.b.x) / 2, y:
 
 /** Draw a diagram `w` units wide. opts: { sel, only (step shown up to), ball } */
 export function court(d, w, opts = {}) {
-  const v = VIEWS[d.view] || VIEWS.full, s = w / v.w, X = x => (x - v.x) * s, Y = y => (y - v.y) * s, out = [];
+  const v = d.crop || VIEWS[d.view] || VIEWS.full, s = w / v.w, X = x => (x - v.x) * s, Y = y => (y - v.y) * s, out = [];
   const box = (x, y, bw, bh, o) => {
     const y0 = Math.max(y, v.y), y1 = Math.min(y + bh, v.y + v.h);
     if (y1 > y0) out.push(rect(X(x), Y(y0), bw * s, (y1 - y0) * s, o));
