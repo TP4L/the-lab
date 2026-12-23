@@ -12,9 +12,12 @@ try{const o=JSON.parse(localStorage.getItem(LS));if(o&&o.S&&o.S.v===2){S=o.S;M=o
 let cur=JSON.stringify(S),hist=[],lsBad=false;
 function keep(){try{localStorage.setItem(LS,JSON.stringify({S,M}));lsBad=false}catch(e){lsBad=true}}
 function keepUi(){try{localStorage.setItem(LS+'-ui',JSON.stringify(ui))}catch(e){}}
-function save(msg,noUndo){const n=JSON.stringify(S);if(n!==cur){hist.push(cur);if(hist.length>60)hist.shift();cur=n;keep();schedulePush()}render();if(msg)toast(msg,!noUndo)}
+/* n.e = when anything but a score last changed on a night (who is in, who plays whom), so a sub on one phone survives a score saved on another */
+const lineupOf=n=>canon(Object.assign({},n,{e:0,m:n.m.map(m=>Object.assign({},m,{g:0,ff:0,t:0}))}));
+function stampNights(before){const was={};before.leagues.forEach(L=>L.nights.forEach(n=>{was[n.id]=lineupOf(n)}));S.leagues.forEach(L=>L.nights.forEach(n=>{if(n.id in was&&was[n.id]!==lineupOf(n))n.e=Date.now()}))}
+function save(msg,noUndo){let n=JSON.stringify(S);if(n!==cur){stampNights(JSON.parse(cur));n=JSON.stringify(S);hist.push(cur);if(hist.length>60)hist.shift();cur=n;keep();schedulePush()}render();if(msg)toast(msg,!noUndo)}
 function undo(){if(!hist.length)return toast('Nothing to undo.');const now={};S.leagues.forEach(L=>L.nights.forEach(n=>n.m.forEach(m=>{now[m.id]=JSON.stringify([m.g,m.ff])})));
-  S=JSON.parse(hist.pop());S.leagues.forEach(L=>L.nights.forEach(n=>n.m.forEach(m=>{if(m.id in now&&now[m.id]!==JSON.stringify([m.g,m.ff]))m.t=Date.now()})));cur=JSON.stringify(S);keep();schedulePush();closeDlg();render();toast('Undone.')}
+  const prev=S;S=JSON.parse(hist.pop());stampNights(prev);S.leagues.forEach(L=>L.nights.forEach(n=>n.m.forEach(m=>{if(m.id in now&&now[m.id]!==JSON.stringify([m.g,m.ff]))m.t=Date.now()})));cur=JSON.stringify(S);keep();schedulePush();closeDlg();render();toast('Undone.')}
 let tt;function toast(t,un){const el=$('#toast');el.innerHTML='<span></span>'+(un&&hist.length?'<button data-a="undo">Undo</button>':'');el.firstChild.textContent=t;el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{el.hidden=true},un?6000:4200)}
 
 /* ===================== sync: one record per league, per night, and one for the player list ===================== */
@@ -35,8 +38,12 @@ function putLocal(path,body){
 }
 /* Two phones on one night: every game keeps whichever score was entered last, so simultaneous saves never erase each other. */
 function mergeNight(base,other){
+  if((other.e||0)>(base.e||0))[base,other]=[clone(other),base];
   const by={};other.m.forEach(m=>{by[m.id]=m});
-  base.m.forEach(m=>{const o=by[m.id];if(!o||(o.t||0)<=(m.t||0))return;m.g=o.g;m.t=o.t;if(o.ff)m.ff=o.ff;else delete m.ff});return base;
+  base.m.forEach(m=>{const o=by[m.id];if(!o||(o.t||0)<=(m.t||0))return;m.g=o.g;m.t=o.t;if(o.ff)m.ff=o.ff;else delete m.ff});
+  /* a score entered on the old line-up after it was redrawn elsewhere still counts */
+  const ids=new Set(base.m.map(m=>m.id));
+  other.m.filter(o=>!ids.has(o.id)&&E.played(o)&&(o.t||0)>(base.e||0)).forEach(o=>{const ps=o.a.concat(o.b);base.m=base.m.filter(m=>m.r!==o.r||E.played(m)||!m.a.concat(m.b).some(x=>ps.includes(x))).concat(o)});return base;
 }
 function applyRemote(){
   const mine=flatten();let touched=false;
@@ -90,8 +97,10 @@ async function connect(){
 
 /* ===================== lookups ===================== */
 const P=id=>S.players.find(p=>p.id===id),nm=id=>(P(id)||{}).name||'Removed player';
-const lg=()=>S.leagues.find(l=>l.id===ui.lid),fixed=L=>L.partners==='fixed';
-const uName=(L,id)=>{if(!fixed(L))return nm(id);const t=E.teamOf(L,id);return t?nm(t.a)+' & '+nm(t.b):P(id)?nm(id):'Removed team'};
+const lg=()=>S.leagues.find(l=>l.id===ui.lid),fixed=L=>L.partners==='fixed',tri=L=>E.side(L)===3;
+/* 'Ann & Bob', or 'Ann, Bob & Cat' */
+const duo=a=>a.length<3?a.join(' & '):a.slice(0,-1).join(', ')+' & '+a[a.length-1];
+const uName=(L,id)=>{if(!fixed(L))return nm(id);const t=E.teamOf(L,id);return t?t.name||duo(E.mates(t).map(nm)):P(id)?nm(id):'Removed team'};
 const night=L=>L.nights.find(n=>n.id===ui.nid)||E.currentNight(L);
 const short=n=>{const w=n.trim().split(/\s+/);return w.length>1&&n.length>15?w[0]+' '+w[w.length-1][0]+'.':n};
 const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
@@ -120,11 +129,13 @@ function closeDlg(){const d=$('#dlg');if(d.open)d.close()}
 /* ===================== shared pieces ===================== */
 const seg=(name,opts,val)=>`<div class="seg">${opts.map(([v,l])=>`<button type="button" data-a="seg" data-k="${name}" data-v="${v}" class="${String(val)===String(v)?'on':''}" aria-pressed="${String(val)===String(v)}">${l}</button>`).join('')}</div>`;
 const fs=(l,h,c)=>`<fieldset class="${c||''}"><legend>${l}</legend>${h}</fieldset>`;
+const holdText=t=>{const s=Math.ceil((t-Date.now())/1000);return s>0?'Injury timeout '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'Injury timeout is over'};
+setInterval(()=>$$('[data-hold]').forEach(e=>{e.textContent=holdText(+e.dataset.hold)}),1000);
 /* A game drawn as a court: each player stands in a service box, the scores sit in the kitchen. */
 function courtHTML(o){
-  const g=o.sc||['',''],t=o.tag||'button';
-  return `<${t} class="ct ${o.live?'live':''}" ${o.attr||''}><div class="ch">${esc(o.title)}<span>${esc(o.sub||'')}</span></div><div class="cf">
-  <span class="a1 ${o.w==='a'?'won':''}">${esc(short(o.a[0]))}</span><span class="a2 l2 ${o.w==='a'?'won':''}">${esc(short(o.a[1]))}</span><span class="k ka">${esc(g[0])}</span><span class="k kb">${esc(g[1])}</span><span class="b1 ${o.w==='b'?'won':''}">${esc(short(o.b[0]))}</span><span class="b2 l2 ${o.w==='b'?'won':''}">${esc(short(o.b[1]))}</span></div>${o.foot?`<em>${esc(o.foot)}</em>`:''}</${t}>`;
+  const g=o.sc||['',''],t=o.tag||'button',half=s=>o[s].map((x,i)=>`<span class="${s}${i+1} ${i===o[s].length-1?'l2':''} ${o.w===s?'won':''}">${esc(short(x))}</span>`).join('');
+  return `<${t} class="ct ${o.live?'live':''}" ${o.attr||''}><div class="ch">${esc(o.title)}<span>${esc(o.sub||'')}</span></div><div class="cf ${o.a.length>2?'t3':''}">
+  ${half('a')}<span class="k ka">${esc(g[0])}</span><span class="k kb">${esc(g[1])}</span>${half('b')}</div>${o.hold?`<em class="hold" data-hold="${+o.hold}">${holdText(o.hold)}</em>`:''}${o.foot?`<em>${esc(o.foot)}</em>`:''}</${t}>`;
 }
 /* rows: {rank,name,sub,wl,d,pts,mv,form,id,dim} */
 function table(rows,ptLabel,tap){
@@ -149,7 +160,7 @@ function boardData(L){
 }
 function boardHTML(d){
   const q=norm(ui.me),mine=q?(d.games||[]).filter(m=>!m.s&&m.a.concat(m.b).some(x=>norm(x).includes(q))):[],row=q?(d.rows||[]).find(r=>norm(r.name).includes(q)):null;
-  const vs=m=>m.a.map(esc).join(' &amp; ')+' <span class="m">vs</span> '+m.b.map(esc).join(' &amp; '),rec=(d.games||[]).filter(m=>m.s).slice(-8).reverse();
+  const vs=m=>esc(duo(m.a))+' <span class="m">vs</span> '+esc(duo(m.b)),rec=(d.games||[]).filter(m=>m.s).slice(-8).reverse();
   return `${ui.tv?'':`<label for="me" style="max-width:420px;margin-bottom:18px">Find yourself<input id="me" value="${esc(ui.me||'')}" placeholder="Type your name" autocomplete="off"></label>
   ${q?`<div class="note">${row?`<b>${esc(row.name)}</b>: ${row.rank?'number '+esc(row.rank)+', ':''}${esc(row.wl)}, ${esc(row.pts)} ${d.pt==='Points'?'points':'wins'}.`:'Nobody by that name in the standings.'}${mine.length?` Next: round ${esc(mine[0].r)} on court ${esc(mine[0].ct)}, ${vs(mine[0])}.`:''}</div>`:''}`}
   ${d.now&&d.now.length?`<div class="courts">${d.now.map(m=>courtHTML({tag:'div',title:'Court '+m.ct,sub:'Round '+m.r,a:m.a,b:m.b,foot:m.wait?'Waiting for court '+m.wait:''})).join('')}</div>`:d.next?`<div class="note"><b>Next night:</b> ${esc(E.fmt(d.next,{weekday:'long',month:'long'}))}${d.loc?', '+esc(d.loc):''}</div>`:''}
@@ -161,7 +172,7 @@ function boardHTML(d){
 /* ===================== views ===================== */
 const calPic=ds=>`<span class="cal" aria-hidden="true">${Array.from({length:28},(_,i)=>`<i class="${ds.includes(i)?'d':''}"></i>`).join('')}</span>`;
 function vHome(){
-  const pick=[['weekly','Weekly league','Same night every week',[2,9,16,23]],['biweekly','Biweekly league','Every other week',[2,16]],['twice','Twice a week','Two nights, one table',[2,4,9,11,16,18,23,25]],['once','One-day event','Scramble or tournament',[13]]];
+  const pick=[['weekly','Weekly league','Same night every week',[2,9,16,23]],['biweekly','Biweekly league','Every other week',[2,16]],['twice','Twice a week','Two nights, one table',[2,4,9,11,16,18,23,25]],['once','One-day event','Scramble or tournament',[13]],['trio','3v3 league','Teams of three, weekly or biweekly',[2,9,16,23]],['trio1','3v3 tournament','Teams of three, then a bracket',[13]]];
   const cards=S.leagues.slice().sort((a,b)=>(b.at||0)-(a.at||0)).map(L=>{const n=E.currentNight(L),top=E.standings(L)[0],act=L.nights.filter(x=>x.status!=='off');
     return `<button class="lg" data-a="open" data-id="${L.id}"><b>${esc(L.name)}</b><span>${esc(E.cadenceText(L))}${L.time?', '+E.timeText(L.time):''}</span><span class="bar" role="img" aria-label="${act.filter(x=>x.status==='done').length} of ${act.length} nights finished">${act.map(x=>`<i class="${x.status==='done'?'d':''}"></i>`).join('')}</span><span>${n&&n.status==='open'?(n.date===E.today()?'Tonight: night ':n.date<E.today()?'Still open: night ':'Next: night ')+E.nightNo(L,n)+', '+E.fmt(n.date):'Season finished'}</span>${top&&top.g?`<span>Leading: ${esc(uName(L,top.id))}</span>`:''}</button>`}).join('');
   return `${S.leagues.some(l=>l.demo)?demoNote():''}${cards?`<div class="lgs">${cards}</div><section><h2>Start another</h2>`:'<section style="margin-top:0"><h2>What are you running?</h2>'}<div class="start">${pick.map(([k,a,b,d])=>`<button data-a="new" data-k="${k}">${calPic(d)}<b>${a}</b><span>${b}</span></button>`).join('')}</div></section>
@@ -170,23 +181,25 @@ function vHome(){
 const demoNote=()=>`<div class="note row"><span class="x">These are demo leagues with made-up players and scores.</span><button data-a="undemo">Remove the demo</button></div>`;
 
 let nw=null;/* new-league form */
-function newForm(k){nw={name:'',cadence:k,gap:2,start:E.today(),time:k==='once'?'09:00':'18:30',count:k==='biweekly'?6:8,location:(S.leagues[S.leagues.length-1]||{}).location||'',courts:4,partners:'rotate',style:'mix',rounds:7,people:'',skip:[]};ui.view='new';render()}
+function newForm(k){const t=k.startsWith('trio');if(t)k=k==='trio1'?'once':'weekly';nw={name:'',size:t?3:2,cadence:k,gap:2,start:E.today(),time:k==='once'?'09:00':'18:30',count:k==='biweekly'?6:8,location:(S.leagues[S.leagues.length-1]||{}).location||'',courts:4,partners:t?'fixed':'rotate',style:'mix',rounds:t?5:7,people:'',skip:[]};ui.view='new';render()}
 function vNew(){
-  const o=nw,all=o.cadence==='once'?[]:E.makeDates(o.start,o.cadence,o.count,o.gap,o.skip),show=[...new Set(all.concat(o.skip))].sort(),d=E.dow(o.start),n=E.parsePeople(o.people).filter(p=>!p.out).length;
+  const o=nw,all=o.cadence==='once'?[]:E.makeDates(o.start,o.cadence,o.count,o.gap,o.skip),show=[...new Set(all.concat(o.skip))].sort(),d=E.dow(o.start),tl=o.partners==='fixed'?teamLines(o.people):null,n=tl&&tl.length?tl.length:E.parsePeople(o.people).filter(p=>!p.out).length;
   return `<div class="two"><div class="form">
   ${fs('How often',seg('nw.cadence',Object.entries(E.CADENCE),o.cadence),'full')}
-  <label class="full">Name<input id="nw-name" data-nw="name" value="${esc(o.name)}" placeholder="${E.DAYS[d]} ${o.style==='ladder'?'Ladder':'Night'} League"></label>
+  <label class="full">Name<input id="nw-name" data-nw="name" value="${esc(o.name)}" placeholder="${newName(o)}"></label>
   <label>${o.cadence==='once'?'Date':'First night'}<input type="date" id="nw-start" data-nw="start" value="${o.start}"></label>
   ${o.cadence==='twice'?`<label>Second night<select id="nw-gap" data-nw="gap">${[1,2,3,4,5,6].map(g=>`<option value="${g}" ${g===+o.gap?'selected':''}>${E.DAYS[(d+g)%7]}</option>`).join('')}</select></label>`:''}
   ${o.cadence==='once'?'':`<label>Nights<input type="number" id="nw-count" data-nw="count" min="1" max="60" value="${o.count}"></label>`}
   <label>Start time<input type="time" id="nw-time" data-nw="time" value="${o.time}"></label><label>Courts<input type="number" id="nw-courts" data-nw="courts" min="1" max="40" value="${o.courts}"></label><label class="full">Location<input id="nw-location" data-nw="location" value="${esc(o.location)}" placeholder="City, ST"></label>
-  ${fs('Partners',seg('nw.partners',[['rotate','Rotate each game'],['fixed','Fixed teams']],o.partners),'full')}
+  ${fs('Players on a side',seg('nw.size',[[2,'2, doubles'],[3,'3, for 3v3']],o.size)+(tri(o)?'<p class="s m" style="margin-top:7px">DUPR only takes singles and doubles, so 3v3 games stay out of it.</p>':''),'full')}
+  ${fs(tri(o)?'Teams':'Partners',seg('nw.partners',[['rotate','Rotate each game'],['fixed','Fixed teams']],o.partners),'full')}
   ${fs('Format',seg('nw.style',[['mix','Mixer'],['ladder','Ladder courts']],o.style)+`<p class="s m" style="margin-top:7px">${styleText(o)}</p>`,'full')}
-  <label class="full">Players${n?' ('+n+' found)':''}<textarea id="nw-people" data-nw="people" placeholder="One per line. Rating and DUPR ID are optional.&#10;Anna Lee, 3.5, AB12CD&#10;&#10;Or paste a PickleballBrackets registration list.">${esc(o.people)}</textarea></label>
+  <label class="full">${o.partners==='fixed'?'Teams or players':'Players'}${n?' ('+(tl&&tl.length?pl(n,'team'):n)+' found)':''}<textarea id="nw-people" data-nw="people" placeholder="${o.partners==='fixed'?'Teams, one per line. A team name is optional.&#10;'+(tri(o)?'Dinkers: Anna Lee / Sam Ortiz / Kim Vu':'Dinkers: Anna Lee / Sam Ortiz')+'&#10;&#10;Or players, one per line:':'One per line. Rating and DUPR ID are optional.'}&#10;Anna Lee, 3.5, AB12CD&#10;&#10;Or paste a PickleballBrackets registration list.">${esc(o.people)}</textarea></label>
   <div class="full row"><button class="pri" data-a="create">${o.cadence==='once'?'Create event':'Create league'}</button><button class="lite" data-a="home">Cancel</button></div></div>
   ${o.cadence==='once'?'<div></div>':`<div class="box"><h3>${all.length} nights, ending ${E.fmt(all[all.length-1],{weekday:undefined,year:'numeric'})}</h3><p class="s m" style="margin:6px 0 12px">Tap a date you can't play, such as a holiday. The season gets one more night at the end.</p><div class="dates">${show.map(x=>`<button data-a="skip" data-d="${x}" class="${o.skip.includes(x)?'no':''}" aria-pressed="${o.skip.includes(x)}">${E.fmt(x)}</button>`).join('')}</div></div>`}</div>`;
 }
-const styleText=o=>o.style==='ladder'?(o.partners==='fixed'?'Teams play a round robin in small pools. Top teams move up a pool for the next night, bottom teams move down.':'Four or five to a court, everyone partners everyone. Winners move up a court for the next night, last place moves down.'):(o.partners==='fixed'?'Each team meets the opponents it has played least, all season long.':'New partners and opponents every round, with as few repeats as possible across the whole season.');
+const newName=o=>o.cadence==='once'&&tri(o)?'3v3 Tournament':E.DAYS[E.dow(o.start)]+' '+(tri(o)?'3v3 ':'')+(o.style==='ladder'?'Ladder':tri(o)?'':'Night')+(tri(o)&&o.style!=='ladder'?'':' ')+'League';
+const styleText=o=>o.style==='ladder'?(o.partners==='fixed'?'Teams play a round robin in small pools. Top teams move up a pool for the next night, bottom teams move down.':(tri(o)?'Six or more to a court, with teams of three mixed every game.':'Four or five to a court, everyone partners everyone.')+' Winners move up a court for the next night, last place moves down.'):(o.partners==='fixed'?'Each team meets the opponents it has played least, all season long.':'New partners and opponents every round, with as few repeats as possible across the whole season.');
 
 function strip(L){const c=night(L),t=E.today();return L.nights.length<2?'':`<div class="strip" id="strip">${L.nights.map(n=>`<button data-a="night" data-id="${n.id}" class="${n===c?'on':''} ${n.status==='off'?'off':''} ${n.date===t?'tn':''}" ${n===c?'aria-current="true"':''}><b>${E.fmt(n.date,{weekday:undefined})}</b><small>${n.status==='off'?'Off':n.date===t?'Tonight':n.status==='done'?'Final':'Night '+E.nightNo(L,n)}</small></button>`).join('')}</div>`}
 function vNight(L){
@@ -195,46 +208,53 @@ function vNight(L){
   const title=`<h2>${L.cadence==='once'?esc(E.fmt(n.date,{weekday:'long',month:'long'})):'Night '+E.nightNo(L,n)+', '+E.fmt(n.date,{weekday:'long',month:'long'})}</h2>`;
   if(!n.m.length)return title+checkIn(L,n);
   const fl=E.floor(L,n),left=n.m.filter(m=>!E.played(m)).length,rs=E.roundsOf(n),tab=nightTable(L,n);
-  return `<div class="row noprint" style="margin-bottom:16px"><div class="x">${title}<p class="m">${left?pl(n.m.length-left,'game')+' in, '+left+' to go':'All '+n.m.length+' games are in'}</p></div>${n.status==='done'?'<button data-a="nstat" data-v="open">Reopen</button>':`<button class="${left?'':'go'}" data-a="finish" ${left&&n.m.some(E.played)?`data-c="Finish with ${left} unplayed?"`:''} ${n.m.some(E.played)?'':'disabled'}>Finish night</button>`}</div>
-  ${n.status==='done'?recapHTML(L,n):fl.length?`<div class="courts noprint">${fl.map(f=>courtHTML({live:!f.wait,attr:`data-a="score" data-id="${f.m.id}"`,title:'Court '+f.ct,sub:'Round '+f.m.r+(f.m.grp?', '+(fixed(L)?'pool ':'ladder court ')+f.m.grp:''),a:f.m.a.map(nm),b:f.m.b.map(nm),foot:f.wait?'Waiting for court '+f.wait:'Enter score'})).join('')}</div>`:`<div class="note"><b>Every game has a score.</b> Finish the night to lock in standings${n.courts&&n.courts.length>1?' and court moves':''}, or add more games below.</div>`}
+  return `<div class="row noprint" style="margin-bottom:16px"><div class="x" style="flex-basis:260px">${title}<p class="m">${left?pl(n.m.length-left,'game')+' in, '+left+' to go':'All '+n.m.length+' games are in'}</p></div>${n.status==='done'?'<button data-a="nstat" data-v="open">Reopen</button>':`<button data-a="people">Add or remove players</button><button class="${left?'':'go'}" data-a="finish" ${left&&n.m.some(E.played)?`data-c="Finish with ${left} unplayed?"`:''} ${n.m.some(E.played)?'':'disabled'}>Finish night</button>`}</div>
+  ${strayNote(L,n)}${n.status==='done'?recapHTML(L,n):fl.length?`<div class="courts noprint">${fl.map(f=>'<div>'+courtHTML({live:!f.wait,hold:f.m.hold,attr:`data-a="score" data-id="${f.m.id}"`,title:'Court '+f.ct,sub:'Round '+f.m.r+(f.m.grp?', '+(fixed(L)?'pool ':'ladder court ')+f.m.grp:''),a:f.m.a.map(nm),b:f.m.b.map(nm),foot:f.wait?'Waiting for court '+f.wait:'Enter score'})+`<button class="sb" data-a="inj" data-id="${f.m.id}">Injury or sub</button></div>`).join('')}</div>`:`<div class="note"><b>Every game has a score.</b> Finish the night to lock in standings${n.courts&&n.courts.length>1?' and court moves':''}, or add more games below.</div>`}
   <div class="two"><section><h2>Games</h2>${n.status==='open'?'<p class="s m noprint" style="margin-bottom:12px">Tap two names in the same round to swap them.</p>':''}<div class="rds">${rs.map(r=>roundHTML(L,n,r)).join('')}</div></section>
   <div><section><h2>${n.date===E.today()?'Tonight':'This night'}</h2>${tab.length?table(tab,'Points',true):'<p class="m">Results show here after the first score.</p>'}</section>${n.status==='open'?`<section class="noprint"><h2>Change the night</h2>${changeHTML(L,n)}</section>`:''}</div></div>`;
 }
+function strayNote(L,n){
+  if(n.status!=='open')return'';const x=E.strays(L,n);if(!x.length)return'';
+  const who=[...new Set(x.flatMap(m=>m.a.concat(m.b)).filter(p=>!E.isIn(L,n,p)))];
+  const live=E.liveRound(L,n),fix=x.some(m=>m.r>live||(!fixed(L)&&E.canSub(L,n,m).some(c=>c.here))),m=x[0];
+  if(!fix)return `<div class="note row noprint"><span class="x"><b>${esc(nm(m.a.concat(m.b).find(p=>!E.isIn(L,n,p))))}</b> is out, and nobody checked in is free to take that spot on court ${m.ct}.</span><button class="go" data-a="inj" data-id="${m.id}" data-p="${m.a.concat(m.b).find(p=>!E.isIn(L,n,p))}">Find a sub</button></div>`;
+  return `<div class="note row noprint"><span class="x"><b>${who.map(p=>esc(nm(p))).join(', ')}</b> ${who.length>1?'are':'is'} out but still in ${pl(x.length,'game')}.</span><button class="go" data-a="refresh">Update the games</button></div>`;
+}
 function roundHTML(L,n,r){
   const ms=n.m.filter(m=>m.r===r).sort((a,b)=>a.ct-b.ct),sit=E.sitting(L,n,r),f=fixed(L),pk=k=>ui.pick===k?'pk':'';
-  const side=(m,s,w)=>{const done=E.played(m)||n.status!=='open';return `<div class="tm ${w===s?'win':''}">${f?(done?`<span class="nm">${m[s].map(x=>esc(nm(x))).join(' &amp; ')}</span>`:`<button class="nm ${pk(m.id+'|'+s)}" data-a="pick" data-k="${m.id}|${s}">${m[s].map(x=>esc(nm(x))).join(' &amp; ')}</button>`):m[s].map((x,i)=>done?`<span class="nm">${esc(nm(x))}</span>`:`<button class="nm ${pk(m.id+'|'+s+'|'+i)}" data-a="pick" data-k="${m.id}|${s}|${i}">${esc(nm(x))}</button>`).join('<span class="m">&amp;</span>')}</div>`};
-  return `<div><h3>Round ${r}</h3>${ms.map(m=>{const w=E.played(m)?E.result(m).w:'';return `<div class="gm">${side(m,'a',w)}<button class="sc" data-a="score" data-id="${m.id}" aria-label="Score, court ${m.ct}, round ${r}">${E.played(m)?esc(score(m)):'Court '+m.ct}</button>${side(m,'b',w)}</div>`}).join('')}${sit.length?`<p class="s m" style="margin-top:4px">Sitting: ${sit.map(u=>n.status==='open'?`<button class="nm ${pk('sit|'+u)}" data-a="pick" data-k="sit|${u}">${esc(uName(L,u))}</button>`:esc(uName(L,u))).join(', ')}</p>`:''}</div>`;
+  const side=(m,s,w)=>{const done=E.played(m)||n.status!=='open';return `<div class="tm ${w===s?'win':''}">${f?(done?`<span class="nm">${esc(duo(m[s].map(nm)))}</span>`:`<button class="nm ${pk(m.id+'|'+s)}" data-a="pick" data-k="${m.id}|${s}">${esc(duo(m[s].map(nm)))}</button>`):m[s].map((x,i)=>done?`<span class="nm">${esc(nm(x))}</span>`:`<button class="nm ${pk(m.id+'|'+s+'|'+i)}" data-a="pick" data-k="${m.id}|${s}|${i}">${esc(nm(x))}</button>`).join('<span class="m">&amp;</span>')}</div>`};
+  return `<div><h3>Round ${r}</h3>${ms.map(m=>{const w=E.played(m)?E.result(m).w:'';return `<div class="gm">${side(m,'a',w)}<button class="sc" data-a="score" data-id="${m.id}" aria-label="Score, court ${m.ct}, round ${r}">${E.played(m)?esc(score(m)):'Court '+m.ct}</button>${side(m,'b',w)}${m.sb||m.nd?`<span class="s m" style="grid-column:1/-1">${(m.sb||[]).map(([p,q])=>esc(nm(q))+' in for '+esc(nm(p))).concat(m.nd?['not sent to DUPR']:[]).join(', ')}</span>`:''}</div>`}).join('')}${sit.length?`<p class="s m" style="margin-top:4px">Sitting: ${sit.map(u=>n.status==='open'?`<button class="nm ${pk('sit|'+u)}" data-a="pick" data-k="sit|${u}">${esc(uName(L,u))}</button>`:esc(uName(L,u))).join(', ')}</p>`:''}</div>`;
 }
 function fit(L,n){
-  const u=E.units(L,n).length,sz=fixed(L)?2:4;if(u<sz)return fixed(L)?'Check in at least 2 full teams.':'Check in at least 4 players.';
+  const u=E.units(L,n).length,sz=fixed(L)?2:2*E.side(L);if(u<sz)return fixed(L)?'Check in at least 2 full teams.':'Check in at least '+sz+' players.';
   const c=Math.min(+L.courts,Math.floor(u/sz)),sit=u-c*sz,what=fixed(L)?'team':'player';
   if(L.style==='ladder'){const g=E.groupSizes(u,fixed(L),L);return pl(g.length,fixed(L)?'pool':'ladder court')+' of '+[...new Set(g)].join(' and ')+' '+what+'s.'+(g.length>+L.courts&&!fixed(L)?' That is more than your '+pl(+L.courts,'court')+', so some courts take turns.':'')}
-  return pl(c,'court')+' in use, '+(sit?pl(sit,what)+' sitting each round':'nobody sits')+', about '+Math.round(c*sz*L.rounds/u*10)/10+' games each.';
+  return pl(c,'court')+' in use, '+(sit?pl(sit,what)+' sitting each round':'nobody sits')+', about '+Math.round(c*sz*L.rounds/u*10)/10+' games each.'+(sit>c*sz?' More sit than play, so some will sit twice in a row. Add a court if you can.':sit?' Nobody sits twice in a row.':'');
 }
 function peopleHTML(L,n){
   const by=(a,b)=>nm(a.p).localeCompare(nm(b.p)),act=L.members.filter(m=>!m.gone),btn=m=>{const i=E.isIn(L,n,m.p);return `<button class="${i?'in':''}" aria-pressed="${i}" data-a="rsvp" data-id="${m.p}"><span>${esc(nm(m.p))}</span><span class="s">${i?'In':'Out'}</span></button>`};
   const reg=act.filter(m=>!m.sub).sort(by),sub=act.filter(m=>m.sub).sort(by);
-  const need=fixed(L)?L.teams.filter(t=>!t.gone).map(t=>[t,[t.a,t.b].filter(p=>!E.isIn(L,n,p))]).filter(x=>x[1].length):[];
-  const used=new Set(L.teams.filter(t=>!t.gone).flatMap(t=>[t.a,t.b]));
+  const need=fixed(L)?L.teams.filter(t=>!t.gone).map(t=>[t,E.mates(t).filter(p=>!E.isIn(L,n,p))]).filter(x=>x[1].length):[];
+  const used=new Set(L.teams.filter(t=>!t.gone).flatMap(E.mates));
   return `<div class="ppl">${reg.map(btn).join('')}</div>${sub.length?`<h3 style="margin:18px 0 8px">Subs</h3><div class="ppl">${sub.map(btn).join('')}</div>`:''}
   ${need.length?`<h3 style="margin:18px 0 4px">Teams missing someone</h3>${need.map(([t,o])=>o.map(p=>{const v=((n.subs||{})[t.id]||{})[p]||'';return `<div class="li"><span class="x"><b>${esc(uName(L,t.id))}</b><br><span class="s m">${v?'Substitute in for '+esc(nm(p)):esc(nm(p))+' is out. The team sits out unless someone fills in.'}</span></span><select data-sub="${t.id}|${p}" id="sub-${t.id}-${p}" aria-label="Substitute for ${esc(nm(p))}"><option value="">No substitute</option>${act.filter(m=>!used.has(m.p)||m.p===v).map(m=>`<option value="${m.p}" ${m.p===v?'selected':''}>${esc(nm(m.p))}</option>`).join('')}</select></div>`}).join('')).join('')}`:''}
   <form class="row" data-f="walkin" style="margin-top:14px"><input id="walk" class="x" placeholder="Add a ${fixed(L)?'substitute':'walk-in'} by name" aria-label="Add someone by name" autocomplete="off"><button>Add as sub</button></form>`;
 }
 function checkIn(L,n){
   if(!L.members.some(m=>!m.gone))return `<div class="box" style="margin-top:14px"><h3>Add your players first</h3><p style="margin:8px 0 14px">Paste a list, or type names one at a time.</p><button class="pri" data-a="tab" data-t="players">Go to players</button></div>`;
-  if(fixed(L)&&!L.teams.some(t=>!t.gone))return `<div class="box" style="margin-top:14px"><h3>Make your teams first</h3><p style="margin:8px 0 14px">Pair players by hand, by rating, or paste teams.</p><button class="pri" data-a="tab" data-t="players">Go to teams</button></div>`;
+  if(fixed(L)&&!L.teams.some(t=>!t.gone))return `<div class="box" style="margin-top:14px"><h3>Make your teams first</h3><p style="margin:8px 0 14px">${tri(L)?'Group':'Pair'} players by hand, by rating, or paste teams.</p><button class="pri" data-a="tab" data-t="players">Go to teams</button></div>`;
   const u=E.units(L,n).length;
   return `<div class="two" style="margin-top:16px"><div><h3 style="margin-bottom:10px">Who's in? ${u} ${fixed(L)?'teams':'players'} ready</h3>${peopleHTML(L,n)}</div>
   <div class="box"><h3 style="margin-bottom:12px">Set up the night</h3><div class="form">${fs('Format',seg('L.style',[['mix','Mixer'],['ladder','Ladder courts']],L.style),'full')}<label>Courts<input type="number" id="ci-c" data-l="courts" min="1" max="40" value="${L.courts}"></label><label>Rounds<input type="number" id="ci-r" data-l="rounds" min="1" max="30" value="${L.rounds}"></label></div>
   <p style="margin:14px 0">${fit(L,n)}</p><button class="go" style="width:100%;min-height:54px;font-size:18px" data-a="build">Build the night</button>
-  <details style="margin-top:10px"><summary>Add results you already have</summary>${importHTML()}</details></div></div>`;
+  ${tri(L)?'':`<details style="margin-top:10px"><summary>Add results you already have</summary>${importHTML()}</details>`}</div></div>`;
 }
 const importHTML=()=>`<div class="row"><label class="btn" style="color:inherit;font-size:16px;font-weight:600">DUPR match CSV<input type="file" id="fRes" accept=".csv,text/csv" hidden></label>${inClaude?'<label class="btn" style="color:inherit;font-size:16px;font-weight:600">Read a screenshot<input type="file" id="fShot" accept="image/*" multiple hidden></label>':''}</div><p class="s m" style="margin-top:6px">Games go into this night. New names join as players.</p>`;
 function changeHTML(L,n){
   const last=Math.max(...E.roundsOf(n)),free=E.roundsOf(n).find(r=>n.m.filter(m=>m.r>=r).every(m=>!E.played(m)));
-  return `<details><summary>Someone arrived or left</summary>${peopleHTML(L,n)}<p class="s m" style="margin:12px 0">Then rebuild the rounds that haven't started. Scored games never change.</p><div class="row"><label>Rebuild from<select id="rbFrom">${(free?E.roundsOf(n).filter(r=>r>=free):[]).map(r=>`<option value="${r}">Round ${r}</option>`).join('')||`<option value="${last+1}">Round ${last+1}</option>`}</select></label><button class="pri" data-a="rebuild" style="align-self:end">Rebuild</button></div></details>
+  return `<details><summary>Rebuild from a round you pick</summary><p class="s m" style="margin-bottom:10px">Scored games never change.</p><div class="row"><label>Rebuild from<select id="rbFrom">${(free?E.roundsOf(n).filter(r=>r>=free):[]).map(r=>`<option value="${r}" ${r===E.liveRound(L,n)+1?'selected':''}>Round ${r}</option>`).join('')||`<option value="${last+1}">Round ${last+1}</option>`}</select></label><button data-a="rebuild" style="align-self:end">Rebuild</button></div></details>
   <details><summary>Add more games</summary><div class="form"><label>Rounds<input type="number" id="addN" min="1" max="15" value="1"></label><button data-a="more" data-v="mix">Mixer rounds</button><button data-a="more" data-v="pool">Re-pool by results</button><button data-a="addgame" class="full">Pick one game by hand</button></div><p class="s m" style="margin-top:8px">Re-pool groups the top together, the middle together, and so on, using tonight's results.</p></details>
-  <details><summary>Add results you already have</summary>${importHTML()}</details>
+  ${tri(L)?'':`<details><summary>Add results you already have</summary>${importHTML()}</details>`}
   <div class="row" style="margin-top:8px">${inClaude?'':'<button data-a="print">Print the sheet</button>'}<button data-a="clear" class="bad" data-c="${n.m.some(E.played)?'Erase all scores?':'Clear the games?'}">Start this night over</button></div>`;
 }
 function recapText(L,n){
@@ -242,7 +262,7 @@ function recapText(L,n){
   return [`${L.name}${L.cadence==='once'?'':', night '+E.nightNo(L,n)} (${E.fmt(n.date)})`,'',...T.slice(0,L.cadence==='once'?99:5).map(r=>`${r.rank}. ${r.name}  ${r.wl}, ${r.d}`),
     ...(mv&&L.cadence!=='once'?['','Moving up: '+(nmz(mv.up)||'nobody'),'Moving down: '+(nmz(mv.dn)||'nobody')]:[]),...(L.cadence==='once'?[]:['','Season so far',...st.map(r=>`${r.rank}. ${r.name}  ${r.pts}${L.rank==='pct'?'':' pts'} (${r.wl})`)]),...(nx?['',`Next night: ${whenText(L,nx)}${L.location?', '+L.location:''}`]:[])].join('\n');
 }
-function recapHTML(L,n){return `<div class="two noprint"><div class="box"><h3 style="margin-bottom:10px">Send this to your group</h3><pre>${esc(recapText(L,n))}</pre></div><div class="form"><button class="pri full" data-a="recap">Copy the recap</button><button class="full" data-a="dupr1" data-id="${n.id}">Save the DUPR file</button>${nextOf(L,n)?`<button class="full" data-a="night" data-id="${nextOf(L,n).id}">Go to ${E.fmt(nextOf(L,n).date)}</button>`:'<button class="full" data-a="tab" data-t="finals">Set up finals</button>'}</div></div>`}
+function recapHTML(L,n){return `<div class="two noprint"><div class="box"><h3 style="margin-bottom:10px">Send this to your group</h3><pre>${esc(recapText(L,n))}</pre></div><div class="form"><button class="pri full" data-a="recap">Copy the recap</button>${tri(L)?'':`<button class="full" data-a="dupr1" data-id="${n.id}">Save the DUPR file</button>`}${nextOf(L,n)?`<button class="full" data-a="night" data-id="${nextOf(L,n).id}">Go to ${E.fmt(nextOf(L,n).date)}</button>`:'<button class="full" data-a="tab" data-t="finals">Set up finals</button>'}</div></div>`}
 
 function vTable(L){
   const f=fixed(L),by=f&&ui.by==='players'?'players':undefined,rows=seasonRows(L,by),k=L.nights.filter(E.held).length,o=L.style==='ladder'&&L.cadence!=='once'&&k?E.ladderOrder(L,null,E.ratingMap(L,S.players)):null;
@@ -257,13 +277,13 @@ function heat(L){
   return `<section><h2>${f?'Who has met whom':ui.heat==='opp'?'Who has faced whom':'Who has partnered whom'}</h2>${f?'':seg('ui.heat',[['part','Partners'],['opp','Opponents']],ui.heat||'part')}<div class="scroll" style="margin-top:10px"><table class="heat"><thead><tr><th></th>${ids.map((_,i)=>`<th>${i+1}</th>`).join('')}</tr></thead><tbody>${ids.map((a,i)=>`<tr><th>${i+1} ${esc(f?uName(L,a):short(nm(a)))}</th>${ids.map(b=>{const c=C[E.K(a,b)]||0;return a===b?'<td></td>':`<td style="background:${c?`color-mix(in srgb,var(--court) ${35+65*c/mx}%,var(--soft));color:#fff`:'var(--soft)'}">${c||''}</td>`}).join('')}</tr>`).join('')}</tbody></table></div></section>`;
 }
 function vPlayers(L){
-  const act=L.members.filter(m=>!m.gone).sort((a,b)=>(a.sub?1:0)-(b.sub?1:0)||nm(a.p).localeCompare(nm(b.p))),gone=L.members.filter(m=>m.gone),f=fixed(L),teams=L.teams.filter(t=>!t.gone),used=new Set(teams.flatMap(t=>[t.a,t.b])),free=act.filter(m=>!m.sub&&!used.has(m.p)),R=E.ratingMap(L,S.players),opt=free.map(m=>`<option value="${m.p}">${esc(nm(m.p))}</option>`).join('');
+  const act=L.members.filter(m=>!m.gone).sort((a,b)=>(a.sub?1:0)-(b.sub?1:0)||nm(a.p).localeCompare(nm(b.p))),gone=L.members.filter(m=>m.gone),f=fixed(L),teams=L.teams.filter(t=>!t.gone),used=new Set(teams.flatMap(E.mates)),free=act.filter(m=>!m.sub&&!used.has(m.p)),R=E.ratingMap(L,S.players),opt=free.map(m=>`<option value="${m.p}">${esc(nm(m.p))}</option>`).join('');
   const known=S.players.filter(p=>!E.member(L,p.id)&&!!p.demo===!!L.demo);
-  return `${f?`<h2>${pl(teams.length,'team')}</h2><div style="margin:10px 0 18px">${teams.map(t=>`<div class="li"><span class="x"><b>${esc(uName(L,t.id))}</b> <span class="m">${R[t.id]?R[t.id].toFixed(2):''}</span></span><button data-a="who" data-id="${t.id}">Details</button><button class="lite bad" data-a="tdel" data-id="${t.id}" data-c="Split them up?">Split up</button></div>`).join('')||'<p class="m">No teams yet.</p>'}</div>
-  ${free.length?`<div class="box" style="margin-bottom:30px"><h3>${pl(free.length,'player')} without a partner</h3><p class="m" style="margin:4px 0 12px">${free.map(m=>esc(nm(m.p))).join(', ')}</p><div class="form"><label>Partner 1<select id="pA"><option value="">Choose</option>${opt}</select></label><label>Partner 2<select id="pB"><option value="">Choose</option>${opt}</select></label><button data-a="pair">Make team</button></div><div class="row" style="margin-top:14px"><button data-a="autopair" data-v="bal">Pair strongest with weakest</button><button data-a="autopair" data-v="sim">Pair similar ratings</button><button data-a="autopair" data-v="list">Pair in list order</button></div></div>`:''}`:''}
-  <div class="two"><div><h2>${pl(act.filter(m=>!m.sub).length,'regular')}, ${pl(act.filter(m=>m.sub).length,'sub')}</h2><div style="margin-top:10px">${act.map(m=>{const p=P(m.p)||{};return `<div class="li"><span class="x"><button class="nm" style="font-weight:600;font-size:17px" data-a="who" data-id="${m.p}">${esc(nm(m.p))}</button><br><span class="s m">${p.rating?(+p.rating).toFixed(2)+', ':''}${p.dupr?'DUPR '+esc(p.dupr):'<span class="bad">no DUPR ID</span>'}</span></span><button data-a="mrole" data-id="${m.p}">${m.sub?'Sub':'Regular'}</button><button data-a="edit" data-id="${m.p}">Edit</button></div>`}).join('')||'<p class="m">Nobody yet. Paste a list to begin.</p>'}</div>
+  return `${f?`<h2>${pl(teams.length,'team')}</h2><div style="margin:10px 0 18px">${teams.map(t=>`<div class="li"><span class="x"><b>${esc(uName(L,t.id))}</b> <span class="m">${R[t.id]?R[t.id].toFixed(2):''}</span>${t.name?`<br><span class="s m">${esc(duo(E.mates(t).map(nm)))}</span>`:''}</span><button data-a="who" data-id="${t.id}">Details</button><button class="lite bad" data-a="tdel" data-id="${t.id}" data-c="Split them up?">Split up</button></div>`).join('')||'<p class="m">No teams yet.</p>'}</div>
+  ${free.length?`<div class="box" style="margin-bottom:30px"><h3>${pl(free.length,'player')} without a ${tri(L)?'team':'partner'}</h3><p class="m" style="margin:4px 0 12px">${free.map(m=>esc(nm(m.p))).join(', ')}</p><div class="form">${['pA','pB','pC'].slice(0,E.side(L)).map((k,i)=>`<label>${tri(L)?'Player':'Partner'} ${i+1}<select id="${k}"><option value="">Choose</option>${opt}</select></label>`).join('')}<label>Team name (optional)<input id="pN" maxlength="40" autocomplete="off"></label><button data-a="pair" style="align-self:end">Make team</button></div><div class="row" style="margin-top:14px"><button data-a="autopair" data-v="bal">${tri(L)?'Make even teams':'Pair strongest with weakest'}</button><button data-a="autopair" data-v="sim">${tri(L)?'Group similar ratings':'Pair similar ratings'}</button><button data-a="autopair" data-v="list">${tri(L)?'Group':'Pair'} in list order</button></div></div>`:''}`:''}
+  <div class="two"><div><h2>${pl(act.filter(m=>!m.sub).length,'regular')}, ${pl(act.filter(m=>m.sub).length,'sub')}</h2><div style="margin-top:10px">${act.map(m=>{const p=P(m.p)||{};return `<div class="li"><span class="x"><button class="nm" style="font-weight:600;font-size:17px" data-a="who" data-id="${m.p}">${esc(nm(m.p))}</button><br><span class="s m">${p.rating?(+p.rating).toFixed(2)+', ':''}${p.dupr?'DUPR '+esc(p.dupr):tri(L)?'':'<span class="bad">no DUPR ID</span>'}</span></span><button data-a="mrole" data-id="${m.p}">${m.sub?'Sub':'Regular'}</button><button data-a="edit" data-id="${m.p}">Edit</button></div>`}).join('')||'<p class="m">Nobody yet. Paste a list to begin.</p>'}</div>
   ${gone.length?`<details><summary>${pl(gone.length,'player')} left the league</summary>${gone.map(m=>`<div class="li"><span class="x">${esc(nm(m.p))}</span><button data-a="mback" data-id="${m.p}">Bring back</button></div>`).join('')}</details>`:''}</div>
-  <div class="box"><h3>Add players</h3><textarea id="paste" style="margin:10px 0" aria-label="Players to add" placeholder="${f?'Teams, one per line:&#10;Anna Lee / Sam Ortiz&#10;&#10;Or players, one per line:':'One per line:'}&#10;Anna Lee, 3.5, AB12CD&#10;&#10;Or paste a PickleballBrackets registration list."></textarea><div class="row"><button class="pri" data-a="addmany">Add</button><button data-a="addmany" data-v="sub">Add as subs</button><label class="btn" style="color:inherit;font-size:16px;font-weight:600">From a file<input type="file" id="fPeople" accept=".csv,.txt" hidden></label></div>
+  <div class="box"><h3>Add players</h3><textarea id="paste" style="margin:10px 0" aria-label="Players to add" placeholder="${f?'Teams, one per line:&#10;'+(tri(L)?'Dinkers: Anna Lee / Sam Ortiz / Kim Vu':'Anna Lee / Sam Ortiz')+'&#10;&#10;Or players, one per line:':'One per line:'}&#10;Anna Lee, 3.5, AB12CD&#10;&#10;Or paste a PickleballBrackets registration list."></textarea><div class="row"><button class="pri" data-a="addmany">Add</button><button data-a="addmany" data-v="sub">Add as subs</button><label class="btn" style="color:inherit;font-size:16px;font-weight:600">From a file<input type="file" id="fPeople" accept=".csv,.txt" hidden></label></div>
   ${known.length?`<label style="margin-top:18px">Someone from another league<select id="known" data-known><option value="">Choose</option>${known.sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label>`:''}</div></div>`;
 }
 function vDates(L){
@@ -271,9 +291,9 @@ function vDates(L){
   <button data-a="addnight">Add a night at the end</button><p class="s m" style="margin-top:12px">Skip and push back moves this night and every later one to the next league date, so the season keeps its length. Cancel night drops it.</p>`;
 }
 function vFinals(L){
-  const F=L.finals,n=E.standings(L).filter(r=>r.rank&&r.g&&!r.gone).length,cap=fixed(L)?n:Math.floor(n/2),sizes=[2,3,4,6,8,12,16].filter(x=>x<=cap);
-  if(!F)return `<h2>Finals</h2><p style="margin:10px 0 16px;max-width:64ch">${fixed(L)?'The top teams in the standings are seeded into a bracket.':'The top players are paired up, first with last, second with second last, then seeded into a bracket.'}</p>${sizes.length?`<div class="row"><label>Teams in the bracket<select id="fSize">${sizes.map(x=>`<option ${x===Math.min(4,sizes[sizes.length-1])?'selected':''}>${x}</option>`).join('')}</select></label><button class="pri" data-a="mkfinals" style="align-self:end">Build the bracket</button></div>`:'<p class="m">Play some games first. The standings decide the seeds.</p>'}`;
-  const v=E.bracket(F),fin=v[v.length-1][0],t=x=>x.p.map(p=>esc(nm(p))).join(' &amp; '),gs=(x,i)=>x.g.map(g=>g[i]).join(' ');
+  const F=L.finals,n=E.standings(L).filter(r=>r.rank&&r.g&&!r.gone).length,cap=fixed(L)?n:Math.floor(n/E.side(L)),sizes=[2,3,4,6,8,12,16].filter(x=>x<=cap);
+  if(!F)return `<h2>Finals</h2><p style="margin:10px 0 16px;max-width:64ch">${fixed(L)?'The top teams in the standings are seeded into a bracket.':tri(L)?'The top players are split into even teams of three, then seeded into a bracket.':'The top players are paired up, first with last, second with second last, then seeded into a bracket.'}</p>${sizes.length?`<div class="row"><label>Teams in the bracket<select id="fSize">${sizes.map(x=>`<option ${x===Math.min(4,sizes[sizes.length-1])?'selected':''}>${x}</option>`).join('')}</select></label><button class="pri" data-a="mkfinals" style="align-self:end">Build the bracket</button></div>`:'<p class="m">Play some games first. The standings decide the seeds.</p>'}`;
+  const v=E.bracket(F),fin=v[v.length-1][0],t=x=>{const T=x.t&&E.teamOf(L,x.t);return(T&&T.name?esc(T.name)+': ':'')+esc(duo(x.p.map(nm)))},gs=(x,i)=>x.g.map(g=>g[i]).join(' ');
   const line=(x,s,i)=>{const T=x[s];return `<span class="${x.w===s?'w':''}">${T?`<span style="padding:0;display:inline">${T.seed}. ${t(T)}</span><b>${esc(gs(x,i))}</b>`:x.bye?'Bye':'To be decided'}</span>`};
   return `${fin.win?`<div class="champ">Champions<b>${t(fin.win)}</b></div>`:''}<div class="row" style="margin-bottom:16px"><h2 class="x">Finals</h2><label>Date<input type="date" id="fDate" data-fdate value="${F.date}"></label><button class="bad" data-a="rmfinals" data-c="Clear the bracket?" style="align-self:end">Clear the bracket</button></div>
   <div class="bk">${v.map((rd,r)=>`<div><h3>${E.roundName(r,v.length)}</h3>${rd.map(x=>`<button class="bm" ${x.a&&x.b?`data-a="fscore" data-id="${r}-${x.i}"`:'disabled'}>${line(x,'a',0)}${line(x,'b',1)}</button>`).join('')}</div>`).join('')}</div>`;
@@ -281,19 +301,19 @@ function vFinals(L){
 const dupState=(L,n,rows)=>!n.dupr?'<span>Not saved yet</span>':n.dupr.split('|')[1]===E.stamp(rows)?`<span class="good">Saved ${esc(E.fmt(n.dupr.split('|')[0]))}</span>`:'<span class="bad">Changed since you saved it</span>';
 function duprSets(L){const o=L.nights.filter(n=>n.status!=='off').map(n=>({k:n.id,o:n,t:L.cadence==='once'?'Event':'Night '+E.nightNo(L,n),date:n.date,rows:E.nightRows(n)}));if(L.finals)o.push({k:'finals',o:L.finals,t:'Finals',date:L.finals.date,rows:E.finalRows(L.finals)});return o.filter(x=>x.rows.length)}
 function vDupr(L){
-  const sets=duprSets(L);if(!sets.length)return'<h2>DUPR</h2><p style="margin-top:10px">Played games show up here, ready to import.</p>';
+  const sets=duprSets(L);if(tri(L))return'<h2>DUPR</h2><p style="margin-top:10px">DUPR only takes singles and doubles, so there is nothing to send for 3v3.</p>';if(!sets.length)return'<h2>DUPR</h2><p style="margin-top:10px">Played games show up here, ready to import.</p>';
   const ids=[...new Set(sets.flatMap(s=>s.rows.flatMap(r=>r.a.concat(r.b))))],miss=ids.filter(i=>!(P(i)||{}).dupr),odd=sets.flatMap(s=>s.rows.flatMap(r=>r.g.map(g=>[s,r,E.checkScore(L,g)]).filter(x=>x[2]))),unsent=sets.filter(s=>!s.o.dupr||s.o.dupr.split('|')[1]!==E.stamp(s.rows));
   return `<div class="row"><h2 class="x">${pl(sets.reduce((t,s)=>t+s.rows.length,0),'match').replace('matchs','matches')} for DUPR</h2>${unsent.length?`<button class="pri" data-a="duprall">Save ${unsent.length===sets.length?'everything':'what is new'}</button>`:''}</div>
   <div style="margin:14px 0">${sets.map(s=>`<div class="li"><span class="x"><b>${s.t}, ${E.fmt(s.date)}</b><br><span class="s">${pl(s.rows.length,'game')}. ${dupState(L,s.o,s.rows)}</span></span><button data-a="dupr1" data-id="${s.k}">Save file</button><button class="lite" data-a="duprcopy" data-id="${s.k}">Copy</button></div>`).join('')}</div>
   ${miss.length?`<section><h2>${pl(miss.length,'player')} missing a DUPR ID</h2><p class="m">DUPR can't match these people without one.</p>${miss.map(i=>`<div class="li"><span class="x">${esc(nm(i))}</span><input data-dupr="${i}" id="du-${i}" placeholder="DUPR ID" aria-label="DUPR ID for ${esc(nm(i))}" style="width:140px"></div>`).join('')}</section>`:''}
   ${odd.length?`<section><h2>Scores worth checking</h2>${odd.slice(0,12).map(([s,r,w])=>`<div class="li"><span class="x">${s.t}: ${r.a.concat(r.b).map(x=>esc(nm(x))).join(', ')}</span><span class="bad">${esc(w)}</span></div>`).join('')}</section>`:''}
-  <section><div class="form"><label>Event name shown in DUPR<input id="dn" data-l="duprName" value="${esc(L.duprName)}" placeholder="${esc(L.name)}"></label><label>Most matches per file<input type="number" min="1" id="dmax" data-l="perFile" value="${L.perFile||''}" placeholder="No limit"></label></div><p class="s m" style="margin-top:8px">Forfeits and unplayed games are left out. Set a limit if DUPR refuses a big file.</p></section>`;
+  <section><div class="form"><label>Event name shown in DUPR<input id="dn" data-l="duprName" value="${esc(L.duprName)}" placeholder="${esc(L.name)}"></label><label>Most matches per file<input type="number" min="1" id="dmax" data-l="perFile" value="${L.perFile||''}" placeholder="No limit"></label></div><p class="s m" style="margin-top:8px">Forfeits, unplayed games and games you kept out of DUPR are not in the file. Set a limit if DUPR refuses a big file.</p></section>`;
 }
 function vRules(L){
   const num=(k,l,a)=>`<label>${l}<input type="number" id="r-${k}" data-l="${k}" value="${L[k]}" ${a||'min="0"'}></label>`,once=L.cadence==='once';
   return `<div class="two"><div><h2>League</h2><div class="form" style="margin:12px 0 30px"><label class="full">Name<input id="r-name" data-l="name" value="${esc(L.name)}"></label>${fs('How often',seg('L.cadence',Object.entries(E.CADENCE),L.cadence),'full')}
   <label>First night<input type="date" id="r-start" data-l="start" value="${L.start}"></label>${L.cadence==='twice'?`<label>Second night<select id="r-gap" data-l="gap">${[1,2,3,4,5,6].map(g=>`<option value="${g}" ${g===+L.gap?'selected':''}>${E.DAYS[(E.dow(L.start)+g)%7]}</option>`).join('')}</select></label>`:''}<label>Start time<input type="time" id="r-time" data-l="time" value="${L.time}"></label>${num('mins','Minutes','min="15" step="15"')}<label class="full">Location<input id="r-loc" data-l="location" value="${esc(L.location)}" placeholder="City, ST"></label><p class="s m full">Changing how often or the first night re-dates only nights that haven't been played.</p></div>
-  <h2>Play</h2><div class="form" style="margin:12px 0 30px">${fs('Partners',L.nights.some(E.held)?`<p>${fixed(L)?'Fixed teams':'Rotate each game'}. This is locked once games are played.</p>`:seg('L.partners',[['rotate','Rotate each game'],['fixed','Fixed teams']],L.partners),'full')}${fs('Format',seg('L.style',[['mix','Mixer'],['ladder','Ladder courts']],L.style)+`<p class="s m" style="margin-top:7px">${styleText(L)}</p>`,'full')}${num('courts','Courts','min="1" max="40"')}${num('rounds','Rounds a night','min="1" max="30"')}${L.style==='ladder'?num('move',fixed(L)?'Teams that move':'Players that move','min="1" max="3"')+(fixed(L)?num('poolSize','Teams in a pool','min="3" max="8"'):''):''}</div>
+  <h2>Play</h2><div class="form" style="margin:12px 0 30px">${fs(tri(L)?'3v3 teams':'Partners',L.nights.some(E.held)?`<p>${fixed(L)?'Fixed teams':'Rotate each game'}. This is locked once games are played.</p>`:seg('L.partners',[['rotate','Rotate each game'],['fixed','Fixed teams']],L.partners),'full')}${fs('Format',seg('L.style',[['mix','Mixer'],['ladder','Ladder courts']],L.style)+`<p class="s m" style="margin-top:7px">${styleText(L)}</p>`,'full')}${num('courts','Courts','min="1" max="40"')}${num('rounds','Rounds a night','min="1" max="30"')}${L.style==='ladder'?num('move',fixed(L)?'Teams that move':'Players that move','min="1" max="3"')+(fixed(L)?num('poolSize','Teams in a pool','min="3" max="8"'):''):''}</div>
   <h2>Scoring</h2><div class="form" style="margin:12px 0">${num('playTo','Games to','min="1"')}${num('winBy','Win by','min="1" max="2"')}${fs('Match',seg('L.bo',[[1,'One game'],[3,'Best of 3']],L.bo))}${fs('Type',seg('L.scoreType',[['SIDEOUT','Side-out'],['RALLY','Rally']],L.scoreType))}${fs('Rank the season by',seg('L.rank',[['pts','League points'],['pct','Win rate']],L.rank),'full')}${L.rank==='pts'?num('pw','Points for a win')+num('pl','Points for a loss')+num('pa','Points for showing up')+num('drop','Nights to drop'):''}</div>${L.rank==='pts'&&!once?'<p class="s m">Dropping a night or two keeps people who travel in the race.</p>':''}</div>
   <div><h2>Players follow along</h2><p style="margin:10px 0 12px">${inClaude?'Share this page with view access from its Share menu. Players who are signed in to Claude see live courts, results and standings, and can\'t change anything. DUPR IDs and ratings stay with you.':'The TV screen works here. The live phone board needs the version of this page that runs in Claude.'}</p><button data-a="tv">Open the TV screen</button>
   ${once?'':'<section><h2>Next season</h2><p style="margin:10px 0 12px">Same players and rules, new dates, everyone starts from where they finished.</p><button data-a="season">Start the next season</button></section>'}
@@ -308,11 +328,11 @@ function scoreDlg(){
   dlg(`<div class="row"><h2 class="x">${sd.bo>1?'Game '+(i+1)+': who won?':'Who won?'}</h2><button class="lite" data-a="close">Close</button></div>${sd.g.length?`<p style="margin-top:6px">So far: ${sd.g.map(g=>g.join('–')).join(', ')}</p>`:''}
   <div class="wh">${['a','b'].map(s=>`<button data-a="sw" data-v="${s}" class="${sd.w===s?'on':''}" aria-pressed="${sd.w===s}">${names[s].map(esc).join('<br>')}</button>`).join('')}</div>
   ${w?`<p style="margin-bottom:8px;font-weight:600">Final score</p><div class="ch10">${low.slice().reverse().map(x=>`<button data-a="sl" data-v="${t}-${x}">${t}–${x}</button>`).join('')}${ot.map(o=>`<button data-a="sl" data-v="${o.join('-')}">${o.join('–')}</button>`).join('')}</div>`:''}
-  <form data-f="score" class="row" style="margin-top:16px"><label class="x">${esc(names.a.map(x=>x.split(' ')[0]).join(' & '))}<input type="number" id="sA" min="0" max="99" inputmode="numeric"></label><label class="x">${esc(names.b.map(x=>x.split(' ')[0]).join(' & '))}<input type="number" id="sB" min="0" max="99" inputmode="numeric"></label><button style="align-self:end">Save typed score</button></form>
-  <div class="row" style="margin-top:14px">${sd.had||sd.g.length?'<button data-a="sclear">Clear the score</button>':''}${sd.kind==='m'&&w?`<button data-a="sff">Win by forfeit</button>`:''}${sd.kind==='m'?'<button class="lite bad" data-a="sdel" data-c="Remove this game?">Remove game</button>':''}</div>`);
+  <form data-f="score" class="row" style="margin-top:16px"><label class="x">${esc(names.a.map(x=>x.split(' ')[0]).join(', '))}<input type="number" id="sA" min="0" max="99" inputmode="numeric"></label><label class="x">${esc(names.b.map(x=>x.split(' ')[0]).join(', '))}<input type="number" id="sB" min="0" max="99" inputmode="numeric"></label><button style="align-self:end">Save typed score</button></form>
+  <div class="row" style="margin-top:14px">${sd.had||sd.g.length?'<button data-a="sclear">Clear the score</button>':''}${sd.kind==='m'&&w?`<button data-a="sff">Win by forfeit</button>`:''}${sd.kind==='f'?'<button data-a="fsub">Injury or sub</button>':''}${sd.kind==='m'&&!tri(L)?`<button data-a="nd">${sd.nd?'Send to DUPR':'Keep out of DUPR'}</button>`:''}${sd.kind==='m'?'<button class="lite bad" data-a="sdel" data-c="Remove this game?">Remove game</button>':''}</div>`);
 }
 function openScore(kind,id){
-  const L=lg();if(kind==='m'){const m=night(L).m.find(x=>x.id===id);sd={kind,id,bo:+L.bo,g:[],w:null,had:E.played(m),names:{a:m.a.map(nm),b:m.b.map(nm)}}}
+  const L=lg();if(kind==='m'){const m=night(L).m.find(x=>x.id===id);sd={kind,id,bo:+L.bo,g:[],w:null,had:E.played(m),nd:m.nd,names:{a:m.a.map(nm),b:m.b.map(nm)}}}
   else{const[r,i]=id.split('-').map(Number),x=E.bracket(L.finals)[r][i];sd={kind,id,bo:+L.bo,g:[],w:null,had:x.g.length>0,names:{a:x.a.p.map(nm),b:x.b.p.map(nm)}}}
   scoreDlg();
 }
@@ -325,6 +345,31 @@ function oneGame(a,b){
   if(a===b)return toast('A game can\'t end in a tie.');sd.g.push([a,b]);
   const w=sd.g.filter(g=>g[0]>g[1]).length,l=sd.g.length-w;if(sd.bo===1||w>1||l>1)return commit(sd.g);sd.w=null;scoreDlg();
 }
+let ij=null;/* injury or sub: {id,p,rest,nd} */
+function injDlg(){
+  const L=lg(),n=night(L),m=n.m.find(x=>x.id===ij.id);if(!m)return closeDlg();const p=ij.p,f=fixed(L);
+  const head=(t)=>`<div class="row"><h2 class="x">${t}</h2><button class="lite" data-a="close">Close</button></div>`;
+  if(!p)return dlg(`${head('Court '+m.ct+': who is coming out?')}<div class="wh">${m.a.concat(m.b).map(x=>`<button data-a="iout" data-id="${x}">${esc(nm(x))}</button>`).join('')}</div>
+    <div class="row">${m.hold?'<button data-a="ihold" data-v="0">End the timeout</button>':'<button data-a="ihold" data-v="15">Start a 15 minute injury timeout</button>'}</div>`);
+  const c=E.canSub(L,n,m),here=c.filter(x=>x.here),off=c.filter(x=>!x.here&&x.p!==p),b=x=>`<button data-a="iin" data-id="${x.p}"><span>${esc(nm(x.p))}</span><span class="s">${pl(x.g,'game')}</span></button>`,s=m.a.includes(p)?'b':'a';
+  dlg(`${head('Who is in for '+esc(nm(p))+'?')}<div class="form" style="margin:12px 0">${fs('For how long',seg('ij.rest',[[1,'Rest of the night'],[0,'This game only']],ij.rest),'full')}${tri(L)?'':`<label class="ck full"><input type="checkbox" id="ijnd" data-ij ${ij.nd?'checked':''}> Game has started, so keep it out of DUPR</label>`}</div>
+  ${here.length?`<h3 style="margin:14px 0 8px">Sitting now</h3><div class="ppl big">${here.map(b).join('')}</div>`:''}${off.length?`<h3 style="margin:14px 0 8px">${here.length?'Not checked in':'Available'}</h3><div class="ppl">${off.map(b).join('')}</div>`:''}
+  <form data-f="isub" class="row" style="margin-top:14px"><input id="ijn" class="x" placeholder="Someone new, by name" aria-label="Someone new, by name" autocomplete="off"><button>Put in</button></form>
+  <div class="row" style="margin-top:14px"><button data-a="iff" data-v="${s}" data-c="Give the other side the win?">Nobody can, end it as a forfeit</button><button class="lite" data-a="iout" data-id="">Back</button></div>`);
+}
+function fsubDlg(){
+  const L=lg(),F=L.finals,head=t=>`<div class="row"><h2 class="x">${t}</h2><button class="lite" data-a="close">Close</button></div>`;
+  if(!ij.p)return dlg(`${head('Who is coming out?')}<div class="wh">${ij.f.flatMap(s=>F.teams[s-1].p.map(x=>`<button data-a="fout" data-id="${x}" data-v="${s}">${esc(nm(x))}</button>`)).join('')}</div>`);
+  const on=new Set(F.teams.flatMap(t=>t.p)),c=L.members.filter(m=>!m.gone&&!on.has(m.p));
+  dlg(`${head('Who is in for '+esc(nm(ij.p))+'?')}<p class="m" style="margin:6px 0 14px">They stay on the team for the rest of the bracket.</p><div class="ppl big">${c.map(m=>`<button data-a="fin" data-id="${m.p}">${esc(nm(m.p))}</button>`).join('')}</div>
+  <form data-f="isub" class="row" style="margin-top:14px"><input id="ijn" class="x" placeholder="Someone new, by name" aria-label="Someone new, by name" autocomplete="off"><button>Put in</button></form><div class="row" style="margin-top:14px"><button class="lite" data-a="fout" data-id="">Back</button></div>`);
+}
+function doFsub(q){const p=ij.p;if(!E.finalSub(lg().finals,ij.seed,p,q))return toast(nm(q)+' is already on a team in the bracket.');closeDlg();save(nm(q)+' is in for '+nm(p)+'.')}
+function doSub(q){
+  const L=lg(),n=night(L),p=ij.p,m=n.m.find(x=>x.id===ij.id),was=!!m.nd,x=E.subIn(L,n,S.players,ij.id,p,q,!!+ij.rest);if(x.err){toast(x.err);return}
+  if(ij.nd)m.nd=true;else if(!was)delete m.nd;closeDlg();save(nm(q)+' is in for '+nm(p)+'.'+(x.n?' Later rounds updated.':''));
+}
+function peopleDlg(){const L=lg(),n=night(L),live=E.liveRound(L,n),pn=Math.max(n.plan||0,...E.roundsOf(n));dlg(`<div data-people><div class="row"><h2 class="x">Add or remove players</h2><button class="lite" data-a="close">Close</button></div><p class="m" style="margin:6px 0 14px">Tap a name to flip it, then update. ${live<pn?`Games on court finish as they are, and rounds ${live+1} to ${pn} are redrawn.`:'This is the last round, so only games missing someone change.'}</p>${peopleHTML(L,n)}<button class="go" style="width:100%;min-height:54px;margin-top:16px" data-a="refresh">Update the games</button></div>`)}
 function whoDlg(id){
   const L=lg(),team=fixed(L)&&E.teamOf(L,id),by=team?undefined:'players',st=E.standings(L,by),r=st.find(x=>x.id===id),p=P(id)||{},teams=!!team;
   const V={};L.nights.filter(E.held).forEach(n=>n.m.filter(E.played).forEach(m=>{const w=E.result(m).w;['a','b'].forEach(s=>{const o=s==='a'?'b':'a';if(teams?m['t'+s]!==id:!m[s].includes(id))return;
@@ -335,16 +380,26 @@ function whoDlg(id){
 }
 function editDlg(id){const p=P(id);dlg(`<form data-f="edit" data-id="${id}"><h2>Edit player</h2><div class="form" style="margin:14px 0"><label class="full">Name<input id="e-n" required value="${esc(p.name)}"></label><label>DUPR ID<input id="e-d" value="${esc(p.dupr)}"></label><label>Rating<input id="e-r" type="number" step="0.001" min="1" max="8" value="${p.rating||''}"></label></div><div class="row"><button class="pri">Save</button><button type="button" data-a="close">Cancel</button><span class="x"></span><button type="button" class="lite bad" data-a="mgone" data-id="${id}" data-c="Remove from league?">Remove from league</button></div></form>`)}
 function gameDlg(){const L=lg(),f=fixed(L),u=f?L.teams.filter(t=>!t.gone).map(t=>[t.id,uName(L,t.id)]):L.members.filter(m=>!m.gone).map(m=>[m.p,nm(m.p)]).sort((a,b)=>a[1].localeCompare(b[1])),s=(i,l)=>`<label>${l}<select id="ag${i}"><option value="">Choose</option>${u.map(x=>`<option value="${x[0]}">${esc(x[1])}</option>`).join('')}</select></label>`;
-  dlg(`<form data-f="game"><h2>Add a game</h2><div class="form" style="margin:14px 0">${f?s(0,'Team A')+s(1,'Team B'):s(0,'Side A, player 1')+s(1,'Side A, player 2')+s(2,'Side B, player 1')+s(3,'Side B, player 2')}<label>Court<input type="number" id="agc" min="1" value="1"></label></div><div class="row"><button class="pri">Add game</button><button type="button" data-a="close">Cancel</button></div></form>`)}
+  dlg(`<form data-f="game"><h2>Add a game</h2><div class="form" style="margin:14px 0">${f?s(0,'Team A')+s(1,'Team B'):['A','B'].flatMap((x,j)=>Array.from({length:E.side(L)},(_,i)=>s(j*E.side(L)+i,'Side '+x+', player '+(i+1)))).join('')}<label>Court<input type="number" id="agc" min="1" value="1"></label></div><div class="row"><button class="pri">Add game</button><button type="button" data-a="close">Cancel</button></div></form>`)}
 
 /* ===================== imports ===================== */
+/* 'Dinkers: Ann / Bob / Cat', one team per line. Empty unless every line is a team. */
+function teamLines(text){
+  const ls=String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),cut=/\s*(?:\/|&|\+|\band\b)\s*/i;
+  const out=ls.map(l=>{const m=/^([^:\/]{1,40}):\s*(.+)$/.exec(l);return{name:m?m[1].trim():'',ps:(m?m[2]:l).split(cut).filter(Boolean)}});
+  return out.length&&out.every(t=>t.ps.length>1)&&!ls.some(l=>/,.*,/.test(l)&&!cut.test(l))?out:[];
+}
 function addMany(L,text,sub){
-  const lines=text.split(/\r?\n/).filter(x=>x.trim()),T=fixed(L)&&!sub?lines.filter(l=>/\s*(\/|&|\+|\band\b)\s*/i.test(l)&&!/,.*,/.test(l)):[];let n=0,t=0;
-  if(T.length&&T.length===lines.length){T.forEach(l=>{const p=l.split(/\s*(?:\/|&|\+|\band\b)\s*/i).filter(Boolean);if(p.length!==2)return;const x=p.map(q=>{const o=E.parsePeople(q)[0];return o&&addPerson(o)});if(!x[0]||!x[1]||x[0]===x[1])return;x.forEach(q=>join(L,q.id));if(mkTeam(L,x[0].id,x[1].id))t++});return pl(t,'team')+' added.'}
+  const k=E.side(L),T=fixed(L)&&!sub?teamLines(text):[];let n=0;
+  if(T.length){let t=0;const bad=[];T.forEach(({name,ps})=>{const o=ps.map(q=>E.parsePeople(q)[0]);if(o.length!==k||o.some(x=>!x))return bad.push(ps.join(' / '));const x=o.map(addPerson);if(new Set(x).size<k)return bad.push(ps.join(' / '));x.forEach(q=>join(L,q.id));if(mkTeam(L,x.map(q=>q.id),name))t++;else bad.push(ps.join(' / '))});
+    return pl(t,'team')+' added.'+(bad.length?' Skipped '+bad.join('; ')+'. Each team needs '+k+' players who aren\'t on another team.':'')}
   const ps=E.parsePeople(text),out=ps.filter(p=>p.out).length;ps.filter(p=>!p.out).forEach(p=>{const had=L.members.length;join(L,addPerson(p).id,sub);if(L.members.length>had)n++});
   return ps.length?pl(n,sub?'sub':'player')+' added'+(out?', '+out+' withdrawn skipped':'')+'.':'I couldn\'t find any names in that.';
 }
-function mkTeam(L,a,b){if(L.teams.some(t=>!t.gone&&[t.a,t.b].some(x=>x===a||x===b)))return false;const old=L.teams.find(t=>t.gone&&E.K(t.a,t.b)===E.K(a,b));if(old)delete old.gone;else L.teams.push({id:E.uid('t'),a,b});return true}
+function mkTeam(L,ps,name){
+  const key=a=>a.slice().sort().join('|');if(L.teams.some(t=>!t.gone&&E.mates(t).some(x=>ps.includes(x))))return false;name=String(name||'').trim().slice(0,40);
+  let t=L.teams.find(x=>x.gone&&key(E.mates(x))===key(ps));if(t)delete t.gone;else{t={id:E.uid('t'),a:ps[0],b:ps[1]};if(ps[2])t.c=ps[2];L.teams.push(t)}if(name)t.name=name;return true;
+}
 /* games: [{ps:[4 people],g}] into one night, skipping exact repeats */
 function addResults(L,n,games,loose){
   const sig=(a,b,g)=>E.K(E.K(...a)+':'+g.map(x=>x[0]),E.K(...b)+':'+g.map(x=>x[1])),have=new Set(n.m.filter(m=>m.g.length).map(m=>sig(m.a,m.b,m.g)));let k=0,dup=0;
@@ -385,11 +440,12 @@ let shot=null;
 function demo(){
   const F='Avery Blake Casey Devon Ellis Frankie Gray Harper Indigo Jordan Kendall Logan Morgan Noel Oakley Parker Quinn Reese Skyler Tatum'.split(' '),X='Abbott Bishop Calder Dalton Easton Fielding Garner Holloway Irving Jennings Keller Lowell Mercer Nolan Osborn Pierce Quimby Rowland Sutter Thatcher'.split(' ');
   const ps=F.map((f,i)=>({id:E.uid('p'),name:f+' '+X[i],dupr:'DEMO'+(10+i),ext:'',rating:+(4.3-i*.085).toFixed(2),demo:true}));S.players.push(...ps);
-  const mk=(o,list,done)=>{const step=o.cadence==='weekly'?7:14,L=E.newLeague(Object.assign({start:E.addDays(E.today(),-step*done),count:8,location:'Demo City, TX',demo:true,at:Date.now()+done},o));L.members=list.map(p=>({p:p.id}));if(o.partners==='fixed')for(let i=0;i<16;i+=2)L.teams.push({id:E.uid('t'),a:list[i].id,b:list[15-i].id});L.teams=L.teams.filter((t,i,a)=>a.findIndex(z=>E.K(z.a,z.b)===E.K(t.a,t.b))===i);
+  const mk=(o,list,done)=>{const step=o.cadence==='weekly'?7:14,L=E.newLeague(Object.assign({start:E.addDays(E.today(),-step*done),count:8,location:'Demo City, TX',demo:true,at:Date.now()+done},o));L.members=list.map(p=>({p:p.id}));if(o.size===3)E.spread(list.map(p=>p.id),3,6).forEach((t,i)=>L.teams.push({id:E.uid('t'),a:t[0],b:t[1],c:t[2],name:['Dinkers','Net Gains','Kitchen Crew','Lob Stars','Drop Shots','Paddle Up'][i]}));else if(o.partners==='fixed')for(let i=0;i<16;i+=2)L.teams.push({id:E.uid('t'),a:list[i].id,b:list[15-i].id});if(o.size!==3)L.teams=L.teams.filter((t,i,a)=>a.findIndex(z=>E.K(z.a,z.b)===E.K(t.a,t.b))===i);
     const R=E.ratingMap(L,ps),fill=m=>{const s=x=>x.reduce((t,i)=>t+R[i],0),p=1/(1+Math.exp(-(s(m.a)-s(m.b))*1.6)),lo=Math.min(9,Math.floor(Math.random()*8)+2);m.g=[Math.random()<p?[11,lo]:[lo,11]]};
     L.nights.forEach((n,i)=>{if(i>done)return;if(i<done&&i%2)n.in[list[(i*5)%list.length].id]=false;E.build(L,n,ps);n.m.forEach(m=>{if(i<done||m.r<=2||(m.r===3&&m.ct===1))fill(m)});if(i<done)n.status='done'});S.leagues.push(L)};
   mk({name:'Demo Weekly Ladder',cadence:'weekly',style:'ladder',courts:4,rounds:6,drop:1},ps.slice(0,18),4);
   mk({name:'Demo Biweekly Teams',cadence:'biweekly',partners:'fixed',courts:4,rounds:4},ps.slice(0,16),3);
+  mk({name:'Demo 3v3 League',cadence:'weekly',partners:'fixed',size:3,courts:2,rounds:5},ps.slice(0,18),2);
   save('Demo leagues added.');
 }
 
@@ -410,7 +466,7 @@ function render(){
   else if(ui.tv){hd.innerHTML=H(L.name,E.cadenceText(L),'','<div class="row"><button class="hb" data-a="full">Full screen</button><button class="hb" data-a="tv">Close</button></div>')+'<div style="height:16px"></div></div>';v.innerHTML=boardHTML(boardData(L))}
   else{
     const st=$('#strip'),sx=st?st.scrollLeft:-1,nx=($('#hd nav')||{}).scrollLeft||0;
-    hd.innerHTML=H(L.name,E.cadenceText(L)+(L.time?', '+E.timeText(L.time):'')+(L.location?', '+L.location:''),'<button class="back" data-a="home">All leagues</button>',`<div class="row"><button class="hb" data-a="undo" ${hist.length?'':'disabled'}>Undo</button><button class="hb" data-a="tv">TV screen</button></div>`)+(ui.tab==='night'?strip(L):'')+`<nav>${TABS.filter(t=>t[0]!=='dates'||L.cadence!=='once'||L.nights.length>1).map(t=>`<button data-a="tab" data-t="${t[0]}" aria-selected="${ui.tab===t[0]}">${t[0]==='players'&&fixed(L)?'Teams':t[1]}</button>`).join('')}</nav></div>`;
+    hd.innerHTML=H(L.name,E.cadenceText(L)+(L.time?', '+E.timeText(L.time):'')+(L.location?', '+L.location:''),'<button class="back" data-a="home">All leagues</button>',`<div class="row"><button class="hb" data-a="undo" ${hist.length?'':'disabled'}>Undo</button><button class="hb" data-a="tv">TV screen</button></div>`)+(ui.tab==='night'?strip(L):'')+`<nav>${TABS.filter(t=>(t[0]!=='dates'||L.cadence!=='once'||L.nights.length>1)&&(t[0]!=='dupr'||!tri(L))).map(t=>`<button data-a="tab" data-t="${t[0]}" aria-selected="${ui.tab===t[0]}">${t[0]==='players'&&fixed(L)?'Teams':t[1]}</button>`).join('')}</nav></div>`;
     $('#hd nav').scrollLeft=nx;const s2=$('#strip');if(s2){if(sx>=0)s2.scrollLeft=sx;const on=s2.querySelector('.on');if(on&&(sx<0||ui.jump))s2.scrollLeft=on.offsetLeft-s2.offsetLeft-60;ui.jump=false}
     const open=$$('#view details').map(d=>d.open);
     v.innerHTML=(L.demo?demoNote():'')+({night:vNight,table:vTable,players:vPlayers,dates:vDates,finals:vFinals,dupr:vDupr,rules:vRules}[ui.tab]||vNight)(L);
@@ -420,6 +476,7 @@ function render(){
 }
 const top0=()=>window.scrollTo(0,0);
 
+const rePeople=()=>{if($('#dlg').open&&$('[data-people]'))peopleDlg()};
 /* ===================== actions ===================== */
 const setLeague=(L,k,v)=>{
   if(['courts','rounds','mins','playTo','winBy','bo','pw','pl','pa','drop','move','poolSize','gap','perFile'].includes(k))v=v===''?(k==='perFile'?'':E.DEF[k]):Math.max(['pw','pl','pa','drop'].includes(k)?0:1,+v||0);
@@ -430,10 +487,13 @@ const A={
   tab(b){ui.tab=b.dataset.t;ui.pick=null;render();top0()},night(b){ui.nid=b.dataset.id;ui.tab='night';ui.pick=null;ui.jump=true;render();top0()},
   new(b){newForm(b.dataset.k);top0()},demo,undemo(){S.leagues=S.leagues.filter(l=>!l.demo);S.players=S.players.filter(p=>!p.demo);if(!lg())ui.lid=null;save('Demo removed.')},
   skip(b){const d=b.dataset.d;nw.skip=nw.skip.includes(d)?nw.skip.filter(x=>x!==d):nw.skip.concat(d);render()},
-  create(){const o=nw,{people,...r}=o;r.name=r.name.trim()||E.DAYS[E.dow(o.start)]+' '+(o.style==='ladder'?'Ladder':'Night')+' League';r.at=Date.now();
+  create(){const o=nw,{people,...r}=o;r.name=r.name.trim()||newName(o);r.size=E.side(o);r.at=Date.now();
     if(o.skip.length&&o.cadence!=='once')r.start=E.makeDates(o.start,o.cadence,1,o.gap,o.skip)[0];const L=E.newLeague(r);S.leagues.push(L);const msg=people.trim()?addMany(L,people):'';nw=null;go(L.id);save(L.name+' is ready. '+msg);top0()},
-  seg(b){const[o,k]=b.dataset.k.split('.'),v=b.dataset.v;if(o==='ui'){ui[k]=v;render()}else if(o==='nw'){nw[k]=v;if(k==='cadence')nw.count=v==='biweekly'?6:v==='twice'?12:8;render()}else{setLeague(lg(),k,v);save()}},
-  rsvp(b){const L=lg(),n=night(L),id=b.dataset.id;n.in[id]=!E.isIn(L,n,id);E.relineup(L,n);save()},
+  seg(b){const[o,k]=b.dataset.k.split('.'),v=b.dataset.v;if(o==='ui'){ui[k]=v;render()}else if(o==='ij'){ij.rest=+v;injDlg()}else if(o==='nw'){nw[k]=v;if(k==='cadence')nw.count=v==='biweekly'?6:v==='twice'?12:8;render()}else{setLeague(lg(),k,v);save()}},
+  rsvp(b){const L=lg(),n=night(L),id=b.dataset.id;n.in[id]=!E.isIn(L,n,id);E.relineup(L,n);save();rePeople()},
+  people:peopleDlg,refresh(){const L=lg(),n=night(L),x=E.refresh(L,n,S.players);closeDlg();save(x.stuck.length?'Updated, but '+pl(x.stuck.length,'game')+' on court still needs a sub. Tap Find a sub.':x.n?'Rounds after '+x.live+' redrawn. Games on court stay.':'Games are up to date.')},
+  inj(b){const m=night(lg()).m.find(x=>x.id===b.dataset.id);ij={id:m.id,p:b.dataset.p||null,rest:1,nd:!tri(lg())&&(!!m.hold||!!m.nd)};injDlg()},iout(b){ij.p=b.dataset.id||null;injDlg()},iin(b){doSub(b.dataset.id)},iff(b){const L=lg(),n=night(L),m=n.m.find(x=>x.id===ij.id);m.g=[];m.ff=b.dataset.v;m.t=Date.now();let x={n:0};if(+ij.rest){n.in[ij.p]=false;x=E.refresh(L,n,S.players)}closeDlg();save('Forfeit saved.'+(x.n?' '+nm(ij.p)+' is out of the later rounds.':''))},
+  ihold(b){const m=night(lg()).m.find(x=>x.id===ij.id),v=+b.dataset.v;if(v)m.hold=Date.now()+v*6e4;else delete m.hold;closeDlg();save(v?'Timeout started.':'Timeout ended.')},nd(){const m=night(lg()).m.find(x=>x.id===sd.id);if(m.nd)delete m.nd;else m.nd=true;closeDlg();save(m.nd?'Kept out of DUPR.':'Goes to DUPR.')},
   build(){const L=lg(),n=night(L),r=E.build(L,n,S.players);if(r.err)return toast(r.err);save(pl(r.n,'game')+' ready.'+(r.short?' Some courts have more than 5 people, so more of them sit.':''));top0()},
   rebuild(){const L=lg(),n=night(L),r=E.build(L,n,S.players,{from:+$('#rbFrom').value,rounds:Math.max(+L.rounds,n.plan||0)});if(r.err)return toast(r.err);save('Rebuilt from round '+r.start+'.')},
   more(b){const L=lg(),n=night(L),p=b.dataset.v==='pool',N=+$('#addN').value||1;if(p&&!n.m.some(E.played))return toast('Enter some scores first.');const r=E.build(L,n,S.players,{from:Math.max(...E.roundsOf(n))+1,add:true,rounds:N,style:p?'ladder':'mix',regroup:p});if(r.err)return toast(r.err);save(pl(r.n,'game')+' added.')},
@@ -450,10 +510,12 @@ const A={
   async ics(){const L=lg();if(await saveFile(L.name.replace(/[^\w -]/g,'')+'.ics',E.ics(L)))toast('Calendar file saved.')},
   who(b){whoDlg(b.dataset.id)},edit(b){editDlg(b.dataset.id)},
   mrole(b){const m=E.member(lg(),b.dataset.id);if(m.sub)delete m.sub;else m.sub=true;save()},mback(b){delete E.member(lg(),b.dataset.id).gone;save()},
-  mgone(b){const L=lg(),id=b.dataset.id,used=L.nights.some(n=>n.m.some(m=>m.a.concat(m.b).includes(id)));if(used)E.member(L,id).gone=true;else L.members=L.members.filter(m=>m.p!==id);L.teams.forEach(t=>{if(t.a===id||t.b===id)t.gone=true});closeDlg();save('Removed. Their results stay.')},
+  mgone(b){const L=lg(),id=b.dataset.id,used=L.nights.some(n=>n.m.some(m=>m.a.concat(m.b).includes(id)));if(used)E.member(L,id).gone=true;else L.members=L.members.filter(m=>m.p!==id);L.teams.forEach(t=>{if(E.mates(t).includes(id))t.gone=true});closeDlg();save('Removed. Their results stay.')},
   addmany(b){const t=$('#paste').value;if(!t.trim())return toast('Paste or type some names first.');const m=addMany(lg(),t,b.dataset.v==='sub');$('#paste').value='';document.activeElement.blur();save(m)},
-  pair(){const a=$('#pA').value,b=$('#pB').value;if(!a||!b||a===b)return toast('Pick two different players.');mkTeam(lg(),a,b);save('Team made.')},
-  autopair(b){const L=lg(),used=new Set(L.teams.filter(t=>!t.gone).flatMap(t=>[t.a,t.b])),v=b.dataset.v;let f=L.members.filter(m=>!m.gone&&!m.sub&&!used.has(m.p)).map(m=>m.p);if(v!=='list')f.sort((x,y)=>(P(y).rating||0)-(P(x).rating||0));let k=0;while(f.length>1){const x=f.shift(),y=v==='bal'?f.pop():f.shift();if(mkTeam(L,x,y))k++}save(pl(k,'team')+' made.'+(f.length?' '+nm(f[0])+' has no partner yet.':''))},
+  pair(){const L=lg(),v=['pA','pB','pC'].slice(0,E.side(L)).map(k=>$('#'+k).value);if(v.some(x=>!x)||new Set(v).size<v.length)return toast('Pick '+(tri(L)?'three':'two')+' different players.');mkTeam(L,v,$('#pN').value);save('Team made.')},
+  autopair(b){const L=lg(),k=E.side(L),used=new Set(L.teams.filter(t=>!t.gone).flatMap(E.mates)),v=b.dataset.v;let f=L.members.filter(m=>!m.gone&&!m.sub&&!used.has(m.p)).map(m=>m.p);if(v!=='list')f.sort((x,y)=>(P(y).rating||0)-(P(x).rating||0));
+    const c=Math.floor(f.length/k),ts=v==='bal'?E.spread(f,k,c):Array.from({length:c},(_,i)=>f.slice(i*k,i*k+k)),left=f.slice(c*k);let n=0;ts.forEach(t=>{if(mkTeam(L,t))n++});save(pl(n,'team')+' made.'+(left.length?' Not on a team yet: '+left.map(nm).join(', ')+'.':''))},
+  fsub(){const[r,i]=sd.id.split('-').map(Number),x=E.bracket(lg().finals)[r][i];if(x.g.length)return toast('That game already has a score. Clear it first.');ij={f:[x.a.seed,x.b.seed],p:null};fsubDlg()},fout(b){ij.p=b.dataset.id||null;ij.seed=+b.dataset.v;fsubDlg()},fin(b){doFsub(b.dataset.id)},
   tdel(b){const L=lg(),t=E.teamOf(L,b.dataset.id);if(L.nights.some(n=>n.m.some(m=>m.ta===t.id||m.tb===t.id)))t.gone=true;else L.teams=L.teams.filter(x=>x!==t);save('Team split up.')},
   mkfinals(){const L=lg(),F=E.makeFinals(L,+$('#fSize').value);if(!F)return toast('Not enough players with results.');L.finals=F;save('Bracket built.')},rmfinals(){lg().finals=null;save('Bracket cleared.')},
   dupr1(b){const L=lg(),s=duprSets(L).filter(x=>x.k===b.dataset.id);if(!s.length)return toast('No scored games to save.');saveDupr(L,s)},
@@ -478,18 +540,20 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,k=f.dataset.f,L=lg();
-  if(k==='walkin'){const v=$('#walk').value.trim();if(!v)return;const o=E.parsePeople(v)[0];if(!o)return toast('Type a full name.');const n=night(L),p=E.findPerson(S.players.filter(x=>E.member(L,x.id)),o.name)||addPerson(o);join(L,p.id,true);n.in[p.id]=true;$('#walk').value='';save(p.name+' is in.')}
+  if(k==='walkin'){const v=$('#walk').value.trim();if(!v)return;const o=E.parsePeople(v)[0];if(!o)return toast('Type a full name.');const n=night(L),p=E.findPerson(S.players.filter(x=>E.member(L,x.id)),o.name)||addPerson(o);join(L,p.id,true);n.in[p.id]=true;$('#walk').value='';save(p.name+' is in.');rePeople()}
+  if(k==='isub'){const o=E.parsePeople($('#ijn').value)[0];if(!o)return toast('Type a full name.');const p=E.findPerson(S.players.filter(x=>E.member(L,x.id)),o.name)||addPerson(o);join(L,p.id,true);ij.f?doFsub(p.id):doSub(p.id)}
   if(k==='score'){const a=$('#sA').value,b=$('#sB').value;if(a===''||b==='')return toast('Enter both scores.');oneGame(+a,+b)}
   if(k==='edit'){const p=P(f.dataset.id),d=$('#e-d').value.trim().toUpperCase(),o=d&&S.players.find(x=>x!==p&&x.dupr===d);if(o)return toast(o.name+' already has that DUPR ID.');p.name=$('#e-n').value.trim()||p.name;p.dupr=d;p.rating=+$('#e-r').value||null;closeDlg();save('Player saved.')}
-  if(k==='game'){const n=night(L),v=(fixed(L)?[0,1]:[0,1,2,3]).map(i=>$('#ag'+i).value);if(v.some(x=>!x)||new Set(v).size<v.length)return toast('Pick '+(fixed(L)?'two different teams.':'four different players.'));
-    const T=i=>E.teamOf(L,v[i]),line=t=>E.lineup(L,n,t)||[t.a,t.b],a=fixed(L)?line(T(0)):v.slice(0,2),b=fixed(L)?line(T(1)):v.slice(2);let r=1;while(n.m.some(m=>m.r===r&&(E.played(m)||m.a.concat(m.b).some(x=>a.concat(b).includes(x)))))r++;
+  if(k==='game'){const n=night(L),v=Array.from({length:fixed(L)?2:2*E.side(L)},(_,i)=>i).map(i=>$('#ag'+i).value);if(v.some(x=>!x)||new Set(v).size<v.length)return toast('Pick '+(fixed(L)?'two different teams.':(tri(L)?'six':'four')+' different players.'));
+    const T=i=>E.teamOf(L,v[i]),line=t=>E.lineup(L,n,t)||E.mates(t),h=v.length/2,a=fixed(L)?line(T(0)):v.slice(0,h),b=fixed(L)?line(T(1)):v.slice(h);let r=1;while(n.m.some(m=>m.r===r&&(E.played(m)||m.a.concat(m.b).some(x=>a.concat(b).includes(x)))))r++;
     const m={id:E.uid('m'),r,ct:+$('#agc').value||1,a,b,g:[]};if(fixed(L)){m.ta=v[0];m.tb=v[1]}n.m.push(m);closeDlg();save('Game added to round '+r+'.')}
 });
 document.addEventListener('change',e=>{
   const t=e.target,d=t.dataset,L=lg(),file=t.files&&t.files[0];
   if(d.nw){nw[d.nw]=t.type==='number'?E.clamp(+t.value||1,1,60):t.value;if(d.nw==='start'&&!E.isISO(t.value))nw.start=E.today();if(d.nw!=='people'&&d.nw!=='name')nw.skip=['start','count','gap'].includes(d.nw)&&d.nw!=='count'?[]:nw.skip;setTimeout(render)}
   else if(d.l){setLeague(L,d.l,t.value);setTimeout(save)}
-  else if(d.sub){const n=night(L),[tid,p]=d.sub.split('|');n.subs=n.subs||{};const s=n.subs[tid]=n.subs[tid]||{};if(t.value){s[p]=t.value;n.in[t.value]=true}else delete s[p];const k=E.relineup(L,n);save(t.value?nm(t.value)+' is in for '+nm(p)+'.'+(k?' '+pl(k,'game')+' updated.':''):'')}
+  else if(d.sub){const n=night(L),[tid,p]=d.sub.split('|');n.subs=n.subs||{};const s=n.subs[tid]=n.subs[tid]||{};if(t.value){s[p]=t.value;n.in[t.value]=true}else delete s[p];const k=E.relineup(L,n);save(t.value?nm(t.value)+' is in for '+nm(p)+'.'+(k?' '+pl(k,'game')+' updated.':''):'');rePeople()}
+  else if('ij' in d)ij.nd=t.checked;
   else if(d.date){const n=L.nights.find(x=>x.id===d.date);if(E.isISO(t.value)){n.date=t.value;L.nights.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);save('Date moved.')}}
   else if('fdate' in d){if(E.isISO(t.value)){L.finals.date=t.value;save()}}
   else if(d.dupr){const v=t.value.trim().toUpperCase(),o=S.players.find(x=>x.dupr&&x.dupr===v);if(o)return toast(o.name+' already has that DUPR ID.');P(d.dupr).dupr=v;setTimeout(save)}

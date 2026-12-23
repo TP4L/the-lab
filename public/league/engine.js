@@ -30,14 +30,14 @@ function makeDates(start,cadence,count,gap,skip){
   return all.filter(d=>!bad.has(d)).slice(0,count);
 }
 function cadenceText(L){
-  const d=isISO(L.start)?L.start:null;if(!d)return CADENCE[L.cadence];
-  const a=DAYS[dow(d)];
-  return L.cadence==='weekly'?'Every '+a:L.cadence==='biweekly'?'Every other '+a:L.cadence==='twice'?a+'s and '+DAYS[dow(addDays(d,clamp(L.gap||2,1,6)))]+'s':fmt(d,{weekday:'long',month:'long'});
+  const d=isISO(L.start)?L.start:null,a=d&&DAYS[dow(d)];
+  const t=!d?CADENCE[L.cadence]:L.cadence==='weekly'?'Every '+a:L.cadence==='biweekly'?'Every other '+a:L.cadence==='twice'?a+'s and '+DAYS[dow(addDays(d,clamp(L.gap||2,1,6)))]+'s':fmt(d,{weekday:'long',month:'long'});
+  return side(L)===3?'3v3, '+t.replace(/^Every/,'every'):t;
 }
 const timeText=t=>{const m=/^(\d{1,2}):(\d{2})$/.exec(t||'');if(!m)return '';const h=+m[1];return (h%12||12)+(m[2]==='00'?'':':'+m[2])+(h<12?' AM':' PM')};
 
 /* ---------- league and night records ---------- */
-const DEF={name:'New league',cadence:'weekly',gap:2,start:'',time:'18:30',mins:120,location:'',courts:4,partners:'rotate',style:'mix',rounds:7,poolSize:4,move:1,
+const DEF={name:'New league',cadence:'weekly',gap:2,start:'',time:'18:30',mins:120,location:'',courts:4,size:2,partners:'rotate',style:'mix',rounds:7,poolSize:4,move:1,
   playTo:11,winBy:2,bo:1,scoreType:'SIDEOUT',duprName:'',rank:'pts',pw:2,pl:1,pa:0,drop:0,seed:[],members:[],teams:[],finals:null,nights:[]};
 const newNight=date=>({id:uid('n'),date,status:'open',in:{},subs:{},m:[],courts:null,note:'',dupr:''});
 function newLeague(o){
@@ -77,14 +77,19 @@ const nightNo=(L,n)=>L.nights.filter(x=>x.status!=='off').indexOf(n)+1;
 const member=(L,p)=>L.members.find(m=>m.p===p);
 const isIn=(L,n,p)=>{const m=member(L,p);if(!m||m.gone)return false;return p in n.in?!!n.in[p]:!m.sub};
 const teamOf=(L,id)=>L.teams.find(t=>t.id===id);
-/* Tonight's two players for a team, with substitutes applied, or null if a partner is missing. */
+/* Players on a side: 2 for doubles, 3 for 3v3. A 3v3 team also has `c`. */
+const side=L=>+L.size===3?3:2;
+const mates=t=>[t.a,t.b,t.c].filter(Boolean);
+/* n teams of k from people sorted best first, spread so the teams come out even */
+const spread=(ids,k,n)=>Array.from({length:n},(_,i)=>k===3?[ids[i],ids[2*n-1-i],ids[2*n+i]]:[ids[i],ids[2*n-1-i]]);
+/* Tonight's players for a team, with substitutes applied, or null if a partner is missing. */
 function lineup(L,n,t){
-  const s=(n.subs||{})[t.id]||{},one=p=>s[p]||(isIn(L,n,p)?p:null),a=one(t.a),b=one(t.b);
-  return a&&b&&a!==b?[a,b]:null;
+  const s=(n.subs||{})[t.id]||{},one=p=>s[p]||(isIn(L,n,p)?p:null),l=mates(t).map(one);
+  return l.every(Boolean)&&new Set(l).size===l.length?l:null;
 }
 const units=(L,n)=>L.partners==='fixed'?L.teams.filter(t=>!t.gone&&lineup(L,n,t)).map(t=>t.id):L.members.filter(m=>isIn(L,n,m.p)).map(m=>m.p);
 const ratingMap=(L,players)=>{const r={};players.forEach(p=>{r[p.id]=+p.rating||0});
-  L.teams.forEach(t=>{const v=[r[t.a],r[t.b]].filter(Boolean);r[t.id]=v.length?v.reduce((x,y)=>x+y,0)/v.length:0});return r};
+  L.teams.forEach(t=>{const v=mates(t).map(x=>r[x]).filter(Boolean);r[t.id]=v.length?v.reduce((x,y)=>x+y,0)/v.length:0});return r};
 
 /* ---------- history: how often people have already met ---------- */
 function meetings(L,skipId){
@@ -94,25 +99,26 @@ function meetings(L,skipId){
 }
 function count(L,m,pc,oc,add){
   if(L.partners==='fixed'){if(m.ta&&m.tb)add(oc,K(m.ta,m.tb));return}
-  add(pc,K(m.a[0],m.a[1]));add(pc,K(m.b[0],m.b[1]));m.a.forEach(x=>m.b.forEach(y=>add(oc,K(x,y))));
+  [m.a,m.b].forEach(x=>x.forEach((p,i)=>x.slice(i+1).forEach(q=>add(pc,K(p,q)))));m.a.forEach(x=>m.b.forEach(y=>add(oc,K(x,y))));
 }
 /* ---------- generator: fewest repeat partners and opponents, sit-outs shared evenly ----------
    Plans several whole nights and keeps the best one. Repeats tonight cost far more than repeats from earlier nights.
-   `pre` = {pc,oc,gp} already locked in tonight. */
+   Whoever sat last round plays next, then whoever has the fewest games, so nobody sits twice in a row unless more people sit than play.
+   `pre` = {pc,oc,gp,sat} already locked in tonight; sat = who sat the round before this plan starts. */
 function planMix(ids,rounds,courts,size,hist,rating,pre,tries){
   const N=ids.length,mc=Math.min(courts,Math.floor(N/size));if(mc<1||rounds<1)return[];
   pre=pre||{pc:{},oc:{},gp:{}};
-  const at=(o,i,j)=>(o&&o[K(ids[i],ids[j])])||0,k=mc*size,fixed=size===2;
+  const at=(o,i,j)=>(o&&o[K(ids[i],ids[j])])||0,k=mc*size,fixed=size===2,h=size/2;/* size = 2 teams, or 4 or 6 players; h = players on a side */
   const P0=new Float64Array(N*N),O0=new Float64Array(N*N);
   for(let i=0;i<N;i++)for(let j=0;j<N;j++)if(i!==j){P0[i*N+j]=60*at(pre.pc,i,j)+14*at(hist.pc,i,j);O0[i*N+j]=(fixed?60:12)*at(pre.oc,i,j)+(fixed?14:3)*at(hist.oc,i,j)}
   const R=ids.map(i=>rating[i]||0),known=R.filter(Boolean),avg=known.length?known.reduce((a,b)=>a+b,0)/known.length:0;R.forEach((r,i)=>{if(!r)R[i]=avg});
   let best=null,bestC=Infinity;tries=tries||(N>28?6:14);
   for(let t=0;t<tries;t++){
-    const P=P0.slice(),O=O0.slice(),gp=ids.map(i=>pre.gp[i]||0),out=[];let total=0,sat=new Set();
+    const P=P0.slice(),O=O0.slice(),gp=ids.map(i=>pre.gp[i]||0),out=[];let total=0,sat=new Set(ids.map((_,i)=>i).filter(i=>pre.sat&&pre.sat.has(ids[i])));
     const mcost=fixed?(s,i)=>O[s[i]*N+s[i+1]]+Math.abs(R[s[i]]-R[s[i+1]])*.5
-      :(s,i)=>{const a=s[i],b=s[i+1],c=s[i+2],d=s[i+3];return P[a*N+b]+P[c*N+d]+O[a*N+c]+O[a*N+d]+O[b*N+c]+O[b*N+d]+Math.abs(R[a]+R[b]-R[c]-R[d])*3};
+      :(s,i)=>{let c=0,d=0;for(let x=0;x<size;x++){const p=s[i+x]*N;d+=x<h?R[s[i+x]]:-R[s[i+x]];for(let y=x+1;y<size;y++)c+=(x<h)===(y<h)?P[p+s[i+y]]:O[p+s[i+y]]}return c+Math.abs(d)*3};
     for(let r=0;r<rounds;r++){
-      const order=shuffle(ids.map((_,i)=>i)).sort((x,y)=>gp[x]-gp[y]||(sat.has(y)?1:0)-(sat.has(x)?1:0)),play=order.slice(0,k);
+      const order=shuffle(ids.map((_,i)=>i)).sort((x,y)=>(sat.has(y)?1:0)-(sat.has(x)?1:0)||gp[x]-gp[y]),play=order.slice(0,k);
       sat=new Set(order.slice(k));
       let rb=null,rc=Infinity;
       const climb=s=>{
@@ -132,7 +138,7 @@ function planMix(ids,rounds,courts,size,hist,rating,pre,tries){
       const ms=[];
       for(let i=0;i<k;i+=size){const g=rb.slice(i,i+size);ms.push(g.map(x=>ids[x]));g.forEach(x=>gp[x]++);
         const bump=(M,x,y,v)=>{M[x*N+y]+=v;M[y*N+x]+=v};
-        if(fixed)bump(O,g[0],g[1],60);else{bump(P,g[0],g[1],60);bump(P,g[2],g[3],60);[0,1].forEach(x=>[2,3].forEach(y=>bump(O,g[x],g[y],12)))}}
+        if(fixed)bump(O,g[0],g[1],60);else for(let x=0;x<size;x++)for(let y=x+1;y<size;y++)(x<h)===(y<h)?bump(P,g[x],g[y],60):bump(O,g[x],g[y],12)}
       out.push(ms);
     }
     const mx=Math.max(...gp),mn=Math.min(...gp);total+=(mx-mn>1?500*(mx-mn-1):0);
@@ -149,7 +155,7 @@ function circle(ids){
 /* ---------- ladder: groups by rank, winners move up, others move down ---------- */
 function groupSizes(n,fixed,L){
   if(fixed){const s=clamp(+L.poolSize||4,3,8),g=Math.max(1,Math.min(Math.round(n/s),Math.floor(n/3)));return split(n,g)}
-  return split(n,Math.max(1,Math.floor(n/4)));
+  return split(n,Math.max(1,Math.floor(n/(2*side(L)))));
 }
 const split=(n,g)=>{const b=Math.floor(n/g),x=n%g;return Array.from({length:g},(_,i)=>b+(i>=g-x?1:0))};
 const cut=(list,sizes)=>{let p=0;return sizes.map(s=>list.slice(p,p+=s))};
@@ -178,28 +184,31 @@ function ladderOrder(L,n,rating){
   }
   return ord;
 }
-function groupRounds(L,g,rounds,rating,hist){
-  if(L.partners==='fixed'){const c=circle(g);return Array.from({length:rounds},(_,i)=>c[i%c.length])}
-  if(g.length===4){const[a,b,c,d]=g,s=[[a,d,b,c],[a,c,b,d],[a,b,c,d]];return Array.from({length:rounds},(_,i)=>[s[i%3]])}
-  if(g.length===5){const R=5*Math.max(1,Math.round(rounds/5)),o=[4,2,0,3,1];
-    return Array.from({length:R},(_,i)=>{const s=o[i%5];return[[1,4,2,3].map(d=>g[(s+d)%5])]})}
-  let R=rounds;for(let x=rounds;x<=rounds+3;x++)if(4*x%g.length===0){R=x;break}
-  return planMix(g,R,1,4,hist,rating,null,8);
+/* Every group plays every round, so no court goes idle. `off` = rounds already played, `sat` = who sat last round. */
+function groupRounds(L,g,rounds,rating,hist,sat,off){
+  sat=sat||new Set();off=off||0;
+  if(L.partners==='fixed'){const c=circle(g);return Array.from({length:rounds},(_,i)=>c[(i+off)%c.length])}
+  if(side(L)===3)return planMix(g,rounds,1,6,hist,rating,{pc:{},oc:{},gp:{},sat},8);
+  if(g.length===4){const[a,b,c,d]=g,s=[[a,d,b,c],[a,c,b,d],[a,b,c,d]];return Array.from({length:rounds},(_,i)=>[s[(i+off)%3]])}
+  if(g.length===5){const base=[4,2,0,3,1],at=Math.max(0,base.map((_,i)=>base[(i+off)%5]).findIndex(s=>!sat.has(g[s])))+off;
+    return Array.from({length:rounds},(_,i)=>{const s=base[(i+at)%5];return[[1,4,2,3].map(d=>g[(s+d)%5])]})}
+  return planMix(g,rounds,1,4,hist,rating,{pc:{},oc:{},gp:{},sat},8);
 }
 
 /* ---------- build a night ---------- */
 function mk(L,n,r,ct,u,grp){
   const o={id:uid('m'),r,ct,a:[],b:[],g:[]};if(grp)o.grp=grp;
-  if(L.partners==='fixed'){o.ta=u[0];o.tb=u[1];o.a=lineup(L,n,teamOf(L,u[0]));o.b=lineup(L,n,teamOf(L,u[1]))}else{o.a=[u[0],u[1]];o.b=[u[2],u[3]]}
+  if(L.partners==='fixed'){o.ta=u[0];o.tb=u[1];o.a=lineup(L,n,teamOf(L,u[0]));o.b=lineup(L,n,teamOf(L,u[1]))}else{const h=u.length/2;o.a=u.slice(0,h);o.b=u.slice(h)}
   return o;
 }
 /* Builds rounds from `from` on. Earlier rounds, and anything already scored, are never touched.
    opt.style overrides the league style; opt.rounds is how many rounds to build. Returns {n} or {err}. */
 function build(L,n,players,opt){
-  opt=opt||{};const style=opt.style||L.style,fixed=L.partners==='fixed',size=fixed?2:4,ids=units(L,n),rating=ratingMap(L,players);
-  if(ids.length<size)return{err:fixed?'Need at least 2 full teams checked in.':'Need at least 4 players checked in.'};
+  opt=opt||{};const style=opt.style||L.style,fixed=L.partners==='fixed',size=fixed?2:2*side(L),ids=units(L,n),rating=ratingMap(L,players);
+  if(ids.length<size)return{err:fixed?'Need at least 2 full teams checked in.':'Need at least '+size+' players checked in.'};
   const from=opt.from||1,keep=n.m.filter(m=>m.r<from||played(m)),hist=meetings(L,n.id);
   const start=Math.max(from,...keep.map(m=>m.r+1)),total=clamp(opt.rounds||L.rounds,1,30),R=opt.add?total:Math.max(1,total-(start-1)),courts=clamp(+L.courts||1,1,40);
+  const last=keep.filter(m=>m.r===start-1).flatMap(m=>matchUnits(L,m).flat()),sat=new Set(last.length?ids.filter(i=>!last.includes(i)):[]);
   let ms=[],groups=null;
   if(style==='ladder'){
     let gs;
@@ -207,24 +216,24 @@ function build(L,n,players,opt){
     else if(keep.length&&n.courts){/* late arrivals join the smallest court, a court left too small folds into its neighbour */
       gs=n.courts.map(c=>c.filter(i=>ids.includes(i)));const seen=new Set(gs.flat());
       ids.filter(i=>!seen.has(i)).forEach(i=>gs.reduce((x,y)=>y.length<x.length?y:x).push(i));
-      const min=fixed?2:4;for(let i=gs.length-1;i>=0&&gs.length>1;i--)if(gs[i].length<min){const g=gs.splice(i,1)[0],j=Math.max(0,i-1);gs[j]=gs[j].concat(g)}
-      if(!fixed)gs=gs.flatMap(g=>g.length>=8?cut(g,split(g.length,Math.floor(g.length/4))):[g]);
+      const min=size;for(let i=gs.length-1;i>=0&&gs.length>1;i--)if(gs[i].length<min){const g=gs.splice(i,1)[0],j=Math.max(0,i-1);gs[j]=gs[j].concat(g)}
+      if(!fixed)gs=gs.flatMap(g=>g.length>=2*size?cut(g,split(g.length,Math.floor(g.length/size))):[g]);
     }else{const o=ladderOrder(L,n,rating).filter(i=>ids.includes(i));gs=cut(o,groupSizes(o.length,fixed,L))}
     groups=gs;
-    const rs=gs.map(g=>groupRounds(L,g,R,rating,hist)),len=Math.max(...rs.map(r=>r.length));
+    const rs=gs.map(g=>groupRounds(L,g,R,rating,hist,sat,start-1)),len=Math.max(...rs.map(r=>r.length));
     for(let r=0;r<len;r++){let slot=0;gs.forEach((g,gi)=>{(rs[gi][r]||[]).forEach(u=>{ms.push(mk(L,n,start+r,fixed?slot%courts+1:gi%courts+1,u,gi+1));slot++})})}
   }else{
     const pc={},oc={},gp={},add=(o,k)=>{o[k]=(o[k]||0)+1};
     keep.forEach(m=>{count(L,m,pc,oc,add);matchUnits(L,m).flat().forEach(i=>add(gp,i))});
     const now=ids.map(i=>gp[i]||0),lo=Math.min(...now.filter(x=>x>0),Infinity);
     if(lo<Infinity)ids.forEach(i=>{if(!gp[i])gp[i]=lo});/* a late arrival starts level instead of playing every round to catch up */
-    planMix(ids,R,courts,size,hist,rating,{pc,oc,gp}).forEach((rd,r)=>rd.forEach((u,c)=>ms.push(mk(L,n,start+r,c+1,u))));
+    planMix(ids,R,courts,size,hist,rating,{pc,oc,gp,sat}).forEach((rd,r)=>rd.forEach((u,c)=>ms.push(mk(L,n,start+r,c+1,u))));
   }
   n.m=keep.concat(ms);
   if(style==='ladder'){if(!opt.regroup)n.courts=groups}else if(!keep.length)n.courts=null;
   if(opt.regroup)n.courts=null;/* re-pooled nights rank on the whole night, not on courts */
   n.plan=Math.max(0,...n.m.map(m=>m.r));
-  return{n:ms.length,start,short:style==='ladder'&&!fixed&&groups.some(g=>g.length>5)};
+  return{n:ms.length,start,short:style==='ladder'&&!fixed&&groups.some(g=>g.length>(size===6?9:5))};
 }
 const roundsOf=n=>[...new Set(n.m.map(m=>m.r))].sort((a,b)=>a-b);
 const sitting=(L,n,r)=>{const on=new Set(n.m.filter(m=>m.r===r).flatMap(m=>matchUnits(L,m).flat()));return units(L,n).filter(i=>!on.has(i))};
@@ -251,7 +260,50 @@ function swap(L,n,r,k1,k2){
   const x=get(A),y=get(B);set(A,y);set(B,x);return'';
 }
 /* A substitute changes only games that have no score yet. */
-function relineup(L,n){let c=0;if(L.partners!=='fixed')return 0;n.m.forEach(m=>{if(played(m))return;[['a','ta'],['b','tb']].forEach(([s,t])=>{const T=teamOf(L,m[t]),l=T&&lineup(L,n,T);if(l&&l.join()!==m[s].join()){m[s]=l;c++}})});return c}
+function relineup(L,n){let c=0;if(L.partners!=='fixed')return 0;n.m.forEach(m=>{if(played(m)||m.lock)return;[['a','ta'],['b','tb']].forEach(([s,t])=>{const T=teamOf(L,m[t]),l=T&&lineup(L,n,T);if(l&&l.join()!==m[s].join()){m[s]=l;c++}})});return c}
+
+/* ---------- people coming and going mid-night ---------- */
+const people=m=>m.a.concat(m.b);
+const onCourt=(L,n)=>floor(L,n).filter(f=>!f.wait).map(f=>f.m);
+/* The last round that has a game on a court right now. Everything after it can still be rebuilt. */
+const liveRound=(L,n)=>Math.max(0,...onCourt(L,n).map(m=>m.r));
+const gamesOf=(L,n)=>{const g={};n.m.forEach(m=>people(m).forEach(p=>{g[p]=(g[p]||0)+1}));return g};
+/* Who could step into game m: sitting this round first (fewest games first), then members who are out, then nobody else. */
+function canSub(L,n,m){
+  const busy=new Set(n.m.filter(x=>x.r===m.r).concat(onCourt(L,n)).flatMap(people)),fixed=L.partners==='fixed',g=gamesOf(L,n);
+  const roster=new Set(fixed?L.teams.filter(t=>!t.gone).flatMap(mates):[]);
+  const used=new Set(fixed?Object.values(n.subs||{}).flatMap(o=>Object.values(o)):[]);
+  return L.members.filter(x=>!x.gone&&!busy.has(x.p)&&!roster.has(x.p)&&!used.has(x.p)).map(x=>({p:x.p,here:isIn(L,n,x.p),g:g[x.p]||0})).sort((a,b)=>b.here-a.here||a.g-b.g);
+}
+/* Bring the games in line with who is here. Scored games and games on court stay; later rounds are rebuilt.
+   Returns {n: games rebuilt, stuck: games still holding someone who left}. */
+function refresh(L,n,players){
+  const live=liveRound(L,n),fixed=L.partners==='fixed';relineup(L,n);
+  if(!fixed)n.m.filter(m=>!played(m)&&m.r<=live).forEach(m=>['a','b'].forEach(s=>m[s].forEach((p,i)=>{
+    if(isIn(L,n,p)||m.lock)return;const c=canSub(L,n,m).find(x=>x.here);if(c){m[s][i]=c.p;(m.sb=m.sb||[]).push([p,c.p])}})));
+  let c=0;const plan=Math.max(n.plan||0,...n.m.map(m=>m.r));
+  if(live&&live<plan){const b=build(L,n,players,{from:live+1,rounds:plan,style:n.courts?'ladder':'mix'});if(b.err)n.m=n.m.filter(m=>played(m)||m.r<=live);else c=b.n}
+  return{n:c,live,stuck:strays(L,n)};
+}
+/* Unscored games that still list someone who is out. */
+const strays=(L,n)=>n.m.filter(m=>!played(m)&&!m.lock&&people(m).some(p=>!isIn(L,n,p)));
+/* p comes out of game id and q goes in, for the rest of the night or for this game only. */
+function subIn(L,n,players,id,p,q,rest){
+  const m=n.m.find(x=>x.id===id);if(!m||played(m))return{err:'That game already has a score.'};
+  const s=m.a.includes(p)?'a':m.b.includes(p)?'b':'';if(!s)return{err:'That player is not in this game.'};
+  if(!canSub(L,n,m).some(x=>x.p===q))return{err:'That player is already on a court or on a team.'};
+  if(L.partners==='fixed'){
+    if(!rest){m[s][m[s].indexOf(p)]=q;m.lock=true}
+    else{const t=teamOf(L,m['t'+s]),o=(n.subs=n.subs||{})[t.id]=n.subs[t.id]||{},slot=mates(t).includes(p)?p:Object.keys(o).find(k=>o[k]===p)||p;
+      n.in[slot]=false;n.in[p]=false;o[slot]=q;n.in[q]=true;m[s][m[s].indexOf(p)]=q;delete m.lock}
+  }else{
+    m[s][m[s].indexOf(p)]=q;
+    if(rest){n.in[p]=false;n.in[q]=true;if(n.courts&&!n.courts.flat().includes(q))n.courts=n.courts.map(c=>c.map(x=>x===p?q:x))}
+    else m.lock=true;
+  }
+  (m.sb=m.sb||[]).push([p,q]);delete m.hold;
+  return rest?refresh(L,n,players):{n:0,stuck:[]};
+}
 
 /* ---------- results ---------- */
 function result(m){
@@ -297,8 +349,8 @@ const pow2=n=>{let p=2;while(p<n)p*=2;return p};
 const seedOrder=size=>{let a=[1];while(a.length<size){const l=a.length*2+1;a=a.flatMap(x=>[x,l-x])}return a};
 function makeFinals(L,size){
   const ok=standings(L).filter(r=>r.rank&&!r.gone),fixed=L.partners==='fixed';let teams;
-  if(fixed)teams=ok.slice(0,size).map(r=>{const t=teamOf(L,r.id);return{t:t.id,p:[t.a,t.b]}});
-  else{const c=Math.min(size,Math.floor(ok.length/2)),top=ok.slice(0,c*2).map(r=>r.id);teams=Array.from({length:c},(_,i)=>({p:[top[i],top[c*2-1-i]]}))}
+  if(fixed)teams=ok.slice(0,size).map(r=>{const t=teamOf(L,r.id);const n=L.nights.filter(held).slice(-1)[0];return{t:t.id,p:(n&&lineup(L,n,t))||mates(t)}});/* a sub who finished the last night stays in */
+  else{const k=side(L),c=Math.min(size,Math.floor(ok.length/k));teams=spread(ok.map(r=>r.id),k,c).map(p=>({p}))}
   if(teams.length<2)return null;
   const last=L.nights.filter(n=>n.status!=='off').slice(-1)[0];
   return{teams,sc:{},date:last?(L.cadence==='once'?last.date:nextDate(L.cadence,L.gap,L.nights.map(n=>n.date).sort())):today(),dupr:''};
@@ -312,7 +364,8 @@ function bracket(F){
       const a=r?prev[2*i].win:T(ord[2*i]),b=r?prev[2*i+1].win:T(ord[2*i+1]),g=F.sc[r+'-'+i]||[];
       const bye=!r&&(!a||!b);let win=null,w='';/* a bye exists only in round one; later an empty side is still being played for */
       if(bye)win=a||b;else if(a&&b&&g.length){w=result({g}).w;win=w==='a'?a:w==='b'?b:null}
-      row.push({r,i,a,b,g,win,w,bye});
+      const lu=g.length&&F.lu&&F.lu[r+'-'+i],as=(t,p)=>t&&p?Object.assign({},t,{p}):t;/* who actually played it, if a sub came in later */
+      row.push({r,i,a:lu?as(a,lu.a):a,b:lu?as(b,lu.b):b,g,win,w,bye});
     }
     out.push(row);prev=row;
   }
@@ -320,17 +373,19 @@ function bracket(F){
 }
 /* Saving a result clears any later round that was built on a different winner. */
 function setFinal(F,key,g){
-  const[r,i]=key.split('-').map(Number),was=(bracket(F)[r][i].win||{}).seed;
-  if(g&&g.length)F.sc[key]=g;else delete F.sc[key];
-  if((bracket(F)[r][i].win||{}).seed!==was){let x=i;for(let q=r+1;bracket(F)[q];q++){x=Math.floor(x/2);delete F.sc[q+'-'+x]}}
+  const[r,i]=key.split('-').map(Number),x0=bracket(F)[r][i],was=(x0.win||{}).seed;F.lu=F.lu||{};
+  if(g&&g.length){F.sc[key]=g;F.lu[key]={a:x0.a.p,b:x0.b.p}}else{delete F.sc[key];delete F.lu[key]}
+  if((bracket(F)[r][i].win||{}).seed!==was){let x=i;for(let q=r+1;bracket(F)[q];q++){x=Math.floor(x/2);delete F.sc[q+'-'+x];delete F.lu[q+'-'+x]}}
 }
+/* In the bracket a sub joins the team from here on. Games already scored keep who played them. */
+function finalSub(F,seed,p,q){const t=F.teams[seed-1];if(!t||!t.p.includes(p)||F.teams.some(x=>x.p.includes(q)))return false;t.p=t.p.map(x=>x===p?q:x);return true}
 const roundName=(r,total)=>['Final','Semifinals','Quarterfinals'][total-r-1]||'Round of '+Math.pow(2,total-r);
 
-/* ---------- DUPR ---------- */
+/* ---------- DUPR: singles and doubles only, so 3v3 games are never in the file ---------- */
 const COLS=['matchType','event','date'].concat(...['A1','A2','B1','B2'].map(s=>['player'+s,'player'+s+'DuprId','player'+s+'ExternalId']),...[1,2,3,4,5].map(n=>['teamAGame'+n,'teamBGame'+n]),['location','scoreType']);
 const cell=v=>{v=String(v==null?'':v);return/[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-const nightRows=n=>n.m.filter(m=>played(m)&&!m.ff).map(m=>({a:m.a,b:m.b,g:m.g,date:n.date}));
-const finalRows=F=>bracket(F).flat().filter(x=>x.a&&x.b&&x.g.length).map(x=>({a:x.a.p,b:x.b.p,g:x.g,date:F.date}));
+const nightRows=n=>n.m.filter(m=>played(m)&&!m.ff&&!m.nd&&m.a.length===2).map(m=>({a:m.a,b:m.b,g:m.g,date:n.date}));
+const finalRows=F=>bracket(F).flat().filter(x=>x.a&&x.b&&x.g.length&&x.a.p.length===2).map(x=>({a:x.a.p,b:x.b.p,g:x.g,date:F.date}));
 function toCSV(L,rows,players){
   const by={};players.forEach(p=>{by[p.id]=p});
   return[COLS.join(',')].concat(rows.map(r=>{
@@ -417,6 +472,6 @@ function ics(L){
   const z=(d,min)=>{const x=addDays(d,Math.floor(min/1440));min%=1440;return x.replace(/-/g,'')+'T'+pad(Math.floor(min/60))+pad(min%60)+'00'},s=+t[1]*60+ +t[2];
   return['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//League night//EN'].concat(...L.nights.filter(n=>n.status!=='off').map(n=>['BEGIN:VEVENT','UID:'+n.id+'@league-night','DTSTAMP:'+today().replace(/-/g,'')+'T000000Z','DTSTART:'+z(n.date,s),'DTEND:'+z(n.date,s+(+L.mins||120)),'SUMMARY:'+e(L.name+' (night '+nightNo(L,n)+')'),'LOCATION:'+e(L.location),'END:VEVENT']),['END:VCALENDAR','']).join('\r\n');
 }
-return{uid,K,shuffle,clamp,today,isISO,addDays,dow,fmt,DAYS,CADENCE,nextDate,makeDates,cadenceText,timeText,DEF,newNight,newLeague,played,held,isOver,currentNight,pushBack,redate,addNight,nightNo,member,isIn,teamOf,lineup,units,ratingMap,meetings,planMix,circle,groupSizes,rankGroup,moved,ladderOrder,groupRounds,build,roundsOf,sitting,floor,swap,relineup,result,tally,standings,movers,tonightOrder,makeFinals,bracket,setFinal,roundName,COLS,nightRows,finalRows,toCSV,stamp,checkScore,parseCSV,parsePeople,parseMatches,findPerson,fromEventRunner,nextSeason,ics};
+return{uid,K,shuffle,clamp,today,isISO,addDays,dow,fmt,DAYS,CADENCE,nextDate,makeDates,cadenceText,timeText,DEF,newNight,newLeague,played,held,isOver,currentNight,pushBack,redate,addNight,nightNo,member,isIn,teamOf,side,mates,spread,finalSub,lineup,units,ratingMap,meetings,planMix,circle,groupSizes,rankGroup,moved,ladderOrder,groupRounds,build,roundsOf,sitting,floor,swap,liveRound,canSub,refresh,strays,subIn,relineup,result,tally,standings,movers,tonightOrder,makeFinals,bracket,setFinal,roundName,COLS,nightRows,finalRows,toCSV,stamp,checkScore,parseCSV,parsePeople,parseMatches,findPerson,fromEventRunner,nextSeason,ics};
 })();
 if(typeof module!=='undefined')module.exports=E;

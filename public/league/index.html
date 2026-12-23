@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>League night</title>
-<meta name="claude:search" content="Pickleball league manager and event runner for weekly, every-other-week, twice-a-week and one-day play. An organizer checks players in, builds a mixer or ladder night, taps scores on drawn courts, and gets season standings, finals and a DUPR import file. Green and court-blue look with a live leaderboard for players.">
+<meta name="claude:search" content="Pickleball league manager and event runner for weekly, every-other-week, twice-a-week and one-day play, in doubles or 3v3. An organizer checks players in, builds a mixer or ladder night, taps scores on drawn courts, and gets season standings, finals and a DUPR import file. Green and court-blue look with a live leaderboard for players.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap">
@@ -66,10 +66,11 @@ fieldset{border:0;padding:0;margin:0}legend{padding:0 0 5px;font-size:14px;color
 .cf>span{display:flex;align-items:center;justify-content:center;text-align:center;padding:4px 7px;font:600 18px/1.08 var(--d);overflow-wrap:anywhere;border-bottom:2px solid #fff}
 .cf>span.l2{border-bottom:0}.cf .k{grid-row:1/3;background:var(--kit);border:0;border-inline:2px solid #fff;font:700 27px/1 var(--d);padding:0}
 .cf .ka{grid-column:2;border-right:0}.cf .kb{grid-column:3;border-left:3px solid #fff}
-.cf .a1{grid-area:1/1}.cf .a2{grid-area:2/1}.cf .b1{grid-area:1/4}.cf .b2{grid-area:2/4}
+.cf .a1{grid-area:1/1}.cf .a2{grid-area:2/1}.cf.t3{grid-template-rows:repeat(3,1fr);height:176px}.cf.t3 .k{grid-row:1/4}.cf .a3{grid-area:3/1}.cf .b3{grid-area:3/4}.cf .b1{grid-area:1/4}.cf .b2{grid-area:2/4}
 .ct:hover .cf{outline-color:var(--act)}.ct em{display:block;font-style:normal;color:var(--ink);font-weight:600;text-align:center;border-radius:10px;padding:9px;background:var(--soft);margin-top:12px}
 .ct.live em{background:var(--ball);color:var(--ball-ink)}
 .ct .won{background:rgba(217,238,63,.95);color:var(--ball-ink)}
+.sb{width:100%;margin-top:8px}.ct em.hold{background:var(--bad);color:var(--bg)}
 /* round lists */
 .rds{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:22px 28px}
 .gm{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;border-top:1.5px solid var(--line);padding:7px 0}
@@ -93,7 +94,7 @@ fieldset{border:0;padding:0;margin:0}legend{padding:0 0 5px;font-size:14px;color
 .lg{display:grid;gap:8px;text-align:left;justify-content:stretch;align-content:start;padding:20px;background:var(--court);color:#fff;border:0;border-radius:4px;outline:9px solid var(--green);margin:9px;font-weight:500;position:relative}
 .lg b{font:700 30px/1.04 var(--d)}.lg .bar{display:flex;gap:4px;margin-top:4px}.lg .bar i{flex:1;height:9px;background:rgba(255,255,255,.28)}.lg .bar i.d{background:var(--ball)}
 .start{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px}
-.start button{display:grid;justify-items:start;align-content:start;text-align:left;gap:8px;padding:18px;background:var(--court);color:#fff;border:2px solid #fff;outline:9px solid var(--green);margin:9px;border-radius:0;font-weight:500}
+.start button{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;align-content:start;text-align:left;gap:8px;padding:18px;background:var(--court);color:#fff;border:2px solid #fff;outline:9px solid var(--green);margin:9px;border-radius:0;font-weight:500}
 .start b{font:700 27px/1.05 var(--d)}.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;width:126px}.cal i{height:13px;background:rgba(255,255,255,.25)}.cal i.d{background:var(--ball)}
 .dates{display:flex;flex-wrap:wrap;gap:6px}.dates button{min-width:92px}.dates .no{text-decoration:line-through;opacity:.55}
 /* bracket */
