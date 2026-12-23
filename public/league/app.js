@@ -1,0 +1,510 @@
+'use strict';
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS='league-night-v2',clone=o=>JSON.parse(JSON.stringify(o)),inClaude=!!(window.claude&&claude.use);
+const pl=(n,w)=>n+' '+w+(n===1?'':'s'),sgn=n=>(n>0?'+':'')+n;
+
+/* ===================== state, undo, saving ===================== */
+let S={v:2,players:[],leagues:[]},M={};/* M: what the shared database last held, as path -> hash */
+let ui={lid:null,tab:'night',nid:null,by:'units',tv:false};
+try{const o=JSON.parse(localStorage.getItem(LS));if(o&&o.S&&o.S.v===2){S=o.S;M=o.M||{}}Object.assign(ui,JSON.parse(localStorage.getItem(LS+'-ui'))||{})}catch(e){}
+let cur=JSON.stringify(S),hist=[],lsBad=false;
+function keep(){try{localStorage.setItem(LS,JSON.stringify({S,M}));lsBad=false}catch(e){lsBad=true}}
+function keepUi(){try{localStorage.setItem(LS+'-ui',JSON.stringify(ui))}catch(e){}}
+function save(msg,noUndo){const n=JSON.stringify(S);if(n!==cur){hist.push(cur);if(hist.length>60)hist.shift();cur=n;keep();schedulePush()}render();if(msg)toast(msg,!noUndo)}
+function undo(){if(!hist.length)return toast('Nothing to undo.');const now={};S.leagues.forEach(L=>L.nights.forEach(n=>n.m.forEach(m=>{now[m.id]=JSON.stringify([m.g,m.ff])})));
+  S=JSON.parse(hist.pop());S.leagues.forEach(L=>L.nights.forEach(n=>n.m.forEach(m=>{if(m.id in now&&now[m.id]!==JSON.stringify([m.g,m.ff]))m.t=Date.now()})));cur=JSON.stringify(S);keep();schedulePush();closeDlg();render();toast('Undone.')}
+let tt;function toast(t,un){const el=$('#toast');el.innerHTML='<span></span>'+(un&&hist.length?'<button data-a="undo">Undo</button>':'');el.firstChild.textContent=t;el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{el.hidden=true},un?6000:4200)}
+
+/* ===================== sync: one record per league, per night, and one for the player list ===================== */
+let DB=null,DL=null,mode=inClaude?'wait':'org',ready=false,boards=null,syncErr='',got={},pushT=null,pushing=false,flying={},pendingRender=false,slow=false;
+const canon=o=>Array.isArray(o)?'['+o.map(x=>canon(x===undefined?null:x)).join()+']':o&&typeof o==='object'?'{'+Object.keys(o).filter(k=>o[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(o[k])).join()+'}':JSON.stringify(o);
+const hash=o=>{const s=canon(o);let a=5381,b=52711;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=(a*33^c)>>>0;b=(b*31+c)>>>0}return a.toString(36)+b.toString(36)};
+function flatten(){
+  const o={'org/players':{list:S.players.filter(p=>!p.demo)}};if(!o['org/players'].list.length)delete o['org/players'];
+  S.leagues.forEach(L=>{if(L.demo)return;const{nights,...r}=L;o['leagues/'+L.id]=r;nights.forEach(n=>{o['nights/'+n.id]=Object.assign({lid:L.id},n)})});return o;
+}
+function putLocal(path,body){
+  const[c,id]=path.split('/');
+  if(c==='org'){const demo=S.players.filter(p=>p.demo);S.players=(body?clone(body.list||[]):[]).concat(demo);return}
+  if(c==='leagues'){const i=S.leagues.findIndex(l=>l.id===id);if(!body){if(i>=0)S.leagues.splice(i,1);return}
+    const L=Object.assign(clone(E.DEF),clone(body),{nights:i>=0?S.leagues[i].nights:[]});if(i>=0)S.leagues[i]=L;else S.leagues.push(L);return}
+  S.leagues.forEach(L=>{L.nights=L.nights.filter(n=>n.id!==id)});if(!body)return;
+  const{lid,...n}=clone(body),L=S.leagues.find(l=>l.id===lid);if(L){L.nights.push(n);L.nights.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)}
+}
+/* Two phones on one night: every game keeps whichever score was entered last, so simultaneous saves never erase each other. */
+function mergeNight(base,other){
+  const by={};other.m.forEach(m=>{by[m.id]=m});
+  base.m.forEach(m=>{const o=by[m.id];if(!o||(o.t||0)<=(m.t||0))return;m.g=o.g;m.t=o.t;if(o.ff)m.ff=o.ff;else delete m.ff});return base;
+}
+function applyRemote(){
+  const mine=flatten();let touched=false;
+  ['leagues','nights','org'].forEach(c=>{
+    const R=got[c]||{};
+    Object.keys(R).forEach(p=>{const h=hash(R[p]);if(M[p]===h||(flying[p]&&flying[p]===h))return;
+      const L=mine[p];if(L&&hash(L)===h){M[p]=h;return}
+      const dirty=L&&M[p]&&hash(L)!==M[p];M[p]=h;
+      if(L&&c==='nights')putLocal(p,dirty?mergeNight(clone(L),R[p]):mergeNight(clone(R[p]),L));else if(dirty)return;else putLocal(p,R[p]);
+      touched=true});
+    Object.keys(M).filter(p=>p.startsWith(c+'/')&&!(p in R)&&!flying[p]).forEach(p=>{const L=mine[p],clean=L&&hash(L)===M[p];delete M[p];if(clean){putLocal(p,null);touched=true}});
+  });
+  if(touched){cur=JSON.stringify(S);hist=[]}
+  keep();if(touched)softRender();
+}
+function softRender(){const a=document.activeElement;if(mode!=='board'&&a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&$('#view').contains(a)){pendingRender=true;return}render()}
+function schedulePush(){if(!DB||mode!=='org')return;clearTimeout(pushT);pushT=setTimeout(push,900)}
+async function push(){
+  if(!ready||pushing)return;pushing=true;let again=false;
+  try{
+    const want=flatten();S.leagues.forEach(L=>{if(!L.demo)want['board/'+L.id]=boardData(L)});
+    for(const p of Object.keys(want)){const h=hash(want[p]);if(M[p]===h)continue;flying[p]=h;await DB.doc(p).set(JSON.parse(canon(want[p])));M[p]=h;delete flying[p];again=true}
+    for(const p of Object.keys(M))if(!(p in want)){flying[p]='x';await DB.doc(p).delete();delete M[p];delete flying[p];again=true}
+    syncErr='';
+  }catch(e){flying={};syncErr=e&&e.code==='quota_exceeded'?'Storage is full. Delete an old league.':'Could not save online yet. Your work is kept on this device and will retry.';if(e&&e.code!=='quota_exceeded')setTimeout(schedulePush,15000)}
+  pushing=false;keep();status();if(again)schedulePush();
+}
+function statusText(){
+  if(!inClaude)return lsBad?'This browser is blocking storage. Download a backup before you close the page.':'Saved in this browser. Download a backup now and then.';
+  if(mode!=='org')return'';if(!DB)return'Saved on this device only. Sign in to Claude to sync.';
+  return syncErr||(!ready?'Checking for changes from your other devices…':'Saved and synced to your account.');
+}
+function status(){const e=$('#stat');if(e)e.textContent=statusText()}
+async function connect(){
+  if(!inClaude)return;
+  const t=setTimeout(()=>{slow=true;if(mode==='wait')render()},8000);
+  claude.use('downloads').then(d=>{DL=d}).catch(()=>{});
+  let u=null,edit=false;try{u=await claude.use('user');edit=u?!!(await u.canEdit()):false}catch(e){}
+  try{DB=await claude.use('db')}catch(e){}
+  clearTimeout(t);
+  if(edit||mode==='org'||(!u&&S.leagues.length)){mode='org';if(!DB){render();return}
+    render();const seen={};
+    ['leagues','nights','org'].forEach(c=>DB.collection(c).onSnapshot(s=>{if(s.metadata.fromCache||s.docs.some(d=>d.metadata&&d.metadata.hasPendingWrites))return;
+      got[c]={};s.docs.forEach(d=>{got[c][c+'/'+d.id]=d.data()});seen[c]=1;
+      if(seen.leagues&&seen.nights&&seen.org){const first=!ready;ready=true;applyRemote();status();if(first)render();schedulePush()}
+    },()=>{syncErr='The connection to your saved leagues dropped. Reload to reconnect.';status()}));
+    return}
+  mode='board';if(!DB){boards=[];render();return}render();
+  DB.collection('board').onSnapshot(s=>{boards=s.docs.map(d=>Object.assign({id:d.id},d.data()));softRender()},()=>{boards=boards||[];render()});
+}
+
+/* ===================== lookups ===================== */
+const P=id=>S.players.find(p=>p.id===id),nm=id=>(P(id)||{}).name||'Removed player';
+const lg=()=>S.leagues.find(l=>l.id===ui.lid),fixed=L=>L.partners==='fixed';
+const uName=(L,id)=>{if(!fixed(L))return nm(id);const t=E.teamOf(L,id);return t?nm(t.a)+' & '+nm(t.b):P(id)?nm(id):'Removed team'};
+const night=L=>L.nights.find(n=>n.id===ui.nid)||E.currentNight(L);
+const short=n=>{const w=n.trim().split(/\s+/);return w.length>1&&n.length>15?w[0]+' '+w[w.length-1][0]+'.':n};
+const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+/* Same DUPR ID is the same person. The same name with a different DUPR ID is somebody else. */
+function addPerson(o){
+  const d=(o.dupr||'').toUpperCase(),n=norm(o.name);
+  let p=(d&&S.players.find(x=>(x.dupr||'').toUpperCase()===d))||S.players.find(x=>norm(x.name)===n&&!(d&&x.dupr));
+  if(p){if(d&&!p.dupr)p.dupr=d;if(o.rating)p.rating=+o.rating;if(o.ext&&!p.ext)p.ext=o.ext;return p}
+  p={id:E.uid('p'),name:String(o.name).trim().slice(0,60),dupr:d,ext:o.ext||'',rating:+o.rating||null};S.players.push(p);return p;
+}
+function join(L,pid,sub){let m=E.member(L,pid);if(m){delete m.gone;return m}m={p:pid};if(sub)m.sub=true;L.members.push(m);return m}
+const score=m=>m.ff?'Forfeit':m.g.map(g=>g.join('–')).join(', ');
+
+/* ===================== files and clipboard ===================== */
+async function saveFile(name,text){
+  if(inClaude&&!DL)try{DL=await claude.use('downloads')}catch(e){}
+  if(DL){try{await DL.save({filename:name,data:text});return true}catch(e){if(e&&e.code==='declined'){toast('Not saved.');return false}}}
+  else if(!inClaude){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);return true}
+  showText('Copy this into a file named '+name,text);return false;
+}
+async function copy(text,msg){try{await navigator.clipboard.writeText(text);toast(msg||'Copied.')}catch(e){showText('Copy this text',text)}}
+function showText(t,text){dlg(`<h2>${esc(t)}</h2><textarea id="outText" readonly style="min-height:240px;margin:14px 0">${esc(text)}</textarea><button data-a="close">Close</button>`);$('#outText').select()}
+function dlg(h){const d=$('#dlg');d.innerHTML=h;if(!d.open)d.showModal();d.scrollTop=0}
+function closeDlg(){const d=$('#dlg');if(d.open)d.close()}
+
+/* ===================== shared pieces ===================== */
+const seg=(name,opts,val)=>`<div class="seg">${opts.map(([v,l])=>`<button type="button" data-a="seg" data-k="${name}" data-v="${v}" class="${String(val)===String(v)?'on':''}" aria-pressed="${String(val)===String(v)}">${l}</button>`).join('')}</div>`;
+const fs=(l,h,c)=>`<fieldset class="${c||''}"><legend>${l}</legend>${h}</fieldset>`;
+/* A game drawn as a court: each player stands in a service box, the scores sit in the kitchen. */
+function courtHTML(o){
+  const g=o.sc||['',''],t=o.tag||'button';
+  return `<${t} class="ct ${o.live?'live':''}" ${o.attr||''}><div class="ch">${esc(o.title)}<span>${esc(o.sub||'')}</span></div><div class="cf">
+  <span class="a1 ${o.w==='a'?'won':''}">${esc(short(o.a[0]))}</span><span class="a2 l2 ${o.w==='a'?'won':''}">${esc(short(o.a[1]))}</span><span class="k ka">${esc(g[0])}</span><span class="k kb">${esc(g[1])}</span><span class="b1 ${o.w==='b'?'won':''}">${esc(short(o.b[0]))}</span><span class="b2 l2 ${o.w==='b'?'won':''}">${esc(short(o.b[1]))}</span></div>${o.foot?`<em>${esc(o.foot)}</em>`:''}</${t}>`;
+}
+/* rows: {rank,name,sub,wl,d,pts,mv,form,id,dim} */
+function table(rows,ptLabel,tap){
+  const mv=n=>n>0?`<span class="up" title="Up ${n}">▲${n}</span>`:n<0?`<span class="dn" title="Down ${-n}">▼${-n}</span>`:'';
+  return `<div class="tb"><div class="tr hd"><span></span><span>Name</span><span>Won–lost</span><span>+/−</span><span>${ptLabel}</span></div>${rows.map(r=>`<div class="tr ${r.rank===1&&r.lead?'t1':''} ${r.dim?'dim':''}"><span><span class="rk">${r.rank||'–'}</span> ${mv(r.mv)}</span><span>${tap?`<button class="nm" data-a="who" data-id="${esc(r.id)}">${esc(r.name)}</button>`:`<b>${esc(r.name)}</b>`}${r.form&&r.form.length||r.sub?`<br><span class="s m">${r.form&&r.form.length?`<span class="fm" role="img" aria-label="Last games: ${r.form.join(' ')}">${r.form.map(f=>`<i class="${f==='W'?'W':''}"></i>`).join('')}</span> `:''}${esc(r.sub||'')}</span>`:''}</span><span>${esc(r.wl)}</span><span>${esc(r.d)}</span><span class="pt">${esc(r.pts)}</span></div>`).join('')}</div>`;
+}
+const ptsOf=(L,r)=>L.rank==='pct'?Math.round(r.pct*100)+'%':String(+r.pts.toFixed(1));
+function seasonRows(L,by){const mv=E.movers(L,by),teams=fixed(L)&&by!=='players';
+  return E.standings(L,by).filter(r=>r.g||(!r.gone&&!r.sub)).map(r=>({id:r.id,rank:r.g?r.rank:0,lead:r.g>0,name:teams?uName(L,r.id):nm(r.id),wl:r.w+'–'+r.l+(r.t?'–'+r.t:''),d:sgn(r.d),pts:ptsOf(L,r),mv:mv[r.id]||0,form:r.form,
+    sub:[r.sub?'sub, not ranked':'',r.gone?'left':'',r.low&&r.g?'few games so far':''].filter(Boolean).join(', '),dim:!r.rank||r.gone||!r.g}))}
+function nightTable(L,n){const T=E.tally(L,[n]);return E.tonightOrder(L,n).map((id,i)=>{const t=T[id];return{id,rank:i+1,lead:n.status==='done',name:uName(L,id),wl:t.w+'–'+t.l,d:sgn(t.pf-t.pa),pts:String(+(t.pts+(+L.pa||0)).toFixed(1))}})}
+function moves(L,n){if(!n.courts||n.courts.length<2)return null;const was={},up=[],dn=[];n.courts.forEach((c,i)=>c.forEach(x=>{was[x]=i}));E.moved(L,n).forEach((c,i)=>c.forEach(x=>{if(was[x]>i)up.push([x,i+1]);if(was[x]<i)dn.push([x,i+1])}));return{up,dn}}
+const nextOf=(L,n)=>L.nights.find(x=>x.status==='open'&&x.date>n.date);
+const whenText=(L,n)=>E.fmt(n.date,{weekday:'long',month:'long'})+(L.time?', '+E.timeText(L.time):'');
+
+/* ===================== live board, for phones and the TV ===================== */
+function boardData(L){
+  const n=E.currentNight(L),g=m=>({ct:m.ct,r:m.r,a:m.a.map(nm),b:m.b.map(nm),s:E.played(m)?score(m):'',w:E.played(m)?E.result(m).w:''}),nx=L.nights.find(x=>x.status==='open'&&!x.m.length&&x.date>=E.today());
+  return clone({name:L.name,when:E.cadenceText(L)+(L.time?', '+E.timeText(L.time):''),loc:L.location||'',pt:L.rank==='pct'?'Win %':'Points',at:L.at||0,
+    rows:seasonRows(L).map(({id,...r})=>r),night:n?{no:E.nightNo(L,n),date:n.date,done:n.status==='done'}:null,
+    now:n&&n.status==='open'?E.floor(L,n).map(f=>Object.assign(g(f.m),{wait:f.wait})):[],games:n?n.m.map(g):[],next:nx?nx.date:'',dates:L.nights.filter(x=>x.status==='open').map(x=>x.date)});
+}
+function boardHTML(d){
+  const q=norm(ui.me),mine=q?(d.games||[]).filter(m=>!m.s&&m.a.concat(m.b).some(x=>norm(x).includes(q))):[],row=q?(d.rows||[]).find(r=>norm(r.name).includes(q)):null;
+  const vs=m=>m.a.map(esc).join(' &amp; ')+' <span class="m">vs</span> '+m.b.map(esc).join(' &amp; '),rec=(d.games||[]).filter(m=>m.s).slice(-8).reverse();
+  return `${ui.tv?'':`<label for="me" style="max-width:420px;margin-bottom:18px">Find yourself<input id="me" value="${esc(ui.me||'')}" placeholder="Type your name" autocomplete="off"></label>
+  ${q?`<div class="note">${row?`<b>${esc(row.name)}</b>: ${row.rank?'number '+esc(row.rank)+', ':''}${esc(row.wl)}, ${esc(row.pts)} ${d.pt==='Points'?'points':'wins'}.`:'Nobody by that name in the standings.'}${mine.length?` Next: round ${esc(mine[0].r)} on court ${esc(mine[0].ct)}, ${vs(mine[0])}.`:''}</div>`:''}`}
+  ${d.now&&d.now.length?`<div class="courts">${d.now.map(m=>courtHTML({tag:'div',title:'Court '+m.ct,sub:'Round '+m.r,a:m.a,b:m.b,foot:m.wait?'Waiting for court '+m.wait:''})).join('')}</div>`:d.next?`<div class="note"><b>Next night:</b> ${esc(E.fmt(d.next,{weekday:'long',month:'long'}))}${d.loc?', '+esc(d.loc):''}</div>`:''}
+  <div class="two"><section><h2>Standings</h2>${table(d.rows||[],d.pt)}</section>
+  <div>${rec.length?`<section><h2>Latest results</h2>${rec.map(m=>`<div class="li"><span class="x">${vs(m)}</span><b>${esc(m.s)}</b></div>`).join('')}</section>`:''}
+  ${!ui.tv&&d.dates&&d.dates.length?`<section><h2>Coming up</h2><p>${d.dates.slice(0,8).map(x=>esc(E.fmt(x))).join('<br>')}</p></section>`:''}</div></div>`;
+}
+
+/* ===================== views ===================== */
+const calPic=ds=>`<span class="cal" aria-hidden="true">${Array.from({length:28},(_,i)=>`<i class="${ds.includes(i)?'d':''}"></i>`).join('')}</span>`;
+function vHome(){
+  const pick=[['weekly','Weekly league','Same night every week',[2,9,16,23]],['biweekly','Biweekly league','Every other week',[2,16]],['twice','Twice a week','Two nights, one table',[2,4,9,11,16,18,23,25]],['once','One-day event','Scramble or tournament',[13]]];
+  const cards=S.leagues.slice().sort((a,b)=>(b.at||0)-(a.at||0)).map(L=>{const n=E.currentNight(L),top=E.standings(L)[0],act=L.nights.filter(x=>x.status!=='off');
+    return `<button class="lg" data-a="open" data-id="${L.id}"><b>${esc(L.name)}</b><span>${esc(E.cadenceText(L))}${L.time?', '+E.timeText(L.time):''}</span><span class="bar" role="img" aria-label="${act.filter(x=>x.status==='done').length} of ${act.length} nights finished">${act.map(x=>`<i class="${x.status==='done'?'d':''}"></i>`).join('')}</span><span>${n&&n.status==='open'?(n.date===E.today()?'Tonight: night ':n.date<E.today()?'Still open: night ':'Next: night ')+E.nightNo(L,n)+', '+E.fmt(n.date):'Season finished'}</span>${top&&top.g?`<span>Leading: ${esc(uName(L,top.id))}</span>`:''}</button>`}).join('');
+  return `${S.leagues.some(l=>l.demo)?demoNote():''}${cards?`<div class="lgs">${cards}</div><section><h2>Start another</h2>`:'<section style="margin-top:0"><h2>What are you running?</h2>'}<div class="start">${pick.map(([k,a,b,d])=>`<button data-a="new" data-k="${k}">${calPic(d)}<b>${a}</b><span>${b}</span></button>`).join('')}</div></section>
+  <section><div class="row">${S.leagues.some(l=>l.demo)?'':'<button data-a="demo">Try it with a demo</button>'}<label class="btn" style="color:inherit;font-size:16px;font-weight:600">Open a backup or old event file<input type="file" id="fOpen" accept=".json,.csv,.txt" hidden></label>${S.leagues.length?'<button data-a="backup">Download backup</button>':''}</div><p class="s m" style="margin-top:8px">Opens Event Runner backups from versions 1, 2 and 3, DUPR match CSVs, and backups from this page.</p></section>`;
+}
+const demoNote=()=>`<div class="note row"><span class="x">These are demo leagues with made-up players and scores.</span><button data-a="undemo">Remove the demo</button></div>`;
+
+let nw=null;/* new-league form */
+function newForm(k){nw={name:'',cadence:k,gap:2,start:E.today(),time:k==='once'?'09:00':'18:30',count:k==='biweekly'?6:8,location:(S.leagues[S.leagues.length-1]||{}).location||'',courts:4,partners:'rotate',style:'mix',rounds:7,people:'',skip:[]};ui.view='new';render()}
+function vNew(){
+  const o=nw,all=o.cadence==='once'?[]:E.makeDates(o.start,o.cadence,o.count,o.gap,o.skip),show=[...new Set(all.concat(o.skip))].sort(),d=E.dow(o.start),n=E.parsePeople(o.people).filter(p=>!p.out).length;
+  return `<div class="two"><div class="form">
+  ${fs('How often',seg('nw.cadence',Object.entries(E.CADENCE),o.cadence),'full')}
+  <label class="full">Name<input id="nw-name" data-nw="name" value="${esc(o.name)}" placeholder="${E.DAYS[d]} ${o.style==='ladder'?'Ladder':'Night'} League"></label>
+  <label>${o.cadence==='once'?'Date':'First night'}<input type="date" id="nw-start" data-nw="start" value="${o.start}"></label>
+  ${o.cadence==='twice'?`<label>Second night<select id="nw-gap" data-nw="gap">${[1,2,3,4,5,6].map(g=>`<option value="${g}" ${g===+o.gap?'selected':''}>${E.DAYS[(d+g)%7]}</option>`).join('')}</select></label>`:''}
+  ${o.cadence==='once'?'':`<label>Nights<input type="number" id="nw-count" data-nw="count" min="1" max="60" value="${o.count}"></label>`}
+  <label>Start time<input type="time" id="nw-time" data-nw="time" value="${o.time}"></label><label>Courts<input type="number" id="nw-courts" data-nw="courts" min="1" max="40" value="${o.courts}"></label><label class="full">Location<input id="nw-location" data-nw="location" value="${esc(o.location)}" placeholder="City, ST"></label>
+  ${fs('Partners',seg('nw.partners',[['rotate','Rotate each game'],['fixed','Fixed teams']],o.partners),'full')}
+  ${fs('Format',seg('nw.style',[['mix','Mixer'],['ladder','Ladder courts']],o.style)+`<p class="s m" style="margin-top:7px">${styleText(o)}</p>`,'full')}
+  <label class="full">Players${n?' ('+n+' found)':''}<textarea id="nw-people" data-nw="people" placeholder="One per line. Rating and DUPR ID are optional.&#10;Anna Lee, 3.5, AB12CD&#10;&#10;Or paste a PickleballBrackets registration list.">${esc(o.people)}</textarea></label>
+  <div class="full row"><button class="pri" data-a="create">${o.cadence==='once'?'Create event':'Create league'}</button><button class="lite" data-a="home">Cancel</button></div></div>
+  ${o.cadence==='once'?'<div></div>':`<div class="box"><h3>${all.length} nights, ending ${E.fmt(all[all.length-1],{weekday:undefined,year:'numeric'})}</h3><p class="s m" style="margin:6px 0 12px">Tap a date you can't play, such as a holiday. The season gets one more night at the end.</p><div class="dates">${show.map(x=>`<button data-a="skip" data-d="${x}" class="${o.skip.includes(x)?'no':''}" aria-pressed="${o.skip.includes(x)}">${E.fmt(x)}</button>`).join('')}</div></div>`}</div>`;
+}
+const styleText=o=>o.style==='ladder'?(o.partners==='fixed'?'Teams play a round robin in small pools. Top teams move up a pool for the next night, bottom teams move down.':'Four or five to a court, everyone partners everyone. Winners move up a court for the next night, last place moves down.'):(o.partners==='fixed'?'Each team meets the opponents it has played least, all season long.':'New partners and opponents every round, with as few repeats as possible across the whole season.');
+
+function strip(L){const c=night(L),t=E.today();return L.nights.length<2?'':`<div class="strip" id="strip">${L.nights.map(n=>`<button data-a="night" data-id="${n.id}" class="${n===c?'on':''} ${n.status==='off'?'off':''} ${n.date===t?'tn':''}" ${n===c?'aria-current="true"':''}><b>${E.fmt(n.date,{weekday:undefined})}</b><small>${n.status==='off'?'Off':n.date===t?'Tonight':n.status==='done'?'Final':'Night '+E.nightNo(L,n)}</small></button>`).join('')}</div>`}
+function vNight(L){
+  const n=night(L);if(!n)return'<p>No nights yet. Add one on the Schedule tab.</p>';
+  if(n.status==='off')return`<h2>${E.fmt(n.date,{weekday:'long',month:'long'})} is off</h2><p style="margin:10px 0 16px">Nothing is played this night and it doesn't count in the standings.</p><button data-a="nstat" data-v="open">Bring it back</button>`;
+  const title=`<h2>${L.cadence==='once'?esc(E.fmt(n.date,{weekday:'long',month:'long'})):'Night '+E.nightNo(L,n)+', '+E.fmt(n.date,{weekday:'long',month:'long'})}</h2>`;
+  if(!n.m.length)return title+checkIn(L,n);
+  const fl=E.floor(L,n),left=n.m.filter(m=>!E.played(m)).length,rs=E.roundsOf(n),tab=nightTable(L,n);
+  return `<div class="row noprint" style="margin-bottom:16px"><div class="x">${title}<p class="m">${left?pl(n.m.length-left,'game')+' in, '+left+' to go':'All '+n.m.length+' games are in'}</p></div>${n.status==='done'?'<button data-a="nstat" data-v="open">Reopen</button>':`<button class="${left?'':'go'}" data-a="finish" ${left&&n.m.some(E.played)?`data-c="Finish with ${left} unplayed?"`:''} ${n.m.some(E.played)?'':'disabled'}>Finish night</button>`}</div>
+  ${n.status==='done'?recapHTML(L,n):fl.length?`<div class="courts noprint">${fl.map(f=>courtHTML({live:!f.wait,attr:`data-a="score" data-id="${f.m.id}"`,title:'Court '+f.ct,sub:'Round '+f.m.r+(f.m.grp?', '+(fixed(L)?'pool ':'ladder court ')+f.m.grp:''),a:f.m.a.map(nm),b:f.m.b.map(nm),foot:f.wait?'Waiting for court '+f.wait:'Enter score'})).join('')}</div>`:`<div class="note"><b>Every game has a score.</b> Finish the night to lock in standings${n.courts&&n.courts.length>1?' and court moves':''}, or add more games below.</div>`}
+  <div class="two"><section><h2>Games</h2>${n.status==='open'?'<p class="s m noprint" style="margin-bottom:12px">Tap two names in the same round to swap them.</p>':''}<div class="rds">${rs.map(r=>roundHTML(L,n,r)).join('')}</div></section>
+  <div><section><h2>${n.date===E.today()?'Tonight':'This night'}</h2>${tab.length?table(tab,'Points',true):'<p class="m">Results show here after the first score.</p>'}</section>${n.status==='open'?`<section class="noprint"><h2>Change the night</h2>${changeHTML(L,n)}</section>`:''}</div></div>`;
+}
+function roundHTML(L,n,r){
+  const ms=n.m.filter(m=>m.r===r).sort((a,b)=>a.ct-b.ct),sit=E.sitting(L,n,r),f=fixed(L),pk=k=>ui.pick===k?'pk':'';
+  const side=(m,s,w)=>{const done=E.played(m)||n.status!=='open';return `<div class="tm ${w===s?'win':''}">${f?(done?`<span class="nm">${m[s].map(x=>esc(nm(x))).join(' &amp; ')}</span>`:`<button class="nm ${pk(m.id+'|'+s)}" data-a="pick" data-k="${m.id}|${s}">${m[s].map(x=>esc(nm(x))).join(' &amp; ')}</button>`):m[s].map((x,i)=>done?`<span class="nm">${esc(nm(x))}</span>`:`<button class="nm ${pk(m.id+'|'+s+'|'+i)}" data-a="pick" data-k="${m.id}|${s}|${i}">${esc(nm(x))}</button>`).join('<span class="m">&amp;</span>')}</div>`};
+  return `<div><h3>Round ${r}</h3>${ms.map(m=>{const w=E.played(m)?E.result(m).w:'';return `<div class="gm">${side(m,'a',w)}<button class="sc" data-a="score" data-id="${m.id}" aria-label="Score, court ${m.ct}, round ${r}">${E.played(m)?esc(score(m)):'Court '+m.ct}</button>${side(m,'b',w)}</div>`}).join('')}${sit.length?`<p class="s m" style="margin-top:4px">Sitting: ${sit.map(u=>n.status==='open'?`<button class="nm ${pk('sit|'+u)}" data-a="pick" data-k="sit|${u}">${esc(uName(L,u))}</button>`:esc(uName(L,u))).join(', ')}</p>`:''}</div>`;
+}
+function fit(L,n){
+  const u=E.units(L,n).length,sz=fixed(L)?2:4;if(u<sz)return fixed(L)?'Check in at least 2 full teams.':'Check in at least 4 players.';
+  const c=Math.min(+L.courts,Math.floor(u/sz)),sit=u-c*sz,what=fixed(L)?'team':'player';
+  if(L.style==='ladder'){const g=E.groupSizes(u,fixed(L),L);return pl(g.length,fixed(L)?'pool':'ladder court')+' of '+[...new Set(g)].join(' and ')+' '+what+'s.'+(g.length>+L.courts&&!fixed(L)?' That is more than your '+pl(+L.courts,'court')+', so some courts take turns.':'')}
+  return pl(c,'court')+' in use, '+(sit?pl(sit,what)+' sitting each round':'nobody sits')+', about '+Math.round(c*sz*L.rounds/u*10)/10+' games each.';
+}
+function peopleHTML(L,n){
+  const by=(a,b)=>nm(a.p).localeCompare(nm(b.p)),act=L.members.filter(m=>!m.gone),btn=m=>{const i=E.isIn(L,n,m.p);return `<button class="${i?'in':''}" aria-pressed="${i}" data-a="rsvp" data-id="${m.p}"><span>${esc(nm(m.p))}</span><span class="s">${i?'In':'Out'}</span></button>`};
+  const reg=act.filter(m=>!m.sub).sort(by),sub=act.filter(m=>m.sub).sort(by);
+  const need=fixed(L)?L.teams.filter(t=>!t.gone).map(t=>[t,[t.a,t.b].filter(p=>!E.isIn(L,n,p))]).filter(x=>x[1].length):[];
+  const used=new Set(L.teams.filter(t=>!t.gone).flatMap(t=>[t.a,t.b]));
+  return `<div class="ppl">${reg.map(btn).join('')}</div>${sub.length?`<h3 style="margin:18px 0 8px">Subs</h3><div class="ppl">${sub.map(btn).join('')}</div>`:''}
+  ${need.length?`<h3 style="margin:18px 0 4px">Teams missing someone</h3>${need.map(([t,o])=>o.map(p=>{const v=((n.subs||{})[t.id]||{})[p]||'';return `<div class="li"><span class="x"><b>${esc(uName(L,t.id))}</b><br><span class="s m">${v?'Substitute in for '+esc(nm(p)):esc(nm(p))+' is out. The team sits out unless someone fills in.'}</span></span><select data-sub="${t.id}|${p}" id="sub-${t.id}-${p}" aria-label="Substitute for ${esc(nm(p))}"><option value="">No substitute</option>${act.filter(m=>!used.has(m.p)||m.p===v).map(m=>`<option value="${m.p}" ${m.p===v?'selected':''}>${esc(nm(m.p))}</option>`).join('')}</select></div>`}).join('')).join('')}`:''}
+  <form class="row" data-f="walkin" style="margin-top:14px"><input id="walk" class="x" placeholder="Add a ${fixed(L)?'substitute':'walk-in'} by name" aria-label="Add someone by name" autocomplete="off"><button>Add as sub</button></form>`;
+}
+function checkIn(L,n){
+  if(!L.members.some(m=>!m.gone))return `<div class="box" style="margin-top:14px"><h3>Add your players first</h3><p style="margin:8px 0 14px">Paste a list, or type names one at a time.</p><button class="pri" data-a="tab" data-t="players">Go to players</button></div>`;
+  if(fixed(L)&&!L.teams.some(t=>!t.gone))return `<div class="box" style="margin-top:14px"><h3>Make your teams first</h3><p style="margin:8px 0 14px">Pair players by hand, by rating, or paste teams.</p><button class="pri" data-a="tab" data-t="players">Go to teams</button></div>`;
+  const u=E.units(L,n).length;
+  return `<div class="two" style="margin-top:16px"><div><h3 style="margin-bottom:10px">Who's in? ${u} ${fixed(L)?'teams':'players'} ready</h3>${peopleHTML(L,n)}</div>
+  <div class="box"><h3 style="margin-bottom:12px">Set up the night</h3><div class="form">${fs('Format',seg('L.style',[['mix','Mixer'],['ladder','Ladder courts']],L.style),'full')}<label>Courts<input type="number" id="ci-c" data-l="courts" min="1" max="40" value="${L.courts}"></label><label>Rounds<input type="number" id="ci-r" data-l="rounds" min="1" max="30" value="${L.rounds}"></label></div>
+  <p style="margin:14px 0">${fit(L,n)}</p><button class="go" style="width:100%;min-height:54px;font-size:18px" data-a="build">Build the night</button>
+  <details style="margin-top:10px"><summary>Add results you already have</summary>${importHTML()}</details></div></div>`;
+}
+const importHTML=()=>`<div class="row"><label class="btn" style="color:inherit;font-size:16px;font-weight:600">DUPR match CSV<input type="file" id="fRes" accept=".csv,text/csv" hidden></label>${inClaude?'<label class="btn" style="color:inherit;font-size:16px;font-weight:600">Read a screenshot<input type="file" id="fShot" accept="image/*" multiple hidden></label>':''}</div><p class="s m" style="margin-top:6px">Games go into this night. New names join as players.</p>`;
+function changeHTML(L,n){
+  const last=Math.max(...E.roundsOf(n)),free=E.roundsOf(n).find(r=>n.m.filter(m=>m.r>=r).every(m=>!E.played(m)));
+  return `<details><summary>Someone arrived or left</summary>${peopleHTML(L,n)}<p class="s m" style="margin:12px 0">Then rebuild the rounds that haven't started. Scored games never change.</p><div class="row"><label>Rebuild from<select id="rbFrom">${(free?E.roundsOf(n).filter(r=>r>=free):[]).map(r=>`<option value="${r}">Round ${r}</option>`).join('')||`<option value="${last+1}">Round ${last+1}</option>`}</select></label><button class="pri" data-a="rebuild" style="align-self:end">Rebuild</button></div></details>
+  <details><summary>Add more games</summary><div class="form"><label>Rounds<input type="number" id="addN" min="1" max="15" value="1"></label><button data-a="more" data-v="mix">Mixer rounds</button><button data-a="more" data-v="pool">Re-pool by results</button><button data-a="addgame" class="full">Pick one game by hand</button></div><p class="s m" style="margin-top:8px">Re-pool groups the top together, the middle together, and so on, using tonight's results.</p></details>
+  <details><summary>Add results you already have</summary>${importHTML()}</details>
+  <div class="row" style="margin-top:8px">${inClaude?'':'<button data-a="print">Print the sheet</button>'}<button data-a="clear" class="bad" data-c="${n.m.some(E.played)?'Erase all scores?':'Clear the games?'}">Start this night over</button></div>`;
+}
+function recapText(L,n){
+  const T=nightTable(L,n),mv=moves(L,n),nx=nextOf(L,n),st=seasonRows(L).filter(r=>r.rank).slice(0,5),nmz=a=>a.map(([x])=>uName(L,x)).join(', ');
+  return [`${L.name}${L.cadence==='once'?'':', night '+E.nightNo(L,n)} (${E.fmt(n.date)})`,'',...T.slice(0,L.cadence==='once'?99:5).map(r=>`${r.rank}. ${r.name}  ${r.wl}, ${r.d}`),
+    ...(mv&&L.cadence!=='once'?['','Moving up: '+(nmz(mv.up)||'nobody'),'Moving down: '+(nmz(mv.dn)||'nobody')]:[]),...(L.cadence==='once'?[]:['','Season so far',...st.map(r=>`${r.rank}. ${r.name}  ${r.pts}${L.rank==='pct'?'':' pts'} (${r.wl})`)]),...(nx?['',`Next night: ${whenText(L,nx)}${L.location?', '+L.location:''}`]:[])].join('\n');
+}
+function recapHTML(L,n){return `<div class="two noprint"><div class="box"><h3 style="margin-bottom:10px">Send this to your group</h3><pre>${esc(recapText(L,n))}</pre></div><div class="form"><button class="pri full" data-a="recap">Copy the recap</button><button class="full" data-a="dupr1" data-id="${n.id}">Save the DUPR file</button>${nextOf(L,n)?`<button class="full" data-a="night" data-id="${nextOf(L,n).id}">Go to ${E.fmt(nextOf(L,n).date)}</button>`:'<button class="full" data-a="tab" data-t="finals">Set up finals</button>'}</div></div>`}
+
+function vTable(L){
+  const f=fixed(L),by=f&&ui.by==='players'?'players':undefined,rows=seasonRows(L,by),k=L.nights.filter(E.held).length,o=L.style==='ladder'&&L.cadence!=='once'&&k?E.ladderOrder(L,null,E.ratingMap(L,S.players)):null;
+  if(!rows.length)return'<p>Add players and the standings start here.</p>';
+  return `<div class="two"><div><div class="row" style="margin-bottom:12px"><h2 class="x">After ${pl(k,'night')}</h2>${f?seg('ui.by',[['units','Teams'],['players','Players']],ui.by):''}<button data-a="copytable">Copy</button></div>${table(rows,L.rank==='pct'?'Win %':'Points',true)}
+  <p class="s m" style="margin-top:12px">${L.rank==='pct'?'Ranked by win rate, then point difference per game. People with few games rank below the rest.':`A win is worth ${L.pw}, a loss ${L.pl}${+L.pa?', showing up '+L.pa:''}. ${+L.drop?`Everyone's worst or missed ${pl(+L.drop,'night')} don't count. `:''}Ties go to win rate, then point difference per game.`} Arrows compare with the night before.</p></div>
+  <div>${o?`<section style="margin-top:0"><h2>Ladder for next night</h2>${E.groupSizes(o.length,f,L).reduce((a,s)=>{a.push(o.slice(a.p,a.p+=s));return a},Object.assign([],{p:0})).map((g,i)=>`<div class="li"><b style="flex:0 0 76px">${f?'Pool':'Court'} ${i+1}</b><span class="x">${g.map(x=>esc(uName(L,x))).join(', ')}</span></div>`).join('')}<p class="s m">If everyone shows up. People who miss a night keep their place.</p></section>`:''}${heat(L)}</div></div>`;
+}
+function heat(L){
+  const f=fixed(L),ids=(f?L.teams.filter(t=>!t.gone).map(t=>t.id):L.members.filter(m=>!m.gone&&!m.sub).map(m=>m.p)).slice(0,32),{pc,oc}=E.meetings(L);if(ids.length<4||!Object.keys(oc).length)return'';
+  const C=f||ui.heat==='opp'?oc:pc,mx=Math.max(1,...Object.values(C));
+  return `<section><h2>${f?'Who has met whom':ui.heat==='opp'?'Who has faced whom':'Who has partnered whom'}</h2>${f?'':seg('ui.heat',[['part','Partners'],['opp','Opponents']],ui.heat||'part')}<div class="scroll" style="margin-top:10px"><table class="heat"><thead><tr><th></th>${ids.map((_,i)=>`<th>${i+1}</th>`).join('')}</tr></thead><tbody>${ids.map((a,i)=>`<tr><th>${i+1} ${esc(f?uName(L,a):short(nm(a)))}</th>${ids.map(b=>{const c=C[E.K(a,b)]||0;return a===b?'<td></td>':`<td style="background:${c?`color-mix(in srgb,var(--court) ${35+65*c/mx}%,var(--soft));color:#fff`:'var(--soft)'}">${c||''}</td>`}).join('')}</tr>`).join('')}</tbody></table></div></section>`;
+}
+function vPlayers(L){
+  const act=L.members.filter(m=>!m.gone).sort((a,b)=>(a.sub?1:0)-(b.sub?1:0)||nm(a.p).localeCompare(nm(b.p))),gone=L.members.filter(m=>m.gone),f=fixed(L),teams=L.teams.filter(t=>!t.gone),used=new Set(teams.flatMap(t=>[t.a,t.b])),free=act.filter(m=>!m.sub&&!used.has(m.p)),R=E.ratingMap(L,S.players),opt=free.map(m=>`<option value="${m.p}">${esc(nm(m.p))}</option>`).join('');
+  const known=S.players.filter(p=>!E.member(L,p.id)&&!!p.demo===!!L.demo);
+  return `${f?`<h2>${pl(teams.length,'team')}</h2><div style="margin:10px 0 18px">${teams.map(t=>`<div class="li"><span class="x"><b>${esc(uName(L,t.id))}</b> <span class="m">${R[t.id]?R[t.id].toFixed(2):''}</span></span><button data-a="who" data-id="${t.id}">Details</button><button class="lite bad" data-a="tdel" data-id="${t.id}" data-c="Split them up?">Split up</button></div>`).join('')||'<p class="m">No teams yet.</p>'}</div>
+  ${free.length?`<div class="box" style="margin-bottom:30px"><h3>${pl(free.length,'player')} without a partner</h3><p class="m" style="margin:4px 0 12px">${free.map(m=>esc(nm(m.p))).join(', ')}</p><div class="form"><label>Partner 1<select id="pA"><option value="">Choose</option>${opt}</select></label><label>Partner 2<select id="pB"><option value="">Choose</option>${opt}</select></label><button data-a="pair">Make team</button></div><div class="row" style="margin-top:14px"><button data-a="autopair" data-v="bal">Pair strongest with weakest</button><button data-a="autopair" data-v="sim">Pair similar ratings</button><button data-a="autopair" data-v="list">Pair in list order</button></div></div>`:''}`:''}
+  <div class="two"><div><h2>${pl(act.filter(m=>!m.sub).length,'regular')}, ${pl(act.filter(m=>m.sub).length,'sub')}</h2><div style="margin-top:10px">${act.map(m=>{const p=P(m.p)||{};return `<div class="li"><span class="x"><button class="nm" style="font-weight:600;font-size:17px" data-a="who" data-id="${m.p}">${esc(nm(m.p))}</button><br><span class="s m">${p.rating?(+p.rating).toFixed(2)+', ':''}${p.dupr?'DUPR '+esc(p.dupr):'<span class="bad">no DUPR ID</span>'}</span></span><button data-a="mrole" data-id="${m.p}">${m.sub?'Sub':'Regular'}</button><button data-a="edit" data-id="${m.p}">Edit</button></div>`}).join('')||'<p class="m">Nobody yet. Paste a list to begin.</p>'}</div>
+  ${gone.length?`<details><summary>${pl(gone.length,'player')} left the league</summary>${gone.map(m=>`<div class="li"><span class="x">${esc(nm(m.p))}</span><button data-a="mback" data-id="${m.p}">Bring back</button></div>`).join('')}</details>`:''}</div>
+  <div class="box"><h3>Add players</h3><textarea id="paste" style="margin:10px 0" aria-label="Players to add" placeholder="${f?'Teams, one per line:&#10;Anna Lee / Sam Ortiz&#10;&#10;Or players, one per line:':'One per line:'}&#10;Anna Lee, 3.5, AB12CD&#10;&#10;Or paste a PickleballBrackets registration list."></textarea><div class="row"><button class="pri" data-a="addmany">Add</button><button data-a="addmany" data-v="sub">Add as subs</button><label class="btn" style="color:inherit;font-size:16px;font-weight:600">From a file<input type="file" id="fPeople" accept=".csv,.txt" hidden></label></div>
+  ${known.length?`<label style="margin-top:18px">Someone from another league<select id="known" data-known><option value="">Choose</option>${known.sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label>`:''}</div></div>`;
+}
+function vDates(L){
+  return `<div class="row"><h2 class="x">${esc(E.cadenceText(L))}${L.time?', '+E.timeText(L.time):''}</h2><button data-a="copydates">Copy the dates</button><button data-a="ics">Calendar file</button></div><div style="margin:14px 0">${L.nights.map(n=>{const go=n.m.some(E.played);return `<div class="li"><b style="flex:0 0 74px">${n.status==='off'?'Off':'Night '+E.nightNo(L,n)}</b><span class="x"><input type="date" id="d-${n.id}" data-date="${n.id}" value="${n.date}" aria-label="Date of this night"> <span class="m">${E.fmt(n.date,{month:undefined,day:undefined,weekday:'long'})}</span></span>${n.status==='off'?`<button data-a="nstat2" data-id="${n.id}" data-v="open">Bring back</button><button class="lite bad" data-a="ndel" data-id="${n.id}" data-c="Delete it?">Delete</button>`:n.status==='done'?'<span class="good">Finished</span>':go?'<span>In progress</span>':`<button data-a="push" data-id="${n.id}">Skip and push back</button><button class="lite" data-a="nstat2" data-id="${n.id}" data-v="off">Cancel night</button>`}<button data-a="night" data-id="${n.id}">Open</button></div>`}).join('')}</div>
+  <button data-a="addnight">Add a night at the end</button><p class="s m" style="margin-top:12px">Skip and push back moves this night and every later one to the next league date, so the season keeps its length. Cancel night drops it.</p>`;
+}
+function vFinals(L){
+  const F=L.finals,n=E.standings(L).filter(r=>r.rank&&r.g&&!r.gone).length,cap=fixed(L)?n:Math.floor(n/2),sizes=[2,3,4,6,8,12,16].filter(x=>x<=cap);
+  if(!F)return `<h2>Finals</h2><p style="margin:10px 0 16px;max-width:64ch">${fixed(L)?'The top teams in the standings are seeded into a bracket.':'The top players are paired up, first with last, second with second last, then seeded into a bracket.'}</p>${sizes.length?`<div class="row"><label>Teams in the bracket<select id="fSize">${sizes.map(x=>`<option ${x===Math.min(4,sizes[sizes.length-1])?'selected':''}>${x}</option>`).join('')}</select></label><button class="pri" data-a="mkfinals" style="align-self:end">Build the bracket</button></div>`:'<p class="m">Play some games first. The standings decide the seeds.</p>'}`;
+  const v=E.bracket(F),fin=v[v.length-1][0],t=x=>x.p.map(p=>esc(nm(p))).join(' &amp; '),gs=(x,i)=>x.g.map(g=>g[i]).join(' ');
+  const line=(x,s,i)=>{const T=x[s];return `<span class="${x.w===s?'w':''}">${T?`<span style="padding:0;display:inline">${T.seed}. ${t(T)}</span><b>${esc(gs(x,i))}</b>`:x.bye?'Bye':'To be decided'}</span>`};
+  return `${fin.win?`<div class="champ">Champions<b>${t(fin.win)}</b></div>`:''}<div class="row" style="margin-bottom:16px"><h2 class="x">Finals</h2><label>Date<input type="date" id="fDate" data-fdate value="${F.date}"></label><button class="bad" data-a="rmfinals" data-c="Clear the bracket?" style="align-self:end">Clear the bracket</button></div>
+  <div class="bk">${v.map((rd,r)=>`<div><h3>${E.roundName(r,v.length)}</h3>${rd.map(x=>`<button class="bm" ${x.a&&x.b?`data-a="fscore" data-id="${r}-${x.i}"`:'disabled'}>${line(x,'a',0)}${line(x,'b',1)}</button>`).join('')}</div>`).join('')}</div>`;
+}
+const dupState=(L,n,rows)=>!n.dupr?'<span>Not saved yet</span>':n.dupr.split('|')[1]===E.stamp(rows)?`<span class="good">Saved ${esc(E.fmt(n.dupr.split('|')[0]))}</span>`:'<span class="bad">Changed since you saved it</span>';
+function duprSets(L){const o=L.nights.filter(n=>n.status!=='off').map(n=>({k:n.id,o:n,t:L.cadence==='once'?'Event':'Night '+E.nightNo(L,n),date:n.date,rows:E.nightRows(n)}));if(L.finals)o.push({k:'finals',o:L.finals,t:'Finals',date:L.finals.date,rows:E.finalRows(L.finals)});return o.filter(x=>x.rows.length)}
+function vDupr(L){
+  const sets=duprSets(L);if(!sets.length)return'<h2>DUPR</h2><p style="margin-top:10px">Played games show up here, ready to import.</p>';
+  const ids=[...new Set(sets.flatMap(s=>s.rows.flatMap(r=>r.a.concat(r.b))))],miss=ids.filter(i=>!(P(i)||{}).dupr),odd=sets.flatMap(s=>s.rows.flatMap(r=>r.g.map(g=>[s,r,E.checkScore(L,g)]).filter(x=>x[2]))),unsent=sets.filter(s=>!s.o.dupr||s.o.dupr.split('|')[1]!==E.stamp(s.rows));
+  return `<div class="row"><h2 class="x">${pl(sets.reduce((t,s)=>t+s.rows.length,0),'match').replace('matchs','matches')} for DUPR</h2>${unsent.length?`<button class="pri" data-a="duprall">Save ${unsent.length===sets.length?'everything':'what is new'}</button>`:''}</div>
+  <div style="margin:14px 0">${sets.map(s=>`<div class="li"><span class="x"><b>${s.t}, ${E.fmt(s.date)}</b><br><span class="s">${pl(s.rows.length,'game')}. ${dupState(L,s.o,s.rows)}</span></span><button data-a="dupr1" data-id="${s.k}">Save file</button><button class="lite" data-a="duprcopy" data-id="${s.k}">Copy</button></div>`).join('')}</div>
+  ${miss.length?`<section><h2>${pl(miss.length,'player')} missing a DUPR ID</h2><p class="m">DUPR can't match these people without one.</p>${miss.map(i=>`<div class="li"><span class="x">${esc(nm(i))}</span><input data-dupr="${i}" id="du-${i}" placeholder="DUPR ID" aria-label="DUPR ID for ${esc(nm(i))}" style="width:140px"></div>`).join('')}</section>`:''}
+  ${odd.length?`<section><h2>Scores worth checking</h2>${odd.slice(0,12).map(([s,r,w])=>`<div class="li"><span class="x">${s.t}: ${r.a.concat(r.b).map(x=>esc(nm(x))).join(', ')}</span><span class="bad">${esc(w)}</span></div>`).join('')}</section>`:''}
+  <section><div class="form"><label>Event name shown in DUPR<input id="dn" data-l="duprName" value="${esc(L.duprName)}" placeholder="${esc(L.name)}"></label><label>Most matches per file<input type="number" min="1" id="dmax" data-l="perFile" value="${L.perFile||''}" placeholder="No limit"></label></div><p class="s m" style="margin-top:8px">Forfeits and unplayed games are left out. Set a limit if DUPR refuses a big file.</p></section>`;
+}
+function vRules(L){
+  const num=(k,l,a)=>`<label>${l}<input type="number" id="r-${k}" data-l="${k}" value="${L[k]}" ${a||'min="0"'}></label>`,once=L.cadence==='once';
+  return `<div class="two"><div><h2>League</h2><div class="form" style="margin:12px 0 30px"><label class="full">Name<input id="r-name" data-l="name" value="${esc(L.name)}"></label>${fs('How often',seg('L.cadence',Object.entries(E.CADENCE),L.cadence),'full')}
+  <label>First night<input type="date" id="r-start" data-l="start" value="${L.start}"></label>${L.cadence==='twice'?`<label>Second night<select id="r-gap" data-l="gap">${[1,2,3,4,5,6].map(g=>`<option value="${g}" ${g===+L.gap?'selected':''}>${E.DAYS[(E.dow(L.start)+g)%7]}</option>`).join('')}</select></label>`:''}<label>Start time<input type="time" id="r-time" data-l="time" value="${L.time}"></label>${num('mins','Minutes','min="15" step="15"')}<label class="full">Location<input id="r-loc" data-l="location" value="${esc(L.location)}" placeholder="City, ST"></label><p class="s m full">Changing how often or the first night re-dates only nights that haven't been played.</p></div>
+  <h2>Play</h2><div class="form" style="margin:12px 0 30px">${fs('Partners',L.nights.some(E.held)?`<p>${fixed(L)?'Fixed teams':'Rotate each game'}. This is locked once games are played.</p>`:seg('L.partners',[['rotate','Rotate each game'],['fixed','Fixed teams']],L.partners),'full')}${fs('Format',seg('L.style',[['mix','Mixer'],['ladder','Ladder courts']],L.style)+`<p class="s m" style="margin-top:7px">${styleText(L)}</p>`,'full')}${num('courts','Courts','min="1" max="40"')}${num('rounds','Rounds a night','min="1" max="30"')}${L.style==='ladder'?num('move',fixed(L)?'Teams that move':'Players that move','min="1" max="3"')+(fixed(L)?num('poolSize','Teams in a pool','min="3" max="8"'):''):''}</div>
+  <h2>Scoring</h2><div class="form" style="margin:12px 0">${num('playTo','Games to','min="1"')}${num('winBy','Win by','min="1" max="2"')}${fs('Match',seg('L.bo',[[1,'One game'],[3,'Best of 3']],L.bo))}${fs('Type',seg('L.scoreType',[['SIDEOUT','Side-out'],['RALLY','Rally']],L.scoreType))}${fs('Rank the season by',seg('L.rank',[['pts','League points'],['pct','Win rate']],L.rank),'full')}${L.rank==='pts'?num('pw','Points for a win')+num('pl','Points for a loss')+num('pa','Points for showing up')+num('drop','Nights to drop'):''}</div>${L.rank==='pts'&&!once?'<p class="s m">Dropping a night or two keeps people who travel in the race.</p>':''}</div>
+  <div><h2>Players follow along</h2><p style="margin:10px 0 12px">${inClaude?'Share this page with view access from its Share menu. Players who are signed in to Claude see live courts, results and standings, and can\'t change anything. DUPR IDs and ratings stay with you.':'The TV screen works here. The live phone board needs the version of this page that runs in Claude.'}</p><button data-a="tv">Open the TV screen</button>
+  ${once?'':'<section><h2>Next season</h2><p style="margin:10px 0 12px">Same players and rules, new dates, everyone starts from where they finished.</p><button data-a="season">Start the next season</button></section>'}
+  <section><h2>Backup</h2><p id="stat" style="margin:10px 0 12px">${esc(statusText())}</p><div class="row"><button data-a="backup">Download backup</button><button class="bad" data-a="dellg" data-c="Delete ${esc(L.name)}?">Delete this ${once?'event':'league'}</button></div></section></div></div>`;
+}
+
+/* ===================== dialogs ===================== */
+let sd=null;/* score entry: {kind,id,bo,g,w} */
+function scoreDlg(){
+  const L=lg(),names=sd.names,t=+L.playTo,by=+L.winBy,i=sd.g.length,low=Array.from({length:Math.max(1,t-by+1)},(_,x)=>x),ot=by>1?[0,1,2,3,4].map(x=>[t+1+x,t-1+x]):[];
+  const w=sd.w!==null&&sd.w!==undefined;
+  dlg(`<div class="row"><h2 class="x">${sd.bo>1?'Game '+(i+1)+': who won?':'Who won?'}</h2><button class="lite" data-a="close">Close</button></div>${sd.g.length?`<p style="margin-top:6px">So far: ${sd.g.map(g=>g.join('–')).join(', ')}</p>`:''}
+  <div class="wh">${['a','b'].map(s=>`<button data-a="sw" data-v="${s}" class="${sd.w===s?'on':''}" aria-pressed="${sd.w===s}">${names[s].map(esc).join('<br>')}</button>`).join('')}</div>
+  ${w?`<p style="margin-bottom:8px;font-weight:600">Final score</p><div class="ch10">${low.slice().reverse().map(x=>`<button data-a="sl" data-v="${t}-${x}">${t}–${x}</button>`).join('')}${ot.map(o=>`<button data-a="sl" data-v="${o.join('-')}">${o.join('–')}</button>`).join('')}</div>`:''}
+  <form data-f="score" class="row" style="margin-top:16px"><label class="x">${esc(names.a.map(x=>x.split(' ')[0]).join(' & '))}<input type="number" id="sA" min="0" max="99" inputmode="numeric"></label><label class="x">${esc(names.b.map(x=>x.split(' ')[0]).join(' & '))}<input type="number" id="sB" min="0" max="99" inputmode="numeric"></label><button style="align-self:end">Save typed score</button></form>
+  <div class="row" style="margin-top:14px">${sd.had||sd.g.length?'<button data-a="sclear">Clear the score</button>':''}${sd.kind==='m'&&w?`<button data-a="sff">Win by forfeit</button>`:''}${sd.kind==='m'?'<button class="lite bad" data-a="sdel" data-c="Remove this game?">Remove game</button>':''}</div>`);
+}
+function openScore(kind,id){
+  const L=lg();if(kind==='m'){const m=night(L).m.find(x=>x.id===id);sd={kind,id,bo:+L.bo,g:[],w:null,had:E.played(m),names:{a:m.a.map(nm),b:m.b.map(nm)}}}
+  else{const[r,i]=id.split('-').map(Number),x=E.bracket(L.finals)[r][i];sd={kind,id,bo:+L.bo,g:[],w:null,had:x.g.length>0,names:{a:x.a.p.map(nm),b:x.b.p.map(nm)}}}
+  scoreDlg();
+}
+function commit(g,ff){
+  const L=lg();closeDlg();
+  if(sd.kind==='f'){E.setFinal(L.finals,sd.id,g);save(g.length?'Score saved.':'Score cleared.');return}
+  const n=night(L),m=n.m.find(x=>x.id===sd.id);m.g=g;m.t=Date.now();if(ff)m.ff=ff;else delete m.ff;save(g.length||ff?'Score saved.':'Score cleared.');
+}
+function oneGame(a,b){
+  if(a===b)return toast('A game can\'t end in a tie.');sd.g.push([a,b]);
+  const w=sd.g.filter(g=>g[0]>g[1]).length,l=sd.g.length-w;if(sd.bo===1||w>1||l>1)return commit(sd.g);sd.w=null;scoreDlg();
+}
+function whoDlg(id){
+  const L=lg(),team=fixed(L)&&E.teamOf(L,id),by=team?undefined:'players',st=E.standings(L,by),r=st.find(x=>x.id===id),p=P(id)||{},teams=!!team;
+  const V={};L.nights.filter(E.held).forEach(n=>n.m.filter(E.played).forEach(m=>{const w=E.result(m).w;['a','b'].forEach(s=>{const o=s==='a'?'b':'a';if(teams?m['t'+s]!==id:!m[s].includes(id))return;
+    const add=(k,x)=>{const v=V[k+x]||(V[k+x]={k,x,w:0,l:0});w===s?v.w++:w&&v.l++};if(teams)add('o',m['t'+o]);else{m[s].filter(x=>x!==id).forEach(x=>add('p',x));m[o].forEach(x=>add('o',x))}})}));
+  const list=(k,t)=>{const a=Object.values(V).filter(v=>v.k===k).sort((x,y)=>(y.w+y.l)-(x.w+x.l)||y.w-x.w);return a.length?`<section><h3>${t}</h3>${a.map(v=>`<div class="li"><span class="x">${esc(teams?uName(L,v.x):nm(v.x))}</span><b>${v.w}–${v.l}</b></div>`).join('')}</section>`:''};
+  dlg(`<div class="row"><h2 class="x">${esc(teams?uName(L,id):nm(id))}</h2><button class="lite" data-a="close">Close</button></div><p class="m">${teams?'':[p.rating?'Rating '+(+p.rating).toFixed(2):'',p.dupr?'DUPR '+esc(p.dupr):''].filter(Boolean).join(', ')}</p>
+  ${r&&r.g?`<p style="margin-top:10px">${r.rank?'Number '+r.rank+'. ':''}${r.w} won, ${r.l} lost, ${sgn(r.d)} points across ${pl(r.nights,'night')}.</p><section><h3>Night by night</h3>${r.by.map(b=>{const n=L.nights.find(x=>x.id===b.n);return `<div class="li"><span class="x">${E.fmt(n.date)}${r.dropped.includes(b.n)?' <span class="m">(dropped)</span>':''}</span><span>${b.w}–${b.l}, ${sgn(b.d)}</span><b style="min-width:52px;text-align:right">${+b.pts.toFixed(1)} pts</b></div>`}).join('')}</section>${list('p','With each partner')}${list('o','Against')}`:'<p style="margin-top:10px">No games yet.</p>'}`);
+}
+function editDlg(id){const p=P(id);dlg(`<form data-f="edit" data-id="${id}"><h2>Edit player</h2><div class="form" style="margin:14px 0"><label class="full">Name<input id="e-n" required value="${esc(p.name)}"></label><label>DUPR ID<input id="e-d" value="${esc(p.dupr)}"></label><label>Rating<input id="e-r" type="number" step="0.001" min="1" max="8" value="${p.rating||''}"></label></div><div class="row"><button class="pri">Save</button><button type="button" data-a="close">Cancel</button><span class="x"></span><button type="button" class="lite bad" data-a="mgone" data-id="${id}" data-c="Remove from league?">Remove from league</button></div></form>`)}
+function gameDlg(){const L=lg(),f=fixed(L),u=f?L.teams.filter(t=>!t.gone).map(t=>[t.id,uName(L,t.id)]):L.members.filter(m=>!m.gone).map(m=>[m.p,nm(m.p)]).sort((a,b)=>a[1].localeCompare(b[1])),s=(i,l)=>`<label>${l}<select id="ag${i}"><option value="">Choose</option>${u.map(x=>`<option value="${x[0]}">${esc(x[1])}</option>`).join('')}</select></label>`;
+  dlg(`<form data-f="game"><h2>Add a game</h2><div class="form" style="margin:14px 0">${f?s(0,'Team A')+s(1,'Team B'):s(0,'Side A, player 1')+s(1,'Side A, player 2')+s(2,'Side B, player 1')+s(3,'Side B, player 2')}<label>Court<input type="number" id="agc" min="1" value="1"></label></div><div class="row"><button class="pri">Add game</button><button type="button" data-a="close">Cancel</button></div></form>`)}
+
+/* ===================== imports ===================== */
+function addMany(L,text,sub){
+  const lines=text.split(/\r?\n/).filter(x=>x.trim()),T=fixed(L)&&!sub?lines.filter(l=>/\s*(\/|&|\+|\band\b)\s*/i.test(l)&&!/,.*,/.test(l)):[];let n=0,t=0;
+  if(T.length&&T.length===lines.length){T.forEach(l=>{const p=l.split(/\s*(?:\/|&|\+|\band\b)\s*/i).filter(Boolean);if(p.length!==2)return;const x=p.map(q=>{const o=E.parsePeople(q)[0];return o&&addPerson(o)});if(!x[0]||!x[1]||x[0]===x[1])return;x.forEach(q=>join(L,q.id));if(mkTeam(L,x[0].id,x[1].id))t++});return pl(t,'team')+' added.'}
+  const ps=E.parsePeople(text),out=ps.filter(p=>p.out).length;ps.filter(p=>!p.out).forEach(p=>{const had=L.members.length;join(L,addPerson(p).id,sub);if(L.members.length>had)n++});
+  return ps.length?pl(n,sub?'sub':'player')+' added'+(out?', '+out+' withdrawn skipped':'')+'.':'I couldn\'t find any names in that.';
+}
+function mkTeam(L,a,b){if(L.teams.some(t=>!t.gone&&[t.a,t.b].some(x=>x===a||x===b)))return false;const old=L.teams.find(t=>t.gone&&E.K(t.a,t.b)===E.K(a,b));if(old)delete old.gone;else L.teams.push({id:E.uid('t'),a,b});return true}
+/* games: [{ps:[4 people],g}] into one night, skipping exact repeats */
+function addResults(L,n,games,loose){
+  const sig=(a,b,g)=>E.K(E.K(...a)+':'+g.map(x=>x[0]),E.K(...b)+':'+g.map(x=>x[1])),have=new Set(n.m.filter(m=>m.g.length).map(m=>sig(m.a,m.b,m.g)));let k=0,dup=0;
+  games.forEach(o=>{const ids=o.ps.map(p=>((loose&&E.findPerson(S.players.filter(x=>E.member(L,x.id)),p.name))||addPerson(p)).id);if(new Set(ids).size<4)return;const a=ids.slice(0,2),b=ids.slice(2);
+    if(o.g.length&&have.has(sig(a,b,o.g))){dup++;return}ids.forEach(i=>{join(L,i);n.in[i]=true});
+    let r=1;while(n.m.some(m=>m.r===r&&m.a.concat(m.b).some(i=>ids.includes(i))))r++;const m={id:E.uid('m'),r,ct:n.m.filter(x=>x.r===r).length+1,a,b,g:o.g};
+    if(fixed(L))[['ta',a],['tb',b]].forEach(([s,q])=>{let t=L.teams.find(x=>E.K(x.a,x.b)===E.K(...q));if(!t){t={id:E.uid('t'),a:q[0],b:q[1]};if(L.teams.some(x=>!x.gone&&[x.a,x.b].some(y=>q.includes(y))))t.gone=true;L.teams.push(t)}m[s]=t.id});
+    n.m.push(m);if(o.g.length)have.add(sig(a,b,o.g));k++});
+  return pl(k,'game')+' added'+(dup?', '+dup+' already here':'')+'.';
+}
+async function openFile(file){
+  const t=await file.text();
+  try{
+    if(/^\s*\{/.test(t)){const o=JSON.parse(t);
+      if(o.v===2&&Array.isArray(o.leagues)){const have=new Set(S.leagues.map(l=>l.id));let k=0;o.players.forEach(p=>{if(!P(p.id))S.players.push(p)});o.leagues.forEach(l=>{if(have.has(l.id))S.leagues=S.leagues.filter(x=>x.id!==l.id);S.leagues.push(l);k++});return save(pl(k,'league')+' restored from the backup.')}
+      if(o.v===1&&Array.isArray(o.matches)&&Array.isArray(o.players)){const L=E.fromEventRunner(o,addPerson);L.at=Date.now();S.leagues.push(L);go(L.id);return save('Event Runner backup opened.')}
+      throw 0}
+    const ms=/playera1/i.test(t.slice(0,400))?E.parseMatches(t):[];if(!ms.length)throw 0;
+    const ds=[...new Set(ms.map(m=>E.isISO(m.date)?m.date:E.today()))].sort(),L=E.newLeague({name:ms[0].event||'Imported event',cadence:'once',start:ds[0],location:ms[0].location,scoreType:ms[0].scoreType==='RALLY'?'RALLY':'SIDEOUT',duprName:ms[0].event,at:Date.now()});
+    L.nights=ds.map(E.newNight);if(ds.length>1)L.cadence='weekly';ds.forEach((d,i)=>{addResults(L,L.nights[i],ms.filter(m=>(E.isISO(m.date)?m.date:E.today())===d));if(d<E.today())L.nights[i].status='done'});S.leagues.push(L);go(L.id);save(pl(ms.length,'game')+' opened.');
+  }catch(e){toast('That file isn\'t a backup or a DUPR match CSV.')}
+}
+async function readShot(files){
+  let ask=null;try{ask=await claude.use('sample');const l=ask&&await ask.limits();if(!l||!l.images)ask=null}catch(e){ask=null}
+  if(!ask)return toast('Reading screenshots isn\'t available here.');toast('Reading the screenshot…');
+  try{
+    const r=await ask('Read these screenshots from a pickleball event. Reply with one JSON object only: {"matches":[{"a":["First Last","First Last"],"b":["First Last","First Last"],"scoreA":11,"scoreB":3}]}. Write names as "First Last". Use null scores for games without one. Leave out anything you cannot read. Never invent names or scores.',{images:files,modelTier:'default',cache:false});
+    const j=JSON.parse(r.text.slice(r.text.indexOf('{'),r.text.lastIndexOf('}')+1)),ok=(j.matches||[]).filter(m=>m&&[m.a,m.b].every(x=>Array.isArray(x)&&x.length===2&&x.every(y=>typeof y==='string'&&y.trim())));
+    if(!ok.length)return toast('I couldn\'t find doubles games in that image.');
+    shot=ok.map(m=>({ps:m.a.concat(m.b).map(name=>({name})),g:m.scoreA==null||m.scoreB==null||isNaN(+m.scoreA)||isNaN(+m.scoreB)?[]:[[+m.scoreA,+m.scoreB]]}));const L=lg(),kn=S.players.filter(x=>E.member(L,x.id));
+    const w=p=>{const f=E.findPerson(kn,p.name);return f?esc(f.name):'<b>'+esc(p.name)+'</b>'};
+    dlg(`<h2>Found ${pl(shot.length,'game')}</h2><p class="m" style="margin:6px 0 10px">Check them first. Names in bold are new to this league.</p>${shot.map(m=>`<div class="li"><span class="x">${w(m.ps[0])} &amp; ${w(m.ps[1])} vs ${w(m.ps[2])} &amp; ${w(m.ps[3])}</span><b>${m.g.length?m.g[0].join('–'):'No score'}</b></div>`).join('')}<div class="row" style="margin-top:14px"><button class="pri" data-a="shotok">Add these games</button><button data-a="close">Discard</button></div>`);
+  }catch(e){toast(e&&e.code==='rate_limited'?'Too many requests. Try again in a minute.':'I couldn\'t read that screenshot.')}
+}
+let shot=null;
+
+/* ===================== demo ===================== */
+function demo(){
+  const F='Avery Blake Casey Devon Ellis Frankie Gray Harper Indigo Jordan Kendall Logan Morgan Noel Oakley Parker Quinn Reese Skyler Tatum'.split(' '),X='Abbott Bishop Calder Dalton Easton Fielding Garner Holloway Irving Jennings Keller Lowell Mercer Nolan Osborn Pierce Quimby Rowland Sutter Thatcher'.split(' ');
+  const ps=F.map((f,i)=>({id:E.uid('p'),name:f+' '+X[i],dupr:'DEMO'+(10+i),ext:'',rating:+(4.3-i*.085).toFixed(2),demo:true}));S.players.push(...ps);
+  const mk=(o,list,done)=>{const step=o.cadence==='weekly'?7:14,L=E.newLeague(Object.assign({start:E.addDays(E.today(),-step*done),count:8,location:'Demo City, TX',demo:true,at:Date.now()+done},o));L.members=list.map(p=>({p:p.id}));if(o.partners==='fixed')for(let i=0;i<16;i+=2)L.teams.push({id:E.uid('t'),a:list[i].id,b:list[15-i].id});L.teams=L.teams.filter((t,i,a)=>a.findIndex(z=>E.K(z.a,z.b)===E.K(t.a,t.b))===i);
+    const R=E.ratingMap(L,ps),fill=m=>{const s=x=>x.reduce((t,i)=>t+R[i],0),p=1/(1+Math.exp(-(s(m.a)-s(m.b))*1.6)),lo=Math.min(9,Math.floor(Math.random()*8)+2);m.g=[Math.random()<p?[11,lo]:[lo,11]]};
+    L.nights.forEach((n,i)=>{if(i>done)return;if(i<done&&i%2)n.in[list[(i*5)%list.length].id]=false;E.build(L,n,ps);n.m.forEach(m=>{if(i<done||m.r<=2||(m.r===3&&m.ct===1))fill(m)});if(i<done)n.status='done'});S.leagues.push(L)};
+  mk({name:'Demo Weekly Ladder',cadence:'weekly',style:'ladder',courts:4,rounds:6,drop:1},ps.slice(0,18),4);
+  mk({name:'Demo Biweekly Teams',cadence:'biweekly',partners:'fixed',courts:4,rounds:4},ps.slice(0,16),3);
+  save('Demo leagues added.');
+}
+
+/* ===================== render ===================== */
+const TABS=[['night','Night'],['table','Standings'],['players','Players'],['dates','Schedule'],['finals','Finals'],['dupr','DUPR'],['rules','Settings']];
+function go(id){ui.lid=id;ui.tab='night';ui.nid=null;ui.pick=null;ui.view=null}
+function render(){
+  pendingRender=false;keepUi();document.body.classList.toggle('tv',!!ui.tv);
+  const hd=$('#hd'),v=$('#view'),L=lg(),a=document.activeElement,fid=a&&a.id&&v.contains(a)?a.id:null,fv=fid?a.value:'';let s0=null,s1=null;if(fid)try{s0=a.selectionStart;s1=a.selectionEnd}catch(e){}
+  const H=(t,s,x,n)=>`<div class="wrap"><div class="top"><div>${x||''}<h1>${esc(t)}</h1>${s?`<p>${esc(s)}</p>`:''}</div>${n||''}</div>`;
+  if(mode==='wait'&&!slow&&!S.leagues.length){hd.innerHTML=H('League night','')+'<div style="height:16px"></div></div>';v.innerHTML='<p class="m">Opening your leagues…</p>';return}
+  if(mode==='board'||(mode==='wait'&&slow&&!S.leagues.length)){
+    const bs=(boards||[]).slice().sort((x,y)=>(y.at||0)-(x.at||0)),d=bs.find(b=>b.id===ui.bid)||bs[0];
+    hd.innerHTML=H(d?d.name:'League night',d?d.when+(d.loc?', '+d.loc:''):'')+(bs.length>1?`<nav>${bs.map(b=>`<button data-a="bopen" data-id="${esc(b.id)}" aria-selected="${b===d}">${esc(b.name)}</button>`).join('')}</nav>`:'<div style="height:16px"></div>')+'</div>';
+    v.innerHTML=d?boardHTML(d):`<p>${boards?'No league has been posted here yet. This page updates by itself.':'This is taking a while. Check that you are signed in to Claude.'}</p>${boards?'':'<p style="margin-top:14px"><button data-a="organizer">I run the league, open the tools</button></p>'}`;
+  }else if(ui.view==='new'&&nw){hd.innerHTML=H(nw.cadence==='once'?'New event':'New league','','<button class="back" data-a="home">All leagues</button>')+'<div style="height:16px"></div></div>';v.innerHTML=vNew()}
+  else if(!L){hd.innerHTML=H('League night','Weekly, biweekly or one day. Check in, play, done.','',hist.length?'<button class="hb" data-a="undo">Undo</button>':'')+'<div style="height:18px"></div></div>';v.innerHTML=vHome()}
+  else if(ui.tv){hd.innerHTML=H(L.name,E.cadenceText(L),'','<div class="row"><button class="hb" data-a="full">Full screen</button><button class="hb" data-a="tv">Close</button></div>')+'<div style="height:16px"></div></div>';v.innerHTML=boardHTML(boardData(L))}
+  else{
+    const st=$('#strip'),sx=st?st.scrollLeft:-1,nx=($('#hd nav')||{}).scrollLeft||0;
+    hd.innerHTML=H(L.name,E.cadenceText(L)+(L.time?', '+E.timeText(L.time):'')+(L.location?', '+L.location:''),'<button class="back" data-a="home">All leagues</button>',`<div class="row"><button class="hb" data-a="undo" ${hist.length?'':'disabled'}>Undo</button><button class="hb" data-a="tv">TV screen</button></div>`)+(ui.tab==='night'?strip(L):'')+`<nav>${TABS.filter(t=>t[0]!=='dates'||L.cadence!=='once'||L.nights.length>1).map(t=>`<button data-a="tab" data-t="${t[0]}" aria-selected="${ui.tab===t[0]}">${t[0]==='players'&&fixed(L)?'Teams':t[1]}</button>`).join('')}</nav></div>`;
+    $('#hd nav').scrollLeft=nx;const s2=$('#strip');if(s2){if(sx>=0)s2.scrollLeft=sx;const on=s2.querySelector('.on');if(on&&(sx<0||ui.jump))s2.scrollLeft=on.offsetLeft-s2.offsetLeft-60;ui.jump=false}
+    const open=$$('#view details').map(d=>d.open);
+    v.innerHTML=(L.demo?demoNote():'')+({night:vNight,table:vTable,players:vPlayers,dates:vDates,finals:vFinals,dupr:vDupr,rules:vRules}[ui.tab]||vNight)(L);
+    if(render.key===ui.tab+ui.nid)$$('#view details').forEach((d,i)=>{d.open=!!open[i]});render.key=ui.tab+ui.nid;
+  }
+  if(fid){const f=document.getElementById(fid);if(f){if(/INPUT|TEXTAREA/.test(f.tagName)&&f.value!==fv&&f.type!=='file')f.value=fv;f.focus({preventScroll:true});if(s0!==null)f.setSelectionRange(s0,s1);else if(f.type==='number')f.select()}}
+}
+const top0=()=>window.scrollTo(0,0);
+
+/* ===================== actions ===================== */
+const setLeague=(L,k,v)=>{
+  if(['courts','rounds','mins','playTo','winBy','bo','pw','pl','pa','drop','move','poolSize','gap','perFile'].includes(k))v=v===''?(k==='perFile'?'':E.DEF[k]):Math.max(['pw','pl','pa','drop'].includes(k)?0:1,+v||0);
+  if(k==='start'&&!E.isISO(v))return;if(k==='name'&&!String(v).trim())return;L[k]=v;if(['cadence','start','gap'].includes(k))E.redate(L);
+};
+const A={
+  undo,close:closeDlg,home(){ui.lid=null;ui.view=null;ui.tv=false;render();top0()},open(b){go(b.dataset.id);render();top0()},
+  tab(b){ui.tab=b.dataset.t;ui.pick=null;render();top0()},night(b){ui.nid=b.dataset.id;ui.tab='night';ui.pick=null;ui.jump=true;render();top0()},
+  new(b){newForm(b.dataset.k);top0()},demo,undemo(){S.leagues=S.leagues.filter(l=>!l.demo);S.players=S.players.filter(p=>!p.demo);if(!lg())ui.lid=null;save('Demo removed.')},
+  skip(b){const d=b.dataset.d;nw.skip=nw.skip.includes(d)?nw.skip.filter(x=>x!==d):nw.skip.concat(d);render()},
+  create(){const o=nw,{people,...r}=o;r.name=r.name.trim()||E.DAYS[E.dow(o.start)]+' '+(o.style==='ladder'?'Ladder':'Night')+' League';r.at=Date.now();
+    if(o.skip.length&&o.cadence!=='once')r.start=E.makeDates(o.start,o.cadence,1,o.gap,o.skip)[0];const L=E.newLeague(r);S.leagues.push(L);const msg=people.trim()?addMany(L,people):'';nw=null;go(L.id);save(L.name+' is ready. '+msg);top0()},
+  seg(b){const[o,k]=b.dataset.k.split('.'),v=b.dataset.v;if(o==='ui'){ui[k]=v;render()}else if(o==='nw'){nw[k]=v;if(k==='cadence')nw.count=v==='biweekly'?6:v==='twice'?12:8;render()}else{setLeague(lg(),k,v);save()}},
+  rsvp(b){const L=lg(),n=night(L),id=b.dataset.id;n.in[id]=!E.isIn(L,n,id);E.relineup(L,n);save()},
+  build(){const L=lg(),n=night(L),r=E.build(L,n,S.players);if(r.err)return toast(r.err);save(pl(r.n,'game')+' ready.'+(r.short?' Some courts have more than 5 people, so more of them sit.':''));top0()},
+  rebuild(){const L=lg(),n=night(L),r=E.build(L,n,S.players,{from:+$('#rbFrom').value,rounds:Math.max(+L.rounds,n.plan||0)});if(r.err)return toast(r.err);save('Rebuilt from round '+r.start+'.')},
+  more(b){const L=lg(),n=night(L),p=b.dataset.v==='pool',N=+$('#addN').value||1;if(p&&!n.m.some(E.played))return toast('Enter some scores first.');const r=E.build(L,n,S.players,{from:Math.max(...E.roundsOf(n))+1,add:true,rounds:N,style:p?'ladder':'mix',regroup:p});if(r.err)return toast(r.err);save(pl(r.n,'game')+' added.')},
+  addgame:gameDlg,print(){window.print()},clear(){const n=night(lg());n.m=[];n.courts=null;n.status='open';save('Night cleared.')},
+  pick(b){const L=lg(),n=night(L),k=b.dataset.k;if(!ui.pick){ui.pick=k;render();return toast('Now tap who to swap with.')}const e=E.swap(L,n,0,ui.pick,k);ui.pick=null;if(e){render();if(e!=='same')toast(e)}else save('Swapped.')},
+  score(b){openScore('m',b.dataset.id)},fscore(b){openScore('f',b.dataset.id)},
+  sw(b){sd.w=b.dataset.v;scoreDlg()},sl(b){const[h,l]=b.dataset.v.split('-').map(Number);sd.w==='a'?oneGame(h,l):oneGame(l,h)},sclear(){commit([])},sff(){commit([],sd.w)},sdel(){const n=night(lg());n.m=n.m.filter(m=>m.id!==sd.id);closeDlg();save('Game removed.')},
+  finish(){const L=lg(),n=night(L);n.m=n.m.filter(E.played);n.status='done';ui.nid=n.id;save('Night finished.');top0()},
+  nstat(b){const n=night(lg());ui.nid=n.id;n.status=b.dataset.v;save()},nstat2(b){lg().nights.find(n=>n.id===b.dataset.id).status=b.dataset.v;save()},
+  push(b){const L=lg();E.pushBack(L,b.dataset.id)?save('Pushed back.'):toast('That night already has scores.')},ndel(b){const L=lg();L.nights=L.nights.filter(n=>n.id!==b.dataset.id);save('Night deleted.')},addnight(){E.addNight(lg());save('Night added.')},
+  recap(){copy(recapText(lg(),night(lg())),'Recap copied. Paste it in your group chat.')},
+  copytable(){const L=lg();copy(L.name+'\n'+seasonRows(L,ui.by==='players'?'players':undefined).filter(r=>r.rank).map(r=>`${r.rank}. ${r.name}  ${r.pts}${L.rank==='pct'?'':' pts'} (${r.wl}, ${r.d})`).join('\n'),'Standings copied.')},
+  copydates(){const L=lg();copy(L.name+'\n'+E.cadenceText(L)+(L.time?', '+E.timeText(L.time):'')+(L.location?', '+L.location:'')+'\n\n'+L.nights.map(n=>E.fmt(n.date)+(n.status==='off'?': no play':'')).join('\n'),'Dates copied.')},
+  async ics(){const L=lg();if(await saveFile(L.name.replace(/[^\w -]/g,'')+'.ics',E.ics(L)))toast('Calendar file saved.')},
+  who(b){whoDlg(b.dataset.id)},edit(b){editDlg(b.dataset.id)},
+  mrole(b){const m=E.member(lg(),b.dataset.id);if(m.sub)delete m.sub;else m.sub=true;save()},mback(b){delete E.member(lg(),b.dataset.id).gone;save()},
+  mgone(b){const L=lg(),id=b.dataset.id,used=L.nights.some(n=>n.m.some(m=>m.a.concat(m.b).includes(id)));if(used)E.member(L,id).gone=true;else L.members=L.members.filter(m=>m.p!==id);L.teams.forEach(t=>{if(t.a===id||t.b===id)t.gone=true});closeDlg();save('Removed. Their results stay.')},
+  addmany(b){const t=$('#paste').value;if(!t.trim())return toast('Paste or type some names first.');const m=addMany(lg(),t,b.dataset.v==='sub');$('#paste').value='';document.activeElement.blur();save(m)},
+  pair(){const a=$('#pA').value,b=$('#pB').value;if(!a||!b||a===b)return toast('Pick two different players.');mkTeam(lg(),a,b);save('Team made.')},
+  autopair(b){const L=lg(),used=new Set(L.teams.filter(t=>!t.gone).flatMap(t=>[t.a,t.b])),v=b.dataset.v;let f=L.members.filter(m=>!m.gone&&!m.sub&&!used.has(m.p)).map(m=>m.p);if(v!=='list')f.sort((x,y)=>(P(y).rating||0)-(P(x).rating||0));let k=0;while(f.length>1){const x=f.shift(),y=v==='bal'?f.pop():f.shift();if(mkTeam(L,x,y))k++}save(pl(k,'team')+' made.'+(f.length?' '+nm(f[0])+' has no partner yet.':''))},
+  tdel(b){const L=lg(),t=E.teamOf(L,b.dataset.id);if(L.nights.some(n=>n.m.some(m=>m.ta===t.id||m.tb===t.id)))t.gone=true;else L.teams=L.teams.filter(x=>x!==t);save('Team split up.')},
+  mkfinals(){const L=lg(),F=E.makeFinals(L,+$('#fSize').value);if(!F)return toast('Not enough players with results.');L.finals=F;save('Bracket built.')},rmfinals(){lg().finals=null;save('Bracket cleared.')},
+  dupr1(b){const L=lg(),s=duprSets(L).filter(x=>x.k===b.dataset.id);if(!s.length)return toast('No scored games to save.');saveDupr(L,s)},
+  duprall(){const L=lg();saveDupr(L,duprSets(L).filter(s=>!s.o.dupr||s.o.dupr.split('|')[1]!==E.stamp(s.rows)))},
+  duprcopy(b){const L=lg(),s=duprSets(L).find(x=>x.k===b.dataset.id);copy(E.toCSV(L,s.rows,S.players),'CSV copied.')},
+  async backup(){if(await saveFile('league night backup '+E.today()+'.json',JSON.stringify(S)))toast('Backup saved.')},
+  dellg(){const id=ui.lid;S.leagues=S.leagues.filter(l=>l.id!==id);ui.lid=null;save('League deleted.');top0()},
+  season(){const L=lg(),N=E.nextSeason(L,E.nextDate(L.cadence,L.gap,L.nights.map(n=>n.date).sort()),S.players);N.at=Date.now();S.leagues.push(N);go(N.id);ui.tab='dates';save(N.name+' created. Check the dates.');top0()},
+  tv(){ui.tv=!ui.tv;if(!ui.tv&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});render();top0()},full(){const p=document.documentElement.requestFullscreen;if(p)p.call(document.documentElement).catch(()=>toast('Full screen is blocked here.'));else toast('Full screen is not available here.')},
+  shotok(){const L=lg(),n=night(L);closeDlg();save(addResults(L,n,shot,true));shot=null},bopen(b){ui.bid=b.dataset.id;render()},organizer(){mode='org';render();if(DB)connect()}
+};
+async function saveDupr(L,sets){
+  const rows=sets.flatMap(s=>s.rows),k=+L.perFile||rows.length,parts=Math.ceil(rows.length/k),nm0=(L.name+' DUPR '+(sets.length===1?sets[0].date:E.today())).replace(/[^\w -]/g,'');
+  for(let i=0;i<parts;i++)if(!await saveFile(nm0+(parts>1?' part '+(i+1)+' of '+parts:'')+'.csv',E.toCSV(L,rows.slice(i*k,(i+1)*k),S.players)))return;
+  sets.forEach(s=>{const o=s.k==='finals'?L.finals:L.nights.find(n=>n.id===s.k);if(o)o.dupr=E.today()+'|'+E.stamp(s.rows)});save(pl(parts,'file')+' saved. Upload to DUPR next.',true);
+}
+document.addEventListener('click',e=>{
+  if(e.target===$('#dlg'))return closeDlg();
+  const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
+  if(b.dataset.c&&!b.dataset.sure){const t=b.innerHTML;b.dataset.sure=1;b.textContent=b.dataset.c;setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.innerHTML=t}},4000);return}
+  const f=A[b.dataset.a];if(f)f(b);
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target,k=f.dataset.f,L=lg();
+  if(k==='walkin'){const v=$('#walk').value.trim();if(!v)return;const o=E.parsePeople(v)[0];if(!o)return toast('Type a full name.');const n=night(L),p=E.findPerson(S.players.filter(x=>E.member(L,x.id)),o.name)||addPerson(o);join(L,p.id,true);n.in[p.id]=true;$('#walk').value='';save(p.name+' is in.')}
+  if(k==='score'){const a=$('#sA').value,b=$('#sB').value;if(a===''||b==='')return toast('Enter both scores.');oneGame(+a,+b)}
+  if(k==='edit'){const p=P(f.dataset.id),d=$('#e-d').value.trim().toUpperCase(),o=d&&S.players.find(x=>x!==p&&x.dupr===d);if(o)return toast(o.name+' already has that DUPR ID.');p.name=$('#e-n').value.trim()||p.name;p.dupr=d;p.rating=+$('#e-r').value||null;closeDlg();save('Player saved.')}
+  if(k==='game'){const n=night(L),v=(fixed(L)?[0,1]:[0,1,2,3]).map(i=>$('#ag'+i).value);if(v.some(x=>!x)||new Set(v).size<v.length)return toast('Pick '+(fixed(L)?'two different teams.':'four different players.'));
+    const T=i=>E.teamOf(L,v[i]),line=t=>E.lineup(L,n,t)||[t.a,t.b],a=fixed(L)?line(T(0)):v.slice(0,2),b=fixed(L)?line(T(1)):v.slice(2);let r=1;while(n.m.some(m=>m.r===r&&(E.played(m)||m.a.concat(m.b).some(x=>a.concat(b).includes(x)))))r++;
+    const m={id:E.uid('m'),r,ct:+$('#agc').value||1,a,b,g:[]};if(fixed(L)){m.ta=v[0];m.tb=v[1]}n.m.push(m);closeDlg();save('Game added to round '+r+'.')}
+});
+document.addEventListener('change',e=>{
+  const t=e.target,d=t.dataset,L=lg(),file=t.files&&t.files[0];
+  if(d.nw){nw[d.nw]=t.type==='number'?E.clamp(+t.value||1,1,60):t.value;if(d.nw==='start'&&!E.isISO(t.value))nw.start=E.today();if(d.nw!=='people'&&d.nw!=='name')nw.skip=['start','count','gap'].includes(d.nw)&&d.nw!=='count'?[]:nw.skip;setTimeout(render)}
+  else if(d.l){setLeague(L,d.l,t.value);setTimeout(save)}
+  else if(d.sub){const n=night(L),[tid,p]=d.sub.split('|');n.subs=n.subs||{};const s=n.subs[tid]=n.subs[tid]||{};if(t.value){s[p]=t.value;n.in[t.value]=true}else delete s[p];const k=E.relineup(L,n);save(t.value?nm(t.value)+' is in for '+nm(p)+'.'+(k?' '+pl(k,'game')+' updated.':''):'')}
+  else if(d.date){const n=L.nights.find(x=>x.id===d.date);if(E.isISO(t.value)){n.date=t.value;L.nights.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);save('Date moved.')}}
+  else if('fdate' in d){if(E.isISO(t.value)){L.finals.date=t.value;save()}}
+  else if(d.dupr){const v=t.value.trim().toUpperCase(),o=S.players.find(x=>x.dupr&&x.dupr===v);if(o)return toast(o.name+' already has that DUPR ID.');P(d.dupr).dupr=v;setTimeout(save)}
+  else if('known' in d){if(t.value){join(L,t.value);save(nm(t.value)+' added.')}}
+  else if(t.id==='fOpen'&&file)openFile(file);
+  else if(t.id==='fPeople'&&file)file.text().then(x=>save(addMany(L,x)));
+  else if(t.id==='fRes'&&file)file.text().then(x=>{const ms=/playera1/i.test(x.slice(0,400))?E.parseMatches(x):[];if(!ms.length)return toast('That isn\'t a DUPR match CSV.');save(addResults(L,night(L),ms))});
+  else if(t.id==='fShot'&&file)readShot([...t.files]);
+  if(t.type==='file')t.value='';
+});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='me'){ui.me=t.value;render()}else if(t.dataset.nw==='people'||t.dataset.nw==='name')nw[t.dataset.nw]=t.value});
+document.addEventListener('focusout',()=>{if(pendingRender)setTimeout(()=>{if(pendingRender)softRender()},50)});
+/* If the page is republished while open, put the organizer back where they were. */
+const hot=inClaude&&claude.hot;
+const boot=d=>{if(d&&d.ui)Object.assign(ui,d.ui);if(d&&d.nw)nw=d.nw;if(ui.view==='new'&&!nw)ui.view=null;ui.pick=null;render();if(d&&d.text)Object.keys(d.text).forEach(k=>{const f=document.getElementById(k);if(f)f.value=d.text[k]});connect()};
+if(hot&&hot.snapshot)hot.snapshot(()=>({ui,nw,text:Object.fromEntries(['paste','walk'].map(i=>[i,($('#'+i)||{}).value]).filter(x=>x[1]))}));
+if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data);
+}
