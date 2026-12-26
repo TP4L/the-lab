@@ -1,5 +1,7 @@
 """Small relay between the board and the three APIs. Keeps the keys off the device.
 
+GET  /     the phone page that relays for the board over Bluetooth
+
 POST /ask  {"bot": "claude" | "chatgpt" | "grok", "question": "..."}
 Header: X-Device-Token
 """
@@ -54,6 +56,16 @@ class Handler(BaseHTTPRequestHandler):
         body = json.dumps({"answer": answer}).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self) -> None:
+        if self.path != "/":
+            return self.reply(404, "Unknown path")
+        body = Path(__file__).with_name("phone.html").read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)

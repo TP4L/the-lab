@@ -1,11 +1,15 @@
 // Three dots on the round screen: Claude, ChatGPT, Grok.
 // Tap a dot to ask the current question. Tap lower down to change the question.
+// Sends through your phone over Bluetooth if it is connected, otherwise over Wi-Fi.
 // Board: Waveshare ESP32-S3-Touch-AMOLED-1.75 (not the 1.75C).
 #include <Arduino.h>
 #include <Wire.h>
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
+#include <BLEDevice.h>
+#include <BLEServer.h>
+#include <BLE2902.h>
 #include "Arduino_GFX_Library.h"
 #include "TouchDrvCSTXXX.hpp"
 #include "pin_config.h"
@@ -72,8 +76,75 @@ void showMessage(const Bot &bot, const String &message) {
   onHome = false;
 }
 
+// ---- Bluetooth: the phone page (server/phone.html) relays to the server ----
+#define BLE_SERVICE "8a7d0001-5d0c-4f7a-9d55-2f6c1b0e7a10"
+#define BLE_ASK     "8a7d0002-5d0c-4f7a-9d55-2f6c1b0e7a10"  // board -> phone
+#define BLE_ANSWER  "8a7d0003-5d0c-4f7a-9d55-2f6c1b0e7a10"  // phone -> board
+
+BLEServer *bleServer;
+BLECharacteristic *askChar;
+QueueHandle_t answerBytes;  // filled by the Bluetooth task, read by loop()
+
+class AnswerCallbacks : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic *characteristic) override {
+    String chunk = characteristic->getValue();
+    for (size_t i = 0; i < chunk.length(); i++) {
+      char c = chunk[i];
+      xQueueSend(answerBytes, &c, 0);
+    }
+  }
+};
+
+void startBluetooth() {
+  answerBytes = xQueueCreate(1024, sizeof(char));
+  BLEDevice::init("AMOLED dots");
+  bleServer = BLEDevice::createServer();
+  bleServer->advertiseOnDisconnect(true);
+  BLEService *service = bleServer->createService(BLE_SERVICE);
+  askChar = service->createCharacteristic(BLE_ASK, BLECharacteristic::PROPERTY_NOTIFY);
+  askChar->addDescriptor(new BLE2902());
+  BLECharacteristic *answerChar = service->createCharacteristic(BLE_ANSWER, BLECharacteristic::PROPERTY_WRITE);
+  answerChar->setCallbacks(new AnswerCallbacks());
+  service->start();
+  BLEAdvertising *advertising = BLEDevice::getAdvertising();
+  advertising->addServiceUUID(BLE_SERVICE);
+  advertising->setScanResponse(true);
+  BLEDevice::startAdvertising();
+}
+
+// Messages are one line each: "id|bot|question" out, "id|answer" back.
+String askPhone(const Bot &bot) {
+  static int requestId = 0;
+  String id = String(++requestId);
+  xQueueReset(answerBytes);
+
+  String message = id + "|" + bot.id + "|" + QUESTIONS[question] + "\n";
+  for (size_t i = 0; i < message.length(); i += 20) {  // 20 bytes fits any phone
+    String chunk = message.substring(i, min(i + 20, (size_t)message.length()));
+    askChar->setValue(chunk);
+    askChar->notify();
+    delay(20);
+  }
+
+  String line;
+  unsigned long started = millis();
+  while (millis() - started < 60000 && bleServer->getConnectedCount() > 0) {
+    char c;
+    if (xQueueReceive(answerBytes, &c, pdMS_TO_TICKS(100)) != pdTRUE) continue;
+    if (c != '\n') {
+      if (line.length() < 600) line += c;
+    } else if (line.startsWith(id + "|")) {
+      return line.substring(id.length() + 1);
+    } else {
+      line = "";  // a late reply to an earlier question
+    }
+  }
+  return "No reply from the phone.";
+}
+
 String askServer(const Bot &bot) {
-  if (WiFi.status() != WL_CONNECTED) return "No Wi-Fi yet. Check secrets.h.";
+  if (bleServer->getConnectedCount() > 0) return askPhone(bot);
+  if (WiFi.status() != WL_CONNECTED) return "Connect your phone, or check Wi-Fi in secrets.h.";
 
   JsonDocument request;
   request["bot"] = bot.id;
@@ -120,7 +191,8 @@ void setup() {
   touch.setMaxCoordinates(LCD_WIDTH, LCD_HEIGHT);
   touch.setMirrorXY(true, true);  // same as Waveshare's LVGL examples
 
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);  // reconnects on its own
+  startBluetooth();
+  if (strlen(WIFI_SSID) > 0) WiFi.begin(WIFI_SSID, WIFI_PASSWORD);  // reconnects on its own
   drawHome();
 }
 

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AMOLED dots relay</title>
+<style>
+  body { font: 18px system-ui, sans-serif; background: #000; color: #eee; max-width: 26rem; margin: 0 auto; padding: 1.5rem; }
+  input, button { font: inherit; width: 100%; box-sizing: border-box; padding: .8rem; margin: .4rem 0; border-radius: .6rem; border: 1px solid #444; background: #111; color: #eee; }
+  button { background: #2a2a2a; }
+</style>
+<h1>AMOLED dots</h1>
+<label>Device token <input id="token" type="password" autocomplete="off"></label>
+<button id="connect">Connect to board</button>
+<p id="status">Keep this page open while you use the board.</p>
+<script>
+const SERVICE = "8a7d0001-5d0c-4f7a-9d55-2f6c1b0e7a10";
+const ASK = "8a7d0002-5d0c-4f7a-9d55-2f6c1b0e7a10";
+const ANSWER = "8a7d0003-5d0c-4f7a-9d55-2f6c1b0e7a10";
+const $ = id => document.getElementById(id);
+const say = text => { $("status").textContent = text; };
+$("token").value = localStorage.getItem("token") || "";
+$("token").onchange = () => localStorage.setItem("token", $("token").value.trim());
+
+async function answer(line, reply) {
+  const [id, bot, ...rest] = line.split("|");
+  say("Asking " + bot + "...");
+  let text;
+  try {
+    const response = await fetch("/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Device-Token": $("token").value.trim() },
+      body: JSON.stringify({ bot, question: rest.join("|") })
+    });
+    text = (await response.json()).answer;
+  } catch (error) {
+    text = "Phone can't reach the server.";
+  }
+  const bytes = new TextEncoder().encode(id + "|" + text + "\n");
+  for (let i = 0; i < bytes.length; i += 20) await reply.writeValueWithResponse(bytes.slice(i, i + 20));
+  say(bot + ": " + text);
+}
+
+$("connect").onclick = async () => {
+  if (!navigator.bluetooth) return say("This browser has no Web Bluetooth. Use Chrome on Android, or the Bluefy browser on iPhone.");
+  try {
+    const device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE] }] });
+    device.addEventListener("gattserverdisconnected", () => say("Disconnected. Tap Connect again."));
+    const service = await (await device.gatt.connect()).getPrimaryService(SERVICE);
+    const ask = await service.getCharacteristic(ASK);
+    const reply = await service.getCharacteristic(ANSWER);
+    let buffer = "";
+    const decoder = new TextDecoder();
+    ask.addEventListener("characteristicvaluechanged", event => {
+      buffer += decoder.decode(event.target.value, { stream: true });
+      let end;
+      while ((end = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, end);
+        buffer = buffer.slice(end + 1);
+        answer(line, reply).catch(error => say("Error: " + error.message));
+      }
+    });
+    await ask.startNotifications();
+    say("Connected. Tap a dot on the board.");
+  } catch (error) {
+    say("Couldn't connect: " + error.message);
+  }
+};
+</script>
+</html>

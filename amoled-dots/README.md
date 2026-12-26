@@ -6,7 +6,7 @@ Text only for now (no microphone or speaker yet).
 
 **Status:** not yet run on a real board.
 
-## 1. Server (your computer, same Wi-Fi as the board)
+## 1. Server (your computer)
 
     cd server
     python3 -m venv .venv && . .venv/bin/activate
@@ -31,6 +31,25 @@ HTTP: run it on your home network only, and don't expose it to the internet.
 6. Upload.
 
 If taps land on the wrong dot, the Serial Monitor prints the coordinates of each tap.
+
+## 3. Through your phone over Bluetooth
+
+The board has Bluetooth Low Energy only, so it can't use the phone's internet by
+itself. A web page on the phone passes each question to the server and the answer
+back. While the phone is connected the board uses it; otherwise it uses Wi-Fi.
+
+- **The page needs an HTTPS address.** Browsers block Bluetooth on the plain
+  `http://192.168...` address. Put the server on an HTTPS host, or behind an HTTPS
+  tunnel, then open that address on the phone. That makes it reachable from the
+  internet, so use a long random `DEVICE_TOKEN` and set spending limits on your
+  API accounts.
+- **Android:** open the address in Chrome. **iPhone:** Safari and Chrome can't do
+  Web Bluetooth; use a browser that can, such as Bluefy.
+- Enter the device token, tap **Connect to board**, and pick *AMOLED dots*.
+  Keep the page open with the screen on.
+
+Anyone nearby could connect to the board while no phone is connected. No keys
+or passwords are sent from it.
 
 ## About your ChatGPT Dot
 
