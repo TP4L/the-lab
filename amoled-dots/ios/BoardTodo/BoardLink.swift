@@ -1,4 +1,5 @@
 import CoreBluetooth
+import UIKit
 
 private let serviceID = CBUUID(string: "8a7d0001-5d0c-4f7a-9d55-2f6c1b0e7a10")
 private let askID = CBUUID(string: "8a7d0002-5d0c-4f7a-9d55-2f6c1b0e7a10")     // board -> phone
@@ -21,10 +22,17 @@ final class BoardLink: NSObject, ObservableObject {
     private var audioID_: String?  // request waiting for audio
     private var audioBytes = 0
     private let transcriber = Transcriber()
+    private var waiting: [[Int16]] = []  // recordings to write down once the app is open again
 
     override init() {
         super.init()
-        central = CBCentralManager(delegate: self, queue: .main)
+        // The restore identifier lets iOS wake the app for the board after closing it to save memory.
+        central = CBCentralManager(delegate: self, queue: .main,
+                                   options: [CBCentralManagerOptionRestoreIdentifierKey: "board"])
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in await self?.writeDownWaiting() }
+        }
         Task { _ = await transcriber.authorize() }
     }
 
@@ -48,7 +56,31 @@ final class BoardLink: NSObject, ObservableObject {
         guard audio.count >= audioBytes else { return }
         let samples = decodeADPCM(audio)
         audioID_ = nil
-        Task { await add(id: id, samples: samples) }
+        inBackground { await self.add(id: id, samples: samples) }
+    }
+
+    /// Asks iOS for time to finish when the app is in the background or the phone is locked.
+    private func inBackground(_ work: @escaping @MainActor () async -> Void) {
+        var task = UIBackgroundTaskIdentifier.invalid
+        task = UIApplication.shared.beginBackgroundTask {
+            UIApplication.shared.endBackgroundTask(task)
+            task = .invalid
+        }
+        Task {
+            await work()
+            try? await Task.sleep(nanoseconds: 2_000_000_000)  // let the reply leave the phone
+            if task != .invalid { UIApplication.shared.endBackgroundTask(task) }
+            task = .invalid
+        }
+    }
+
+    private func writeDownWaiting() async {
+        while let todos, todos.isReady, !waiting.isEmpty {
+            let samples = waiting.removeFirst()
+            if let text = await transcriber.text(from: samples), !text.isEmpty {
+                await todos.add(text)
+            }
+        }
     }
 
     private func add(id: String, samples: [Int16]) async {
@@ -59,6 +91,9 @@ final class BoardLink: NSObject, ObservableObject {
         } else if let text = await transcriber.text(from: samples), !text.isEmpty, let todos {
             await todos.add(text)
             reply = "Added: \(todos.ascii(text))"
+        } else if UIApplication.shared.applicationState != .active {
+            waiting.append(samples)
+            reply = "Heard you. Open the app to add it."
         }
         status = "Connected"
         send("\(id)|\(reply)\n")
@@ -93,8 +128,15 @@ final class BoardLink: NSObject, ObservableObject {
 }
 
 extension BoardLink: @preconcurrency CBCentralManagerDelegate, @preconcurrency CBPeripheralDelegate {
+    func centralManager(_ central: CBCentralManager, willRestoreState state: [String: Any]) {
+        board = (state[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral])?.first
+        board?.delegate = self
+    }
+
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
-        if central.state == .poweredOn { scan() } else { status = "Turn on Bluetooth and allow it for this app." }
+        if central.state == .poweredOn, let board {  // restored by iOS
+            if board.state == .connected { board.discoverServices([serviceID]) } else { central.connect(board) }
+        } else if central.state == .poweredOn { scan() } else { status = "Turn on Bluetooth and allow it for this app." }
     }
 
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
@@ -147,7 +189,7 @@ extension BoardLink: @preconcurrency CBCentralManagerDelegate, @preconcurrency C
             if parts.count == 3, parts[1] == "add", let bytes = Int(parts[2]), bytes > 0, bytes <= 100_000 {
                 expectAudio(id: parts[0], bytes: bytes)
             } else {
-                Task { await handle(line) }
+                inBackground { await self.handle(line) }
             }
         }
     }

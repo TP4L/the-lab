@@ -10,8 +10,10 @@ final class TodoStore: ObservableObject {
     @Published var problem: String?
 
     private var list: EKCalendar?
+    var isReady: Bool { list != nil }
 
     func start() async {
+        if list != nil { return await reload() }
         do {
             guard try await store.requestFullAccessToReminders() else {
                 problem = "Allow Reminders access in Settings."
@@ -68,6 +70,7 @@ final class TodoStore: ObservableObject {
 
     /// One line for the board: items separated by tabs, plain ASCII, kept short.
     func boardText() async -> String {
+        if list == nil { await start() }
         if list == nil { return "Open the app and allow Reminders." }
         await reload()
         if items.isEmpty { return "Nothing to do." }
