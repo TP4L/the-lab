@@ -2,7 +2,9 @@
 
 Claude, ChatGPT and Grok on a Waveshare ESP32-S3-Touch-AMOLED-1.75C (or 1.75).
 Tap a coloured dot to ask the question shown; tap the question to change it.
-Text only for now (no microphone or speaker yet).
+**Hold** a dot and speak to send your own task; the reply is text (no speaker yet).
+Speech is turned into text on your computer by faster-whisper, which downloads a
+model on first run. Voice works over Wi-Fi only.
 
 **Status:** not yet run on a real board.
 
@@ -30,7 +32,9 @@ HTTP: run it on your home network only, and don't expose it to the internet.
    Copy Waveshare's `board_config/pin_config.h` next to it if the IDE can't find it.
 5. Board: *ESP32S3 Dev Module*. USB CDC On Boot: *Enabled*. Flash Size: *32MB* on the 1.75C, *16MB* on the 1.75.
    Partition Scheme: a *3MB APP* option for your flash size. PSRAM: *OPI PSRAM*.
-6. Upload.
+6. Copy `es7210.cpp`, `es7210.h` and `audio_hal.h` from Waveshare's 1.75C
+   `06_ES7210` example into `amoled_dots/`.
+7. Upload.
 
 If taps land on the wrong dot, the Serial Monitor prints the coordinates of each tap.
 

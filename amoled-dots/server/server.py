@@ -2,7 +2,8 @@
 
 GET  /     the phone page that relays for the board over Bluetooth
 
-POST /ask  {"bot": "claude" | "chatgpt" | "grok", "question": "..."}
+POST /ask    {"bot": "claude" | "chatgpt" | "grok", "question": "..."}
+POST /voice?bot=claude   body: 16 kHz 16-bit mono audio
 Header: X-Device-Token
 """
 import hmac
@@ -12,6 +13,7 @@ import sys
 import unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 SYSTEM = ("Your answer is shown on a tiny round watch-sized screen. "
           "Reply in plain ASCII text, no markdown, under 250 characters.")
@@ -52,8 +54,8 @@ def to_screen(text: str) -> str:
 class Handler(BaseHTTPRequestHandler):
     timeout = 15
 
-    def reply(self, status: int, answer: str) -> None:
-        body = json.dumps({"answer": answer}).encode()
+    def reply(self, status: int, answer: str, **extra) -> None:
+        body = json.dumps({"answer": answer, **extra}).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
@@ -71,33 +73,51 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self) -> None:
-        if self.path != "/ask":
+        url = urlsplit(self.path)
+        if url.path not in ("/ask", "/voice"):
             return self.reply(404, "Unknown path")
         token = self.headers.get("X-Device-Token", "")
         if not hmac.compare_digest(token.encode(), os.environ["DEVICE_TOKEN"].encode()):
             return self.reply(401, "Wrong device token")
+        voice = url.path == "/voice"
         try:
             length = int(self.headers.get("Content-Length", 0))
-            if not 0 < length <= 2000:
+            if not 0 < length <= (400_000 if voice else 2000):
                 raise ValueError
-            data = json.loads(self.rfile.read(length))
-            key_name, ask = BOTS[data["bot"]]
-            question = str(data["question"])[:500]
+            body = self.rfile.read(length)
+            if voice:
+                bot = parse_qs(url.query)["bot"][0]
+            else:
+                data = json.loads(body)
+                bot, question = data["bot"], str(data["question"])[:500]
+            key_name, ask = BOTS[bot]
         except (ValueError, KeyError, TypeError):
             return self.reply(400, "Bad request")
         if not os.environ.get(key_name):
             return self.reply(200, f"Not set up: add {key_name} to the server's .env")
+        extra = {}
         try:
+            if voice:
+                import voice as speech  # needs faster-whisper
+                question = speech.transcribe(body[:len(body) // 2 * 2])[:500]
+                if not question:
+                    return self.reply(200, "I didn't hear anything. Hold the dot and speak.")
+                extra["heard"] = to_screen(question)
             answer = to_screen(ask(SYSTEM, question))
         except Exception as error:  # show something on the screen, log the detail here
-            print(f"{data['bot']} failed: {error!r}", file=sys.stderr)
-            return self.reply(502, f"{data['bot']} request failed. See server log.")
-        self.reply(200, answer or "(empty reply)")
-
+            print(f"{bot} failed: {error!r}", file=sys.stderr)
+            return self.reply(502, f"{bot} request failed. See server log.")
+        self.reply(200, answer or "(empty reply)", **extra)
 
 if __name__ == "__main__":
     if os.environ.get("DEVICE_TOKEN", "change-me").startswith("change-me"):
         sys.exit("Set DEVICE_TOKEN in server/.env first.")
     port = int(os.environ.get("PORT", 8787))
+    try:
+        import voice
+        print("Loading the speech model...")
+        voice.load()
+    except Exception as error:
+        print(f"Voice is off: {error!r}", file=sys.stderr)
     print(f"Listening on port {port}")
     ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()

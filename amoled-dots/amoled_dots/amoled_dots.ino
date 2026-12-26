@@ -1,5 +1,7 @@
 // Three dots on the round screen: Claude, ChatGPT, Grok.
-// Tap a dot to ask the current question. Tap lower down to change the question.
+// Tap a dot to ask the current question. Hold a dot and speak to send your own
+// task (Wi-Fi only). Tap lower down to change the question.
+// Copy es7210.cpp, es7210.h and audio_hal.h from Waveshare's ES7210 example here.
 // Sends through your phone over Bluetooth if it is connected, otherwise over Wi-Fi.
 // Board: Waveshare ESP32-S3-Touch-AMOLED-1.75C or 1.75. Use pin_config.h from that board's repo.
 #include <Arduino.h>
@@ -10,6 +12,8 @@
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <BLE2902.h>
+#include <driver/i2s.h>
+#include "es7210.h"
 #include "Arduino_GFX_Library.h"
 #include "TouchDrvCSTXXX.hpp"
 #include "pin_config.h"
@@ -173,15 +177,103 @@ String askServer(const Bot &bot) {
   return result;
 }
 
-// True once per new finger-down.
-bool readTap(int16_t &x, int16_t &y) {
-  static bool wasDown = false;
+// ---- Voice: hold a dot, talk, let go ----
+const int SAMPLE_RATE = 16000, MAX_SECONDS = 10;
+int16_t *recording;  // mono, kept in PSRAM
+
+void startMicrophones() {
+  audio_hal_codec_config_t cfg = {};
+  cfg.adc_input = AUDIO_HAL_ADC_INPUT_ALL;
+  cfg.codec_mode = AUDIO_HAL_CODEC_MODE_ENCODE;
+  cfg.i2s_iface.mode = AUDIO_HAL_MODE_SLAVE;
+  cfg.i2s_iface.fmt = AUDIO_HAL_I2S_NORMAL;
+  cfg.i2s_iface.samples = AUDIO_HAL_16K_SAMPLES;
+  cfg.i2s_iface.bits = AUDIO_HAL_BIT_LENGTH_16BITS;
+  es7210_adc_init(&Wire, &cfg);
+  es7210_adc_config_i2s(cfg.codec_mode, &cfg.i2s_iface);
+  es7210_adc_set_gain((es7210_input_mics_t)(ES7210_INPUT_MIC1 | ES7210_INPUT_MIC2), GAIN_30DB);
+  es7210_adc_ctrl_state(cfg.codec_mode, AUDIO_HAL_CTRL_START);
+
+  i2s_config_t config = {};
+  config.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_RX);
+  config.sample_rate = SAMPLE_RATE;
+  config.bits_per_sample = I2S_BITS_PER_SAMPLE_16BIT;
+  config.channel_format = I2S_CHANNEL_FMT_RIGHT_LEFT;
+  config.communication_format = I2S_COMM_FORMAT_STAND_I2S;
+  config.dma_buf_count = 8;
+  config.dma_buf_len = 256;
+  config.mclk_multiple = I2S_MCLK_MULTIPLE_256;
+  i2s_pin_config_t pins = {};
+  pins.mck_io_num = PIN_ES7210_MCLK;
+  pins.bck_io_num = PIN_ES7210_BCLK;
+  pins.ws_io_num = PIN_ES7210_LRCK;
+  pins.data_out_num = I2S_PIN_NO_CHANGE;
+  pins.data_in_num = PIN_ES7210_DIN;
+  i2s_driver_install(I2S_NUM_1, &config, 0, NULL);
+  i2s_set_pin(I2S_NUM_1, &pins);
+  recording = (int16_t *)ps_malloc(SAMPLE_RATE * MAX_SECONDS * sizeof(int16_t));
+}
+
+// Finger on the glass, ignoring gaps shorter than 150 ms.
+bool fingerDown(int16_t &x, int16_t &y) {
+  static unsigned long lastSeen = 0;
+  static bool down = false;
   int16_t xs[2], ys[2];
-  bool down = touch.getPoint(xs, ys, 2) > 0;
-  bool tapped = down && !wasDown;
-  wasDown = down;
-  if (tapped) { x = xs[0]; y = ys[0]; }
-  return tapped;
+  if (touch.getPoint(xs, ys, 2) > 0) {
+    x = xs[0]; y = ys[0];
+    lastSeen = millis();
+    down = true;
+  } else if (millis() - lastSeen > 150) {
+    down = false;
+  }
+  return down;
+}
+
+// Records until the finger lifts or the buffer is full. Returns the sample count.
+size_t record() {
+  static int16_t stereo[1024];
+  size_t bytes = 0, count = 0;
+  const size_t maxCount = SAMPLE_RATE * MAX_SECONDS;
+  for (int i = 0; i < 8; i++) i2s_read(I2S_NUM_1, stereo, sizeof(stereo), &bytes, pdMS_TO_TICKS(5));  // drop old audio
+  int16_t x, y;
+  while (count < maxCount && fingerDown(x, y)) {
+    i2s_read(I2S_NUM_1, stereo, sizeof(stereo), &bytes, portMAX_DELAY);
+    for (size_t i = 0; i + 1 < bytes / 2 && count < maxCount; i += 2) recording[count++] = stereo[i];
+  }
+  return count;
+}
+
+String askByVoice(const Bot &bot, size_t samples) {
+  if (WiFi.status() != WL_CONNECTED) return "Voice needs Wi-Fi.";
+  HTTPClient http;
+  String url = SERVER_URL;
+  url.replace("/ask", "/voice?bot=" + String(bot.id));
+  if (!http.begin(url)) return "Bad SERVER_URL.";
+  http.setTimeout(60000);
+  http.addHeader("Content-Type", "application/octet-stream");
+  http.addHeader("X-Device-Token", DEVICE_TOKEN);
+  int status = http.POST((uint8_t *)recording, samples * sizeof(int16_t));
+  String result = "Can't reach the server (" + String(status) + ").";
+  if (status > 0) {
+    JsonDocument response;
+    if (!deserializeJson(response, http.getString()) && response["answer"].is<const char *>()) {
+      result = response["answer"].as<const char *>();
+      if (response["heard"].is<const char *>()) {
+        String heard = response["heard"].as<const char *>();
+        if (heard.length() > 60) heard = heard.substring(0, 57) + "...";
+        result = "\"" + heard + "\"  >  " + result;
+      }
+    }
+  }
+  http.end();
+  return result;
+}
+
+const Bot *dotAt(int16_t x, int16_t y) {
+  for (const Bot &bot : BOTS) {
+    if (abs(x - bot.x) <= 60 && abs(y - DOT_Y) <= 70) return &bot;
+  }
+  return nullptr;
 }
 
 void setup() {
@@ -195,28 +287,42 @@ void setup() {
   touch.setMaxCoordinates(LCD_WIDTH, LCD_HEIGHT);
   touch.setMirrorXY(true, true);  // same as Waveshare's LVGL examples
 
+  startMicrophones();
   startBluetooth();
   if (strlen(WIFI_SSID) > 0) WiFi.begin(WIFI_SSID, WIFI_PASSWORD);  // reconnects on its own
   drawHome();
 }
 
 void loop() {
-  int16_t x, y;
-  if (readTap(x, y)) {
+  static bool pressed = false;
+  static unsigned long pressedAt = 0;
+  static int16_t startX = 0, startY = 0;
+  int16_t x = startX, y = startY;
+  bool down = fingerDown(x, y);
+
+  if (down && !pressed) {
+    pressed = true;
+    pressedAt = millis();
+    startX = x; startY = y;
     Serial.printf("tap %d,%d\n", x, y);
+  } else if (down && onHome && millis() - pressedAt > 450 && dotAt(startX, startY)) {
+    const Bot &bot = *dotAt(startX, startY);  // held on a dot: record
+    showMessage(bot, "Listening... let go when done.");
+    size_t samples = record();
+    showMessage(bot, "Thinking...");
+    showMessage(bot, askByVoice(bot, samples));
+    while (fingerDown(x, y)) delay(20);
+    pressed = false;
+  } else if (!down && pressed) {  // short tap
+    pressed = false;
     if (!onHome) {
       drawHome();
-    } else if (y > 290) {
+    } else if (startY > 290) {
       question = (question + 1) % QUESTION_COUNT;
       drawHome();
-    } else {
-      for (const Bot &bot : BOTS) {
-        if (abs(x - bot.x) <= 60 && abs(y - DOT_Y) <= 70) {
-          showMessage(bot, "Thinking...");
-          showMessage(bot, askServer(bot));
-          break;
-        }
-      }
+    } else if (const Bot *bot = dotAt(startX, startY)) {
+      showMessage(*bot, "Thinking...");
+      showMessage(*bot, askServer(*bot));
     }
   }
   delay(20);
