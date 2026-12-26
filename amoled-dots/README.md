@@ -57,6 +57,20 @@ back. While the phone is connected the board uses it; otherwise it uses Wi-Fi.
 Anyone nearby could connect to the board while no phone is connected. No keys
 or passwords are sent from it.
 
+## 4. To-do list from your iPhone
+
+Tap the blue **To-do** dot to see the *Board* list from Apple Reminders. The
+iPhone sends it over Bluetooth, so no Mac, Wi-Fi or API key is needed.
+
+1. Open `ios/BoardTodo.xcodeproj` in Xcode.
+2. Select the BoardTodo target, **Signing & Capabilities**, and pick your team
+   (a free Apple ID works). If Xcode says the bundle identifier is taken, change it.
+3. Plug in the iPhone, turn on Developer Mode if asked, select it and press Run.
+4. Allow Bluetooth and Reminders. Don't also pair the board in iOS Settings.
+
+With a free Apple ID the app stops opening after 7 days; run it from Xcode again.
+Adding by voice from the board is not built yet.
+
 ## About your ChatGPT Dot
 
 The ChatGPT button talks to the OpenAI API. It is **not** your Dot: it has none of

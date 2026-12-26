@@ -1,4 +1,4 @@
-// Three dots on the round screen: Claude, ChatGPT, Grok.
+// Dots on the round screen: Claude, ChatGPT, Grok, and To-do (needs the iPhone app).
 // Tap a dot to ask the current question. Hold a dot and speak to send your own
 // task (Wi-Fi only). Tap lower down to change the question.
 // Copy es7210.cpp, es7210.h and audio_hal.h from Waveshare's ES7210 example here.
@@ -33,7 +33,9 @@ const Bot BOTS[] = {
   {"chatgpt", "ChatGPT", RGB565(16, 163, 127),  233},
   {"grok",    "Grok",    RGB565(235, 235, 235), 363},
 };
-const int DOT_Y = 190, DOT_R = 48;
+const int DOT_Y = 220, DOT_R = 48;
+const Bot TODO = {"todo", "To-do", RGB565(80, 140, 255), 233};
+const int TODO_Y = 85, TODO_R = 34;
 
 const char *QUESTIONS[] = {
   "Give me one basketball cue for my next possession.",
@@ -73,7 +75,11 @@ void drawHome() {
     gfx->setCursor(bot.x - (int)strlen(bot.label) * 6, DOT_Y + DOT_R + 14);
     gfx->print(bot.label);
   }
-  drawWrapped(QUESTIONS[question], 320, RGB565(150, 150, 150), 26);
+  gfx->fillCircle(TODO.x, TODO_Y, TODO_R, TODO.color);
+  gfx->setTextColor(RGB565_WHITE);
+  gfx->setCursor(TODO.x - 30, TODO_Y + TODO_R + 8);
+  gfx->print(TODO.label);
+  drawWrapped(QUESTIONS[question], 340, RGB565(150, 150, 150), 26);
   onHome = true;
 }
 
@@ -151,8 +157,10 @@ String askPhone(const Bot &bot) {
 }
 
 String askServer(const Bot &bot) {
-  if (bleServer->getConnectedCount() > 0) return askPhone(bot);
-  if (WiFi.status() != WL_CONNECTED) return "Connect your phone, or check Wi-Fi in secrets.h.";
+  if (WiFi.status() != WL_CONNECTED) {
+    if (bleServer->getConnectedCount() > 0) return askPhone(bot);
+    return "Connect your phone, or check Wi-Fi in secrets.h.";
+  }
 
   JsonDocument request;
   request["bot"] = bot.id;
@@ -269,6 +277,31 @@ String askByVoice(const Bot &bot, size_t samples) {
   return result;
 }
 
+// The phone sends the list with a tab between items: one item per line here.
+void showTodos() {
+  showMessage(TODO, "Loading...");
+  if (bleServer->getConnectedCount() == 0) {
+    showMessage(TODO, "Open the Board app on your phone.");
+    return;
+  }
+  String list = askPhone(TODO);
+  gfx->fillScreen(RGB565_BLACK);
+  gfx->fillCircle(LCD_WIDTH / 2, 52, 16, TODO.color);
+  gfx->setTextSize(2);
+  gfx->setTextColor(RGB565_WHITE);
+  int y = 100, start = 0;
+  while (start < (int)list.length() && y < 390) {
+    int end = list.indexOf('\t', start);
+    if (end < 0) end = list.length();
+    String item = list.substring(start, end);
+    if (item.length() > 28) item = item.substring(0, 26) + "..";
+    gfx->setCursor((LCD_WIDTH - (int)item.length() * 12) / 2, y);
+    gfx->print(item);
+    y += 26;
+    start = end + 1;
+  }
+}
+
 const Bot *dotAt(int16_t x, int16_t y) {
   for (const Bot &bot : BOTS) {
     if (abs(x - bot.x) <= 60 && abs(y - DOT_Y) <= 70) return &bot;
@@ -317,7 +350,9 @@ void loop() {
     pressed = false;
     if (!onHome) {
       drawHome();
-    } else if (startY > 290) {
+    } else if (abs(startX - TODO.x) <= 55 && abs(startY - TODO_Y) <= 55) {
+      showTodos();
+    } else if (startY > 310) {
       question = (question + 1) % QUESTION_COUNT;
       drawHome();
     } else if (const Bot *bot = dotAt(startX, startY)) {
