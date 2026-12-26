@@ -1,6 +1,6 @@
 # AMOLED dots
 
-Claude, ChatGPT and Grok on a Waveshare ESP32-S3-Touch-AMOLED-1.75.
+Claude, ChatGPT and Grok on a Waveshare ESP32-S3-Touch-AMOLED-1.75C (or 1.75).
 Tap a coloured dot to ask the question shown; tap the question to change it.
 Text only for now (no microphone or speaker yet).
 
@@ -22,12 +22,14 @@ HTTP: run it on your home network only, and don't expose it to the internet.
 
 1. Install the **esp32** board package by Espressif, version 3.3.10.
 2. Copy the folders in Waveshare's `examples/arduino/libraries` into your Arduino
-   `libraries` folder ([their repo](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75)).
+   `libraries` folder. Use the repo for your board:
+   [1.75C](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C) or
+   [1.75](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75). Their pins differ.
 3. Install **ArduinoJson** (version 7) from the Library Manager.
 4. In `amoled_dots/`, copy `secrets.h.example` to `secrets.h` and fill it in.
    Copy Waveshare's `board_config/pin_config.h` next to it if the IDE can't find it.
-5. Board: *ESP32S3 Dev Module*. USB CDC On Boot: *Enabled*. Flash Size: *16MB*.
-   Partition Scheme: *16M Flash (3MB APP/9.9MB FATFS)*. PSRAM: *OPI PSRAM*.
+5. Board: *ESP32S3 Dev Module*. USB CDC On Boot: *Enabled*. Flash Size: *32MB* on the 1.75C, *16MB* on the 1.75.
+   Partition Scheme: a *3MB APP* option for your flash size. PSRAM: *OPI PSRAM*.
 6. Upload.
 
 If taps land on the wrong dot, the Serial Monitor prints the coordinates of each tap.

@@ -1,7 +1,7 @@
 // Three dots on the round screen: Claude, ChatGPT, Grok.
 // Tap a dot to ask the current question. Tap lower down to change the question.
 // Sends through your phone over Bluetooth if it is connected, otherwise over Wi-Fi.
-// Board: Waveshare ESP32-S3-Touch-AMOLED-1.75 (not the 1.75C).
+// Board: Waveshare ESP32-S3-Touch-AMOLED-1.75C or 1.75. Use pin_config.h from that board's repo.
 #include <Arduino.h>
 #include <Wire.h>
 #include <WiFi.h>
@@ -14,6 +14,10 @@
 #include "TouchDrvCSTXXX.hpp"
 #include "pin_config.h"
 #include "secrets.h"
+
+#ifdef TP_RST  // the 1.75C's pin_config.h uses this name
+#define TP_RESET TP_RST
+#endif
 
 Arduino_DataBus *bus = new Arduino_ESP32QSPI(LCD_CS, LCD_SCLK, LCD_SDIO0, LCD_SDIO1, LCD_SDIO2, LCD_SDIO3);
 Arduino_CO5300 *gfx = new Arduino_CO5300(bus, LCD_RESET, 0, LCD_WIDTH, LCD_HEIGHT, 6, 0, 0, 0);
