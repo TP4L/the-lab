@@ -1,0 +1,43 @@
+# AMOLED dots
+
+Claude, ChatGPT and Grok on a Waveshare ESP32-S3-Touch-AMOLED-1.75.
+Tap a coloured dot to ask the question shown; tap the question to change it.
+Text only for now (no microphone or speaker yet).
+
+**Status:** not yet run on a real board.
+
+## 1. Server (your computer, same Wi-Fi as the board)
+
+    cd server
+    python3 -m venv .venv && . .venv/bin/activate
+    pip install -r requirements.txt
+    cp .env.example .env      # then fill in DEVICE_TOKEN and your keys
+    python server.py
+
+API keys come from the Claude Console, the OpenAI platform and the xAI console,
+and are billed by usage, separately from chat subscriptions. The server is plain
+HTTP: run it on your home network only, and don't expose it to the internet.
+
+## 2. Board (Arduino IDE)
+
+1. Install the **esp32** board package by Espressif, version 3.3.10.
+2. Copy the folders in Waveshare's `examples/arduino/libraries` into your Arduino
+   `libraries` folder ([their repo](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75)).
+3. Install **ArduinoJson** (version 7) from the Library Manager.
+4. In `amoled_dots/`, copy `secrets.h.example` to `secrets.h` and fill it in.
+   Copy Waveshare's `board_config/pin_config.h` next to it if the IDE can't find it.
+5. Board: *ESP32S3 Dev Module*. USB CDC On Boot: *Enabled*. Flash Size: *16MB*.
+   Partition Scheme: *16M Flash (3MB APP/9.9MB FATFS)*. PSRAM: *OPI PSRAM*.
+6. Upload.
+
+If taps land on the wrong dot, the Serial Monitor prints the coordinates of each tap.
+
+## About your ChatGPT Dot
+
+The ChatGPT button talks to the OpenAI API. It is **not** your Dot: it has none of
+the Dot's memory or connected apps. No public API for messaging a Dot turned up
+(searched December 2026).
+
+To create the Dot itself, open the ChatGPT desktop or mobile app and pick
+**Dot / Dots** in the sidebar
+([OpenAI's guide](https://help.openai.com/en/articles/20001530-getting-started-with-your-dot)).

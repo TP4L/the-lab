@@ -1,0 +1,91 @@
+"""Small relay between the board and the three APIs. Keeps the keys off the device.
+
+POST /ask  {"bot": "claude" | "chatgpt" | "grok", "question": "..."}
+Header: X-Device-Token
+"""
+import hmac
+import json
+import os
+import sys
+import unicodedata
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+SYSTEM = ("Your answer is shown on a tiny round watch-sized screen. "
+          "Reply in plain ASCII text, no markdown, under 250 characters.")
+MAX_REPLY = 300
+
+
+def load_env(path: Path = Path(__file__).with_name(".env")) -> None:
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        key, sep, value = line.strip().partition("=")
+        if sep and not key.startswith("#") and value.strip():
+            os.environ.setdefault(key.strip(), value.strip())
+
+
+load_env()
+
+import claude_bot  # noqa: E402  (imported after .env so model overrides apply)
+import openai_bots  # noqa: E402
+
+BOTS = {
+    "claude": ("ANTHROPIC_API_KEY", claude_bot.ask),
+    "chatgpt": ("OPENAI_API_KEY", openai_bots.ask_chatgpt),
+    "grok": ("XAI_API_KEY", openai_bots.ask_grok),
+}
+
+
+def to_screen(text: str) -> str:
+    """The board's built-in font only draws ASCII."""
+    for fancy, plain in {"\u2019": "'", "\u2018": "'", "\u201c": '"', "\u201d": '"',
+                         "\u2014": "-", "\u2013": "-", "\u00d7": "x"}.items():
+        text = text.replace(fancy, plain)
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    text = " ".join(text.split())
+    return text if len(text) <= MAX_REPLY else text[:MAX_REPLY - 3] + "..."
+
+
+class Handler(BaseHTTPRequestHandler):
+    timeout = 15
+
+    def reply(self, status: int, answer: str) -> None:
+        body = json.dumps({"answer": answer}).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self) -> None:
+        if self.path != "/ask":
+            return self.reply(404, "Unknown path")
+        token = self.headers.get("X-Device-Token", "")
+        if not hmac.compare_digest(token.encode(), os.environ["DEVICE_TOKEN"].encode()):
+            return self.reply(401, "Wrong device token")
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            if not 0 < length <= 2000:
+                raise ValueError
+            data = json.loads(self.rfile.read(length))
+            key_name, ask = BOTS[data["bot"]]
+            question = str(data["question"])[:500]
+        except (ValueError, KeyError, TypeError):
+            return self.reply(400, "Bad request")
+        if not os.environ.get(key_name):
+            return self.reply(200, f"Not set up: add {key_name} to the server's .env")
+        try:
+            answer = to_screen(ask(SYSTEM, question))
+        except Exception as error:  # show something on the screen, log the detail here
+            print(f"{data['bot']} failed: {error!r}", file=sys.stderr)
+            return self.reply(502, f"{data['bot']} request failed. See server log.")
+        self.reply(200, answer or "(empty reply)")
+
+
+if __name__ == "__main__":
+    if os.environ.get("DEVICE_TOKEN", "change-me").startswith("change-me"):
+        sys.exit("Set DEVICE_TOKEN in server/.env first.")
+    port = int(os.environ.get("PORT", 8787))
+    print(f"Listening on port {port}")
+    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
