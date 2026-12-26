@@ -82,7 +82,7 @@ final class TodoStore: ObservableObject {
         return text
     }
 
-    private func ascii(_ text: String) -> String {
+    func ascii(_ text: String) -> String {
         let plain = text.folding(options: [.diacriticInsensitive, .widthInsensitive], locale: nil)
             .replacingOccurrences(of: "\u{2019}", with: "'")
         let kept = String(plain.unicodeScalars.filter { $0.value >= 32 && $0.value < 127 }.map(Character.init))

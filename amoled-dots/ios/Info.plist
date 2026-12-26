@@ -6,6 +6,8 @@
 	<string>Connects to your board to show your to-do list.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
 	<string>Shows and updates the Board list in Reminders.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Turns what you say into the board into a to-do.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>bluetooth-central</string>

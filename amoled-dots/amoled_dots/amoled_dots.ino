@@ -94,9 +94,11 @@ void showMessage(const Bot &bot, const String &message) {
 #define BLE_SERVICE "8a7d0001-5d0c-4f7a-9d55-2f6c1b0e7a10"
 #define BLE_ASK     "8a7d0002-5d0c-4f7a-9d55-2f6c1b0e7a10"  // board -> phone
 #define BLE_ANSWER  "8a7d0003-5d0c-4f7a-9d55-2f6c1b0e7a10"  // phone -> board
+#define BLE_AUDIO   "8a7d0004-5d0c-4f7a-9d55-2f6c1b0e7a10"  // board -> phone
 
 BLEServer *bleServer;
 BLECharacteristic *askChar;
+BLECharacteristic *audioChar;
 QueueHandle_t answerBytes;  // filled by the Bluetooth task, read by loop()
 
 class AnswerCallbacks : public BLECharacteristicCallbacks {
@@ -112,11 +114,14 @@ class AnswerCallbacks : public BLECharacteristicCallbacks {
 void startBluetooth() {
   answerBytes = xQueueCreate(1024, sizeof(char));
   BLEDevice::init("AMOLED dots");
+  BLEDevice::setMTU(517);  // bigger packets for audio
   bleServer = BLEDevice::createServer();
   bleServer->advertiseOnDisconnect(true);
   BLEService *service = bleServer->createService(BLE_SERVICE);
   askChar = service->createCharacteristic(BLE_ASK, BLECharacteristic::PROPERTY_NOTIFY);
   askChar->addDescriptor(new BLE2902());
+  audioChar = service->createCharacteristic(BLE_AUDIO, BLECharacteristic::PROPERTY_NOTIFY);
+  audioChar->addDescriptor(new BLE2902());
   BLECharacteristic *answerChar = service->createCharacteristic(BLE_ANSWER, BLECharacteristic::PROPERTY_WRITE);
   answerChar->setCallbacks(new AnswerCallbacks());
   service->start();
@@ -126,20 +131,19 @@ void startBluetooth() {
   BLEDevice::startAdvertising();
 }
 
-// Messages are one line each: "id|bot|question" out, "id|answer" back.
-String askPhone(const Bot &bot) {
-  static int requestId = 0;
-  String id = String(++requestId);
-  xQueueReset(answerBytes);
+// Messages are one line each: "id|bot|text" out, "id|answer" back.
+int requestId = 0;
 
-  String message = id + "|" + bot.id + "|" + QUESTIONS[question] + "\n";
+void sendLine(const String &message) {
   for (size_t i = 0; i < message.length(); i += 20) {  // 20 bytes fits any phone
     String chunk = message.substring(i, min(i + 20, (size_t)message.length()));
     askChar->setValue(chunk);
     askChar->notify();
     delay(20);
   }
+}
 
+String waitReply(const String &id) {
   String line;
   unsigned long started = millis();
   while (millis() - started < 60000 && bleServer->getConnectedCount() > 0) {
@@ -154,6 +158,13 @@ String askPhone(const Bot &bot) {
     }
   }
   return "No reply from the phone.";
+}
+
+String askPhone(const Bot &bot) {
+  String id = String(++requestId);
+  xQueueReset(answerBytes);
+  sendLine(id + "|" + bot.id + "|" + QUESTIONS[question] + "\n");
+  return waitReply(id);
 }
 
 String askServer(const Bot &bot) {
@@ -302,6 +313,55 @@ void showTodos() {
   }
 }
 
+// IMA ADPCM: 4 bits per sample, so speech is small enough for Bluetooth.
+size_t packADPCM(const int16_t *samples, size_t count, uint8_t *out) {
+  static const int16_t STEPS[89] = {7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45,
+    50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408,
+    449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499,
+    2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635,
+    13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767};
+  static const int8_t SHIFTS[8] = {-1, -1, -1, -1, 2, 4, 6, 8};
+  int predictor = 0, index = 0;
+  for (size_t i = 0; i < count; i++) {
+    int step = STEPS[index], diff = samples[i] - predictor, code = 0, change = step >> 3;
+    if (diff < 0) { code = 8; diff = -diff; }
+    if (diff >= step) { code |= 4; diff -= step; change += step; }
+    if (diff >= step >> 1) { code |= 2; diff -= step >> 1; change += step >> 1; }
+    if (diff >= step >> 2) { code |= 1; change += step >> 2; }
+    predictor = constrain(predictor + ((code & 8) ? -change : change), -32768, 32767);
+    index = constrain(index + SHIFTS[code & 7], 0, 88);
+    if (i & 1) out[i / 2] |= code << 4;
+    else out[i / 2] = code;
+  }
+  return (count + 1) / 2;
+}
+
+// Send what was just recorded to the phone, which adds it to Reminders.
+String addByVoice(size_t samples) {
+  if (bleServer->getConnectedCount() == 0) return "Open the Board app on your phone.";
+  if (samples < SAMPLE_RATE / 4) return "Hold the dot and speak.";
+  uint8_t *packed = (uint8_t *)ps_malloc(samples / 2 + 1);
+  if (!packed) return "Out of memory.";
+  size_t total = packADPCM(recording, samples, packed);
+
+  String id = String(++requestId);
+  xQueueReset(answerBytes);
+  sendLine(id + "|add|" + total + "\n");
+  int mtu = bleServer->getPeerMTU(bleServer->getConnId());
+  size_t size = constrain(mtu - 3, 20, 180);
+  for (size_t i = 0; i < total && bleServer->getConnectedCount() > 0; i += size) {
+    audioChar->setValue(packed + i, min(size, total - i));
+    audioChar->notify();
+    delay(size > 100 ? 15 : 8);  // don't outrun the radio
+  }
+  free(packed);
+  return waitReply(id);
+}
+
+bool onTodo(int16_t x, int16_t y) {
+  return abs(x - TODO.x) <= 55 && abs(y - TODO_Y) <= 55;
+}
+
 const Bot *dotAt(int16_t x, int16_t y) {
   for (const Bot &bot : BOTS) {
     if (abs(x - bot.x) <= 60 && abs(y - DOT_Y) <= 70) return &bot;
@@ -346,11 +406,18 @@ void loop() {
     showMessage(bot, askByVoice(bot, samples));
     while (fingerDown(x, y)) delay(20);
     pressed = false;
+  } else if (down && onHome && millis() - pressedAt > 450 && onTodo(startX, startY)) {
+    showMessage(TODO, "Listening... let go when done.");
+    size_t samples = record();
+    showMessage(TODO, "Adding...");
+    showMessage(TODO, addByVoice(samples));
+    while (fingerDown(x, y)) delay(20);
+    pressed = false;
   } else if (!down && pressed) {  // short tap
     pressed = false;
     if (!onHome) {
       drawHome();
-    } else if (abs(startX - TODO.x) <= 55 && abs(startY - TODO_Y) <= 55) {
+    } else if (onTodo(startX, startY)) {
       showTodos();
     } else if (startY > 310) {
       question = (question + 1) % QUESTION_COUNT;
