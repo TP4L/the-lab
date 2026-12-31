@@ -365,7 +365,9 @@
     return '<div class="split"><div class="panel"><p class="eyebrow">This profile</p><h2>' + esc(p.name) + '</h2><p class="soft">' + r + ' reading' + (r === 1 ? '' : 's') + ' and ' + c + ' check-in' + (c === 1 ? '' : 's') + '. Everything is stored in this browser on this device and is not sent anywhere.</p>' +
       (ui.storageOk ? '' : '<p class="notice">This browser is not letting the page save. Entries will be lost when the tab closes: export a backup before you leave.</p>') +
       '<div class="row"><button type="button" class="btn" data-act="export-json">Back up everything (JSON)</button><button type="button" class="btn ghost" data-act="export-readings">Readings (CSV)</button><button type="button" class="btn ghost" data-act="export-checkins">Check-ins (CSV)</button></div>' +
+      '<div class="row"><button type="button" class="btn ghost" data-act="copy-json">Copy backup as text</button></div>' +
       '<div class="field"><label class="lab" for="import">Restore from a backup <em>replaces what is here</em></label><input id="import" type="file" accept="application/json,.json"></div>' +
+      (ui.pendingImport ? '<p class="notice">This backup holds ' + ui.pendingImport.readings.length + ' readings and ' + ui.pendingImport.checkins.length + ' check-ins. Restoring it replaces everything here. <button type="button" class="link" data-act="import-yes">Replace everything</button> · <button type="button" class="link" data-act="import-no">Cancel</button></p>' : '') +
       '<h3>People</h3><div class="row"><input id="new-profile" maxlength="60" placeholder="Name" aria-label="New profile name"><button type="button" class="btn ghost" data-act="add-profile">Add person</button></div>' +
       '<div class="row"><button type="button" class="btn ghost" data-act="sample">Add a sample person with made-up data</button><button type="button" class="btn danger" data-act="del-profile">Delete ' + esc(p.name) + ' and their data</button></div></div>' +
       '<div class="panel"><p class="eyebrow">Settings</p><h2>Units</h2><div class="grid3"><div class="field"><label class="lab" for="set-force">Pressure</label><select id="set-force" data-setting="force"><option value="kg"' + (state.settings.force === 'kg' ? ' selected' : '') + '>kilograms</option><option value="lb"' + (state.settings.force === 'lb' ? ' selected' : '') + '>pounds</option></select></div><div class="field"><label class="lab" for="set-temp">Temperature</label><select id="set-temp" data-setting="temp"><option value="C"' + (state.settings.temp === 'C' ? ' selected' : '') + '>Celsius</option><option value="F"' + (state.settings.temp === 'F' ? ' selected' : '') + '>Fahrenheit</option></select></div></div>' +
@@ -451,7 +453,7 @@
       render();
     },
     'save-reading': saveReading,
-    'del-reading': function (el) { if (!confirm('Delete this reading?')) return; state.readings = state.readings.filter(function (r) { return r.id !== el.dataset.id; }); save(); say('Reading deleted.'); render(); },
+    'del-reading': function (el) { if (!sure(el, 'Press Delete again to remove this reading.')) return; state.readings = state.readings.filter(function (r) { return r.id !== el.dataset.id; }); save(); say('Reading deleted.'); render(); },
     'cap-force': function () { if (!probe.peak) return say('Press the tip in first.'); ui.draft.force = C.forceOut(probe.peak, state.settings.force).toFixed(2); ui.draft.sim = ui.draft.sim || probe.sim; $('#f-force').value = ui.draft.force; say('Peak pressure captured.'); },
     'cap-temp': function () { if (!C.isNum(probe.temp)) return say('No temperature from the probe.'); ui.draft.temp = C.tempOut(probe.temp, state.settings.temp).toFixed(1); ui.draft.sim = ui.draft.sim || probe.sim; $('#f-temp').value = ui.draft.temp; say('Temperature captured.'); },
     'cap-emg': function (el) {
@@ -468,7 +470,7 @@
     'feeling': function (el) { ui.feel.feeling = ui.feel.feeling === el.dataset.v ? '' : el.dataset.v; ui.feel.custom = ''; render(); },
     'feel-region': function (el) { var i = ui.feel.regions.indexOf(el.dataset.region); if (i >= 0) ui.feel.regions.splice(i, 1); else ui.feel.regions.push(el.dataset.region); render(); },
     'save-feel': function (el) { saveFeel(!!el.dataset.work); },
-    'del-checkin': function (el) { if (!confirm('Delete this check-in?')) return; state.checkins = state.checkins.filter(function (c) { return c.id !== el.dataset.id; }); save(); say('Check-in deleted.'); render(); },
+    'del-checkin': function (el) { if (!sure(el, 'Press Delete again to remove this check-in.')) return; state.checkins = state.checkins.filter(function (c) { return c.id !== el.dataset.id; }); save(); say('Check-in deleted.'); render(); },
     'work-start': function (el) { startWork(el.dataset.id); render(); },
     'work-next': function () { ui.work.step++; if (ui.work.step === 1 && !ui.work.started) ui.work.started = Date.now(); render(); },
     'work-back': function () { ui.work.step--; render(); },
@@ -485,6 +487,13 @@
     },
     'cal-reset': function () { state.settings.forceScale = 1; save(); render(); },
     'export-json': function () { download('body-scan-backup-' + C.dayKey(Date.now()) + '.json', JSON.stringify(state, null, 1), 'application/json'); say('Backup downloaded.'); },
+    'copy-json': function () {
+      var text = JSON.stringify(state);
+      if (!navigator.clipboard) return say('This browser will not let the page copy. Use the JSON backup button instead.');
+      navigator.clipboard.writeText(text).then(function () { say('Backup copied. Paste it somewhere safe, such as a note or an email to yourself.'); }, function () { say('Copy was blocked. Use the JSON backup button instead.'); });
+    },
+    'import-yes': function () { if (!ui.pendingImport) return; state = ui.pendingImport; ui.pendingImport = null; save(); resetUi(); say('Backup restored.'); render(); },
+    'import-no': function () { ui.pendingImport = null; say('Restore cancelled.'); render(); },
     'export-readings': function () { download('body-scan-readings-' + C.dayKey(Date.now()) + '.csv', C.readingsCSV(state, state.activeProfile), 'text/csv'); say('Readings downloaded.'); },
     'export-checkins': function () { download('body-scan-checkins-' + C.dayKey(Date.now()) + '.csv', C.checkinsCSV(state, state.activeProfile), 'text/csv'); say('Check-ins downloaded.'); },
     'add-profile': function () { var n = $('#new-profile').value.trim(); if (!n) return say('Type a name first.'); var p = { id: C.uid(), name: n.slice(0, 60) }; state.profiles.push(p); state.activeProfile = p.id; save(); resetUi(); say('Added ' + n + '.'); render(); },
@@ -493,13 +502,20 @@
       state.profiles.push(p); state.activeProfile = p.id; state.readings = state.readings.concat(s.readings.map(function (r) { r.id = C.uid(); return r; })); state.checkins = state.checkins.concat(s.checkins.map(function (c) { c.id = C.uid(); return c; }));
       save(); resetUi(); ui.tab = 'insights'; say('Sample person added. All of their data is made up.'); render();
     },
-    'del-profile': function () {
-      var p = profile(); if (!confirm('Delete ' + p.name + ' and all of their readings and check-ins? This cannot be undone.')) return;
+    'del-profile': function (el) {
+      var p = profile(); if (!sure(el, 'Press the button again to delete ' + p.name + ' and all of their readings and check-ins. This cannot be undone.')) return;
       state.readings = state.readings.filter(function (r) { return r.profile !== p.id; }); state.checkins = state.checkins.filter(function (c) { return c.profile !== p.id; });
       state.profiles = state.profiles.filter(function (x) { return x.id !== p.id; }); if (!state.profiles.length) state.profiles = [{ id: 'me', name: 'Me' }];
       state.activeProfile = state.profiles[0].id; save(); resetUi(); say('Deleted ' + p.name + '.'); render();
     }
   };
+  /* Two-press confirmation, built into the page so it works where browser dialogs are blocked. */
+  function sure(el, msg) {
+    if (el.dataset.armed) return true;
+    el.dataset.armed = '1'; el.classList.add('armed'); say(msg);
+    setTimeout(function () { if (el.isConnected) { delete el.dataset.armed; el.classList.remove('armed'); } }, 6000);
+    return false;
+  }
   function resetUi() { ui.region = null; ui.queue = []; ui.draft = {}; ui.feel = newFeelDraft(); ui.work = null; ui.trendRegion = null; }
 
   document.addEventListener('click', function (ev) {
@@ -526,8 +542,7 @@
       reader.onload = function () {
         try {
           var next = C.sanitize(JSON.parse(reader.result));
-          if (!confirm('Replace everything here with this backup (' + next.readings.length + ' readings, ' + next.checkins.length + ' check-ins)?')) return;
-          state = next; save(); resetUi(); say('Backup restored.'); render();
+          ui.pendingImport = next; say('Backup read. Confirm below to replace what is here.'); render();
         } catch (e) { say(e instanceof SyntaxError ? 'That file is not valid JSON.' : e.message); }
       };
       reader.readAsText(file);
