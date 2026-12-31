@@ -61,6 +61,20 @@ Invoke it with `/lab-coach`, or just describe a rep and let it trigger.
 | `.claude/skills/lab-coach/reference/vocabulary.md` | When each call is legal — state, Need rung, layer |
 | `.claude/skills/lab-coach/reference/examples.md` | Four worked situations, pipeline trace + output |
 
+## Body Scan
+
+A second tool on the site: a body-map log for tension, tenderness and feelings,
+with an optional Bluetooth probe (load cell, muscle sensor, skin thermometer).
+Open `public/body-scan.html`; the guide, parts list and wiring are in
+[`docs/body-scan.md`](docs/body-scan.md).
+
+| Path | What's in it |
+|---|---|
+| `public/body-scan.html`, `public/body-scan.js` | The app |
+| `public/body-scan-core.js` | Regions, thresholds, baseline and feeling comparisons |
+| `test/body-scan.test.js` | `node --test test/body-scan.test.js` |
+| `firmware/body_probe/body_probe.ino` | ESP32 probe firmware |
+
 ## A note on the vocabulary file
 
 `vocabulary.md` records **when each call is legal** — which Read, State, and Need
